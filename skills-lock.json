@@ -41,6 +41,11 @@
       "sourceType": "github",
       "computedHash": "d76e13ea1808a04627e0b0e7a90585d8f6a39cd4b684732fdfe4d9235c92e383"
     },
+    "orq-cost-savings-report": {
+      "source": "orq-ai/assistant-plugins",
+      "sourceType": "github",
+      "computedHash": "5c4454f9687c27330e43b1212ce6d7e29e45bcd9a3af02c8e48593178d56c5e3"
+    },
     "orq-create-skill": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",

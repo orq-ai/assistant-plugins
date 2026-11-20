@@ -86,6 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 14 trace-touching skills gain an **ALWAYS** constraint to link traces and spans rather than print bare ids, pointing at `orq-trace-format`. Their existing "Building app URLs" links now point there too.
 - `/orq:traces` lists traces in a Markdown table with each trace linked in Studio, instead of an ASCII table of full 32-character trace ids.
+## [5.2.0] - 2026-11-20
+- `orq-cost-savings-report` skill (draft, RES-1917): the spec for estimating what a workspace would save from Smart Router routing and prompt caching, from a sample of its own traces. SKILL.md holds the workflow and quick reference; DESIGN.md holds the routing counterfactual (`jev-general-v1`), pricing function, sample-to-total estimator with CI, caching rule, field map and test plan. The script is not built yet, and the skill says not to produce a report by hand.
 
 ## [5.1.0] - 2026-11-17
 
