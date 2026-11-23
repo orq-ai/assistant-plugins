@@ -17,7 +17,7 @@ These skills are:
  - orq-cli -> "skills/orq-cli/SKILL.md"
  - orq-evaluator-alignment -> "skills/orq-evaluator-alignment/SKILL.md"
  - orq-compare-agents -> "skills/orq-compare-agents/SKILL.md"
- - orq-cost-savings-report -> "skills/orq-cost-savings-report/SKILL.md"
+ - orq-find-cost-savings -> "skills/orq-find-cost-savings/SKILL.md"
  - evaluatorq -> "skills/evaluatorq/SKILL.md"
  - orq-generate-synthetic-dataset -> "skills/orq-generate-synthetic-dataset/SKILL.md"
  - orq-improve-agent -> "skills/orq-improve-agent/SKILL.md"
@@ -72,6 +72,7 @@ orq-compare-agents: `Run cross-framework agent comparisons using evaluatorq — 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces) or to audit their instrumentation (use orq-instrumentation-health).`
 orq-cost-savings-report: `Use when a customer or teammate asks where an orq.ai workspace could save on LLM spend or token cost, wants a cost-savings report from their traces, asks whether a cheaper model or the Smart Router would have handled their traffic, or asks which agents miss prompt caching. Draft spec; the report script is not built yet, so it offers spend by model only. Do NOT use to set up a Smart Router (use orq-cli) or to debug a single trace (use orq-analyze-traces).`
 orq-cost-savings-report: `Use when a customer or teammate asks where an orq.ai workspace could save on LLM spend or token cost, wants a cost-savings report from their traces, asks whether a cheaper model or the Smart Router would have handled their traffic, or asks which agents miss prompt caching. Do NOT use to set up a Smart Router (use orq-cli) or to debug a single trace (use orq-analyze-traces).`
+orq-find-cost-savings: `Use when a customer or teammate asks where an orq.ai workspace could save on LLM spend or token cost, wants a cost-savings report from their traces, asks whether a cheaper model or the Smart Router would have handled their traffic, or asks which agents miss prompt caching. Do NOT use to set up a Smart Router (use orq-cli) or to debug a single trace (use orq-analyze-traces).`
 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, auditing existing instrumentation, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces).`
 
