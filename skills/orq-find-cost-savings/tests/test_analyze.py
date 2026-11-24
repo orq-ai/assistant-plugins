@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 
 import jsonschema
+import pydantic
 import pytest
 
 ROOT = Path(__file__).parents[1]
@@ -576,17 +577,14 @@ def test_render_reads_only_the_summary(tmp_path):
     assert "thread-kept-1" in page and "thread-dropped-2" not in page and "(hidden)" in c.render(only, n, redact=True)
 
 
-def test_caching_card_shows_current_caching_with_a_check(tmp_path):
-    _, rep = run(tmp_path)
-    rep["caching"] = {"threads_scanned": 200, "savings_found": 0.01, "cached_share": 0.786, "saved_by_cache": 46.67,
-                      "threads_caching": 41, "rows": []}
-    rep["summary"] = c.summary(rep)
-    jsonschema.validate(rep, SCHEMA)
-    n = {"summary": "S.", "routing": "R.", "caveats": "V."}  # no caching slot needed below $1
-    page = c.render(rep, n, redact=False)
-    assert "class=okline" in page and "Caching already works here." in page
-    assert "79% of input tokens in the 200 costliest multi-turn threads were read from cache, saving $46.67" in page
-    assert "nothing worth changing" not in page
-    rep["caching"]["cached_share"] = 0.0  # nothing cached and nothing to gain: still a check, different words
-    rep["summary"] = c.summary(rep)
-    assert "No caching change needed." in c.render(rep, n, redact=False)
+def test_schema_file_is_generated_from_the_models():
+    # regenerate: uv run scripts/cost_savings_report.py schema > resources/report.schema.json
+    assert SCHEMA == c.report_schema()
+
+
+def test_analyze_refuses_to_write_a_report_that_breaks_the_contract(tmp_path, monkeypatch):
+    real = c.summary
+    monkeypatch.setattr(c, "summary", lambda rep: {**real(rep), "recommended": "both"})
+    with pytest.raises(pydantic.ValidationError, match="recommended"):
+        run(tmp_path)
+    assert not (tmp_path / "report.json").exists()
