@@ -27,6 +27,7 @@ The CLI is a Go binary generated from the orq.ai OpenAPI spec, so nearly every A
 The evidence and version history behind each rule is in [resources/troubleshooting.md](resources/troubleshooting.md#constraints-in-full).
 
 - **ALWAYS** show a trace or span to the user as a Studio link (`[<first 8 chars>](<url>)`), never a bare id. Format, workspace key and host: [`orq-trace-format`](../orq-trace-format/SKILL.md).
+- **ALWAYS** read [resources/traces.md](resources/traces.md) before writing any `orq traces` or `orq logs` command. The filter shape, the only sort, OQL equality and `traces conversation` are there, not here.
 - **ALWAYS** pass `-o json` on anything you or a script will parse. Piped output is TOON, which is for humans; there is no `--json` flag.
 - **ALWAYS** project with the global `-j/--jmespath`, never `--query`. On search commands `--query` is a full-text body field and silently returns zero rows.
 - **ALWAYS** `set -o pipefail` when piping to `jq`: an API error leaves stdout empty and `jq` exits 0.
