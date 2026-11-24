@@ -5,6 +5,11 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.2.1] - 2026-11-24
+
+### Changed
+
+- `orq-cli`: SKILL.md cut from 722 to about 190 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`.
 ## [5.2.0] - 2026-11-19
 
 ### Added

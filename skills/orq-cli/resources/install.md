@@ -95,3 +95,55 @@ applies and whether `orq update` can act on this binary at all.
 
 Upgrading is in [`../SKILL.md`](../SKILL.md) under Phase 1 — `orq update`, and
 the npm 4.x → 5.x hop that `npm update -g` will not make.
+
+## Version checks, upgrading and a missing binary
+
+> **Probed against 8.6.9 (API 4.14.20), 2026-09-21.**
+
+Check first — it is usually already there:
+
+```sh
+orq version -o json     # {"api_version":"4.14.20","cli":"8.6.9","install_method":"npm"}
+orq --version          # "orq version 8.6.9" then a second line: "built against orq API 4.14.20"
+```
+
+**Check the major before you trust anything below.** A globally installed `orq` is often not the newest: while this section was probed, the global binary was 8.4.1 and npm's latest was 9.0.0. To probe a specific release without touching the global install, put it in a scratch directory and call it by path: `npm i @orq-ai/cli@8.6.9` there, then `./node_modules/.bin/orq`.
+
+**Read `orq version`, not `orq --version`, in a script.** The CLI's semver was decoupled from the orq API's at 5.0.0, so the two numbers move independently and only `orq version -o json` reports both plus how the binary was installed (`npm`, `installer`, `unknown`). `orq --version` keeps `orq version <semver>` as its *first* line for compatibility but now prints a second line under it, which breaks anything reading the whole output.
+
+**The `--version` flag takes no format.** Re-verified on 8.6.9: `orq --version -o json` fails with `Error: unknown command "json" for "orq"` at exit `1` with nothing on stdout, because `-o`'s value lands in subcommand position. Only the `version` **subcommand** serializes — `orq version -o json`. A script that pipes the flag's output into `jq` gets a parse error, not JSON.
+
+### Installing
+
+**npm is the recommended route, and the only one for Windows** (needs Node ≥ 14):
+
+```sh
+npm install -g @orq-ai/cli
+```
+
+Or the raw-binary installer, which writes `~/.orq/bin/orq` and checksum-verifies it. **Its two defaults matter off a terminal:** left alone it offers to edit your shell profile and then runs `orq setup`, an interactive OAuth login that also rewires this machine's coding agents. Unattended, decline both:
+
+```sh
+curl -fsSL https://cli.orq.ai/install.sh | sh                              # interactive
+curl -fsSL https://cli.orq.ai/install.sh | sh -s -- --no-modify-path --no-setup   # unattended
+```
+
+Then confirm, and read `install_method` to learn which upgrade path applies:
+
+```sh
+orq version -o json          # or ~/.orq/bin/orq version -o json if PATH is not set up
+```
+
+See [resources/install.md](install.md) for the installer's full flag and env-var set, the pinning and `rc`-channel options, checksum behaviour, pre-built binaries and building from source, and the `PATH` markers to undo.
+
+### Upgrading
+
+> **Probed against 8.6.9 (API 4.14.20), 2026-09-21.** `orq update --check` reports and changes nothing; with `-o json` it returns `{current, install_method, latest, update_available}` (`install_method` was `npm`). Plain `orq update` replaces the binary and was not run. Every command also prints an `Update available: 8.6.9 -> 9.0.0` notice on stderr when one exists.
+
+To upgrade an existing install, use `orq update` — it resolves the latest release, reuses the install method the binary arrived through, verifies the published `.sha256`, and swaps atomically. `orq update --check -o json` reports and changes nothing. On 5.1.0 it printed `current`, `install_method`, `latest` and `update_available`; read the keys off a real run rather than trusting that list.
+
+**A machine still on `4.x` will not upgrade itself.** `npm update -g` treats a global install as pinned to a caret range of the installed version, so a `4.x` box reports itself up to date forever and never crosses into `5.x`. That one hop needs an explicit `npm install -g @orq-ai/cli@latest`. `orq update` and `install.sh` are unaffected — both install an exact resolved version.
+
+### If `orq` is not found, or is the wrong `orq`
+
+A "failed" `install.sh` is usually `~/.orq/bin` not being on `PATH` — run `~/.orq/bin/orq version -o json` before concluding anything. If `orq` resolves to something printing Node or oclif stack traces, `which orq` is finding a different tool of the same name; use the real binary's full path rather than fighting `PATH`. Details and the profile markers to undo are in [resources/install.md](install.md).
