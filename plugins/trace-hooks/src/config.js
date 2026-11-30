@@ -37,3 +37,7 @@ export function getOtlpEndpoint() {
 export function getBaseUrl() {
   return fromEnv("ORQ_BASE_URL") || "https://my.orq.ai";
 }
+
+export function getActiveProfile() {
+  return fromEnv("ORQ_ACTIVE_PROFILE") || "";
+}

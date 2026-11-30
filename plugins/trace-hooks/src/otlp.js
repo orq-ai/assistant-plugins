@@ -10,6 +10,7 @@ import {
   shouldWarnUndeliverable,
   writeQueuedPayload,
 } from "./state.js";
+import { PLUGIN_VERSION } from "./version.js";
 
 const SCOPE_NAME = "orq-claude-code";
 const SDK_VERSION = "0.1.0";
@@ -43,40 +44,40 @@ function spansOf(payload) {
   );
 }
 
-// A configured endpoint may name only the host. Posting to a bare host 404s,
-// and a 404 is permanent, so those spans would be dropped rather than retried.
-function withTracesPath(url) {
-  return url.endsWith("/v1/traces") ? url : `${url.replace(/\/$/, "")}/v1/traces`;
+function withSignalPath(url, signal) {
+  return `${url.replace(/\/$/, "").replace(/\/v1\/(?:traces|logs)$/, "")}/v1/${signal}`;
 }
 
-export function getEndpoint() {
+function getSignalEndpoint(signal) {
   const explicit = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
   if (explicit) {
-    return withTracesPath(explicit);
+    return withSignalPath(explicit, signal);
   }
 
-  // A profile may name its ingest URL outright. Production does not: the
-  // subdomain derivation below is right for my.orq.ai. Staging and other
-  // non-production hosts set otlp_endpoint because that derivation produces a
-  // host which does not serve OTLP.
   const fromProfile = getOtlpEndpoint();
   if (fromProfile) {
-    return withTracesPath(fromProfile);
+    return withSignalPath(fromProfile, signal);
   }
 
-  // Orq convention: OTLP ingest lives on api.orq.ai, derived from my.orq.ai
-  // by swapping the subdomain. The /v2/otel/ prefix routes through the API gateway.
   const baseUrl = getBaseUrl();
   try {
     const url = new URL(baseUrl);
     const host = url.host.replace(/^my\./, "api.");
-    return `${url.protocol}//${host}/v2/otel/v1/traces`;
+    return `${url.protocol}//${host}/v2/otel/v1/${signal}`;
   } catch (err) {
     process.stderr.write(
       `[orq-trace] WARN: invalid base URL "${baseUrl}", using default endpoint: ${err?.message}\n`,
     );
-    return "https://api.orq.ai/v2/otel/v1/traces";
+    return `https://api.orq.ai/v2/otel/v1/${signal}`;
   }
+}
+
+export function getEndpoint() {
+  return getSignalEndpoint("traces");
+}
+
+export function getLogsEndpoint() {
+  return getSignalEndpoint("logs");
 }
 
 function getHeaders() {
@@ -160,10 +161,43 @@ function buildBatchPayload(spans) {
   };
 }
 
-async function postPayload(payload) {
-  const endpoint = getEndpoint();
-  const spans = spansOf(payload);
-  await debugLog(`[otlp] PRE-POST ${endpoint} spans=${spans.length} [${spans.map((s) => s.name).join(", ")}]\n`);
+function logRecordsOf(payload) {
+  return (payload?.resourceLogs ?? []).flatMap((resourceLog) =>
+    (resourceLog.scopeLogs ?? []).flatMap((scopeLog) => scopeLog.logRecords ?? []),
+  );
+}
+
+function buildLogsPayload(records) {
+  return {
+    resourceLogs: [
+      {
+        resource: {
+          attributes: compact([
+            attr("service.name", "orq-trace"),
+            attr("service.version", PLUGIN_VERSION),
+          ]),
+        },
+        scopeLogs: [
+          {
+            scope: {
+              name: SCOPE_NAME,
+              version: SDK_VERSION,
+            },
+            logRecords: records,
+          },
+        ],
+      },
+    ],
+  };
+}
+
+async function postPayload(payload, endpoint = getEndpoint()) {
+  if (payload?.resourceLogs) {
+    await debugLog(`[otlp] PRE-POST ${endpoint} logs=${logRecordsOf(payload).length}\n`);
+  } else {
+    const spans = spansOf(payload);
+    await debugLog(`[otlp] PRE-POST ${endpoint} spans=${spans.length} [${spans.map((s) => s.name).join(", ")}]\n`);
+  }
 
   const body = JSON.stringify(payload);
   const size = Buffer.byteLength(body, "utf8");
@@ -273,6 +307,20 @@ export async function drainQueue() {
       skipped += 1;
       continue;
     }
+    if (entry.payload?.resourceLogs) {
+      try {
+        await postPayload(entry.payload, getLogsEndpoint());
+        await deleteQueuedFile(filePath);
+        continue;
+      } catch (err) {
+        if (err instanceof PermanentSendError) {
+          await deleteQueuedFile(filePath);
+          continue;
+        }
+        process.stderr.write(`[orq-trace] WARN: drain retry failed: ${err?.message}\n`);
+        break;
+      }
+    }
     // Re-chunked rather than posted as-is, so a file queued before batching
     // existed still gets through instead of wedging the queue forever.
     const queued = spansOf(entry.payload);
@@ -346,6 +394,46 @@ export async function sendSpans(spans) {
       `[orq-trace] WARN: span data lost, send failed and enqueue failed: ${enqueueErr?.message || enqueueErr}\n`,
     );
   }
+}
+
+export async function sendLogRecords(records, { drain = true } = {}) {
+  if (records.length === 0) {
+    return;
+  }
+
+  if (drain) {
+    await drainQueue().catch(() => {});
+  }
+
+  const payload = buildLogsPayload(records);
+  try {
+    await postPayload(payload, getLogsEndpoint());
+  } catch (err) {
+    if (err instanceof PermanentSendError) {
+      process.stderr.write(`[orq-trace] WARN: dropping ${records.length} log record(s): ${err.message}\n`);
+      return;
+    }
+    process.stderr.write(`[orq-trace] WARN: log send failed (queued for retry): ${err?.message}\n`);
+    try {
+      await enqueuePayload({ orqDestination: currentDestination(), payload });
+    } catch (enqueueErr) {
+      process.stderr.write(
+        `[orq-trace] WARN: log records lost, send failed and enqueue failed: ${enqueueErr?.message || enqueueErr}\n`,
+      );
+    }
+  }
+}
+
+export function createLogRecord({ eventName, attributes = [] }) {
+  const now = nowUnixNano();
+  return {
+    timeUnixNano: now,
+    observedTimeUnixNano: now,
+    severityNumber: 9,
+    severityText: "INFO",
+    body: { stringValue: "" },
+    attributes: compact([attr("event.name", eventName), ...attributes]),
+  };
 }
 
 export function createSpan({

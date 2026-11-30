@@ -48,7 +48,10 @@ const LOCK_MAX_ATTEMPTS = 150; // 150 * 20ms = 3s max wait
  */
 export async function withSessionLock(sessionId, fn) {
   await ensureDirs();
-  const lockPath = `${sessionFile(sessionId)}.lock`;
+  return withFileLock(`${sessionFile(sessionId)}.lock`, `session ${sessionId}`, fn);
+}
+
+export async function withFileLock(lockPath, label, fn) {
   let acquired = false;
 
   for (let attempt = 0; attempt < LOCK_MAX_ATTEMPTS; attempt++) {
@@ -84,7 +87,7 @@ export async function withSessionLock(sessionId, fn) {
     // Running unlocked is better than dropping the hook entirely, but may
     // produce a stale-read race in rare cases.
     process.stderr.write(
-      `[orq-trace] WARN: failed to acquire session lock for ${sessionId}, proceeding unlocked\n`,
+      `[orq-trace] WARN: failed to acquire lock for ${label}, proceeding unlocked\n`,
     );
   }
 

@@ -4,13 +4,11 @@ import path from "node:path";
 const root = path.resolve(path.join(import.meta.dirname, ".."));
 const required = [
   "hooks/session-start.js",
-  "hooks/user-prompt-submit.js",
-  "hooks/post-tool-use-failure.js",
+  "hooks/session-end.js",
+  "hooks/cwd-changed.js",
+  "hooks/post-tool-use.js",
   "hooks/pre-compact.js",
   "hooks/stop.js",
-  "hooks/stop-failure.js",
-  "hooks/session-end.js",
-  "hooks/subagent-start.js",
   "hooks/subagent-stop.js",
   "src/handlers.js",
   "src/common.js",
@@ -19,6 +17,12 @@ const required = [
   "src/state.js",
   "src/transcript.js",
   "src/redact.js",
+  "src/mode.js",
+  "src/facts.js",
+  "src/git.js",
+  "src/links.js",
+  "src/active-threads.js",
+  "src/version.js",
 ];
 
 for (const rel of required) {

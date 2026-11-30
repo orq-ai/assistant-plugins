@@ -77,12 +77,17 @@ export async function countCompleteLines(transcriptPath) {
 // Always replays the whole transcript. Which of the parsed entries turn into
 // spans is the caller's decision, made against its own cursor. This returns
 // nothing that could move that cursor backwards.
-export async function parseTranscript(transcriptPath, { emitPending = false } = {}) {
+export async function parseTranscript(
+  transcriptPath,
+  { emitPending = false, skipSidechain = false } = {},
+) {
   const empty = {
     messages: [],
     toolCalls: [],
     userPrompts: [],
     compactBoundaries: [],
+    entries: [],
+    firstTimestamp: null,
     nextLine: 0,
   };
   if (!transcriptPath) {
@@ -119,6 +124,9 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
   // Where the model's context was thrown away. Everything before one of these
   // is no longer in context: the transcript keeps it, the model does not.
   const compactBoundaries = [];
+  const entries = [];
+  let customTitle = null;
+  let firstTimestamp = null;
   // Skill tool_result is just "Launching skill: X". The actual skill body is
   // injected on the next user turn as a plain text message. Capture it and
   // append to the Skill tool's output so the span carries the loaded content.
@@ -137,18 +145,38 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
       continue;
     }
 
+    if (skipSidechain && parsed?.isSidechain) {
+      continue;
+    }
+
+    if (!firstTimestamp && parsed?.timestamp) {
+      firstTimestamp = parsed.timestamp;
+    }
+
     // Compaction drops most of the context and replaces it with a summary,
     // which the transcript then injects as an ordinary user message. Record
     // where that happened so the replay can reset the conversation there
     // instead of feeding spans messages the model no longer holds.
     if (parsed?.type === "system" && parsed?.subtype === "compact_boundary") {
       compactBoundaries.push({ lineIndex: index, timestamp: parsed.timestamp });
+      entries.push({ kind: "boundary", lineIndex: index, uuid: parsed.uuid, parentUuid: null });
       continue;
+    }
+
+    if (parsed?.type === "custom-title" && typeof parsed.customTitle === "string" && parsed.customTitle.trim()) {
+      customTitle = parsed.customTitle.trim();
     }
 
     if (parsed?.type === "assistant" && parsed?.message) {
       const message = parsed.message;
       const messageContent = message.content;
+      entries.push({
+        kind: "assistant",
+        lineIndex: index,
+        uuid: parsed.uuid,
+        parentUuid: parsed.parentUuid,
+        messageId: message.id,
+      });
 
       const output = textFromContent(messageContent);
       const usage = message.usage || {};
@@ -199,6 +227,7 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
       } else {
         messages.push({
           messageId: message.id,
+          eventId: parsed.uuid || null,
           model: message.model || "unknown",
           usage,
           output,
@@ -232,6 +261,13 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
     // Match tool_result to its tool_use
     if (parsed?.type === "user" && parsed?.message) {
       const userContent = parsed.message.content;
+      const entry = {
+        kind: "other",
+        lineIndex: index,
+        uuid: parsed.uuid,
+        parentUuid: parsed.parentUuid,
+      };
+      entries.push(entry);
       // A Skill's body lands in the user entry right after its tool result, and
       // always as content blocks. All 10 real Skill calls in local transcripts do
       // both. Claim that one entry, then disarm whether or not it turned up.
@@ -245,6 +281,7 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
         for (const block of userContent) {
           if (block?.type === "tool_result" && block.tool_use_id) {
             hadToolResult = true;
+            entry.kind = "tool_result";
             const pending = pendingTools.get(block.tool_use_id);
             if (pending) {
               const resultContent = Array.isArray(block.content)
@@ -255,9 +292,11 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
                 name: pending.name,
                 input: pending.input,
                 output: resultContent,
+                isError: Boolean(block.is_error),
                 startTimestamp: pending.startTimestamp,
                 endTimestamp: parsed.timestamp,
                 messageId: pending.messageId,
+                eventId: parsed.uuid || null,
                 // The result's own position. Always after the message that
                 // requested it, which is what orders a call before its result.
                 lineIndex: index,
@@ -287,12 +326,21 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
         // tool results are always arrays, and array-of-text entries are skill
         // bodies or system reminders handled above. Without these the replayed
         // conversation loses every user turn after the first.
+        entry.kind = "prompt";
         userPrompts.push({
           text: userContent,
           timestamp: parsed.timestamp,
+          isCompactSummary: Boolean(parsed.isCompactSummary),
           lineIndex: index,
         });
       }
+    } else if (parsed?.uuid && !(parsed?.type === "assistant" && parsed?.message)) {
+      entries.push({
+        kind: "other",
+        lineIndex: index,
+        uuid: parsed.uuid,
+        parentUuid: parsed.parentUuid,
+      });
     }
   }
 
@@ -319,6 +367,9 @@ export async function parseTranscript(transcriptPath, { emitPending = false } = 
     toolCalls,
     userPrompts,
     compactBoundaries,
+    entries,
+    firstTimestamp,
+    customTitle,
     nextLine: lineCount,
   };
 }

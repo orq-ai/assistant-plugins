@@ -11,7 +11,7 @@
     {
       "name": "orq-trace",
       "description": "Automatically trace Claude Code sessions to Orq. Captures sessions, turns, tool calls, and LLM responses as hierarchical OTLP spans.",
-      "version": "0.6.1",
+      "version": "0.7.0",
       "author": {
         "name": "Orq AI"
       },
@@ -40,12 +40,25 @@
             ]
           }
         ],
-        "UserPromptSubmit": [
+        "SessionEnd": [
           {
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/user-prompt-submit.js\"",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-end.js\"",
+                "async": true,
+                "silent": true,
+                "timeout": 30
+              }
+            ]
+          }
+        ],
+        "CwdChanged": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/cwd-changed.js\"",
                 "async": true,
                 "silent": true,
                 "timeout": 30
@@ -55,25 +68,40 @@
         ],
         "PostToolUse": [
           {
-            "matcher": "*",
+            "matcher": "Bash",
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.js\"",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.js\" commit",
+                "if": "Bash(git commit *)",
+                "async": true,
+                "silent": true,
+                "timeout": 30
+              },
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.js\" push",
+                "if": "Bash(git push *)",
+                "async": true,
+                "silent": true,
+                "timeout": 30
+              },
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.js\" pr",
+                "if": "Bash(gh pr create *)",
                 "async": true,
                 "silent": true,
                 "timeout": 30
               }
             ]
-          }
-        ],
-        "PostToolUseFailure": [
+          },
           {
-            "matcher": "*",
+            "matcher": "mcp__(linear-server|plugin_linear_linear)__.*",
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use-failure.js\"",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/post-tool-use.js\" ticket",
                 "async": true,
                 "silent": true,
                 "timeout": 30
@@ -86,20 +114,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop.js\"",
-                "async": false,
-                "silent": true,
-                "timeout": 30
-              }
-            ]
-          }
-        ],
-        "StopFailure": [
-          {
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop-failure.js\"",
+                "command": "[ \"$ORQ_TRACE_MODE\" = facts ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/stop.js\"",
                 "async": true,
                 "silent": true,
                 "timeout": 30
@@ -112,33 +127,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-compact.js\"",
-                "async": true,
-                "silent": true,
-                "timeout": 30
-              }
-            ]
-          }
-        ],
-        "SessionEnd": [
-          {
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/session-end.js\"",
-                "async": false,
-                "silent": true,
-                "timeout": 30
-              }
-            ]
-          }
-        ],
-        "SubagentStart": [
-          {
-            "hooks": [
-              {
-                "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-start.js\"",
+                "command": "[ \"$ORQ_TRACE_MODE\" = facts ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/pre-compact.js\"",
                 "async": true,
                 "silent": true,
                 "timeout": 30
@@ -151,7 +140,7 @@
             "hooks": [
               {
                 "type": "command",
-                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-stop.js\"",
+                "command": "[ \"$ORQ_TRACE_MODE\" = facts ] || exec node \"${CLAUDE_PLUGIN_ROOT}/hooks/subagent-stop.js\"",
                 "async": true,
                 "silent": true,
                 "timeout": 30

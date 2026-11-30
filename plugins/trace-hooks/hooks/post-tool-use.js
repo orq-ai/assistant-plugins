@@ -1,4 +1,6 @@
 #!/usr/bin/env node
 import { handlePostToolUse, runSafely } from "../src/handlers.js";
 
-await runSafely(handlePostToolUse);
+const linkKind = process.argv[2];
+
+await runSafely(() => handlePostToolUse(linkKind));
