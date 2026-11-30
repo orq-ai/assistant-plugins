@@ -1,0 +1,61 @@
+test_type,target,assertion,description
+mcp_tool_exists,list_monitors,,list_monitors listed on MCP server
+mcp_tool_exists,get_monitor,,get_monitor listed on MCP server
+mcp_tool_exists,create_monitor,,create_monitor listed on MCP server
+mcp_tool_exists,update_monitor,,update_monitor listed on MCP server
+mcp_tool_exists,delete_monitor,,delete_monitor listed on MCP server
+mcp_tool_exists,list_monitor_presets,,list_monitor_presets listed on MCP server
+cli_subcommand,monitors,,orq monitors exists
+cli_subcommand,alerts,,orq alerts exists
+cli_subcommand,notifiers,,orq notifiers exists
+cli_subcommand,telemetry,,orq telemetry exists
+cli_subcommand,budgets,,orq budgets exists
+cli_subcommand,notifiers create,,orq notifiers create exists
+cli_subcommand,telemetry list-capabilities,,orq telemetry list-capabilities exists
+cli_flag,telemetry list-capabilities,-o,orq telemetry list-capabilities accepts -o
+cli_flag,telemetry list-capabilities,-j,orq telemetry list-capabilities accepts -j
+cli_subcommand,telemetry query,,orq telemetry query exists
+cli_flag,telemetry query,--source,orq telemetry query accepts --source
+cli_subcommand,monitors list-presets,,orq monitors list-presets exists
+cli_subcommand,monitors create,,orq monitors create exists
+cli_flag,monitors create,--from-file,orq monitors create accepts --from-file
+cli_flag,monitors create,-o,orq monitors create accepts -o
+cli_subcommand,auth whoami,,orq auth whoami exists
+cli_flag,auth whoami,-o,orq auth whoami accepts -o
+cli_subcommand,projects list,,orq projects list exists
+cli_subcommand,monitors list,,orq monitors list exists
+cli_flag,monitors list,-j,orq monitors list accepts -j
+cli_subcommand,monitors get,,orq monitors get exists
+cli_flag,monitors get,-o,orq monitors get accepts -o
+cli_flag,monitors get,-j,orq monitors get accepts -j
+cli_subcommand,monitors update,,orq monitors update exists
+cli_flag,monitors update,--from-file,orq monitors update accepts --from-file
+cli_flag,monitors update,-o,orq monitors update accepts -o
+cli_flag,telemetry query,--group-by,orq telemetry query accepts --group-by
+cli_flag,telemetry query,--compute,orq telemetry query accepts --compute
+cli_flag,telemetry query,--from,orq telemetry query accepts --from
+cli_flag,telemetry query,--to,orq telemetry query accepts --to
+cli_flag,telemetry query,--mode,orq telemetry query accepts --mode
+cli_flag,notifiers create,--display-name,orq notifiers create accepts --display-name
+cli_flag,notifiers create,--type,orq notifiers create accepts --type
+cli_subcommand,alerts create,,orq alerts create exists
+cli_flag,alerts create,--from-file,orq alerts create accepts --from-file
+cli_flag,alerts create,-o,orq alerts create accepts -o
+cli_subcommand,alerts list-triggers,,orq alerts list-triggers exists
+cli_subcommand,alerts list-trigger-events,,orq alerts list-trigger-events exists
+cli_subcommand,monitors delete,,orq monitors delete exists
+cli_flag,monitors delete,--force,orq monitors delete accepts --force
+cli_subcommand,alerts delete,,orq alerts delete exists
+cli_flag,alerts delete,--force,orq alerts delete accepts --force
+cli_subcommand,telemetry list-facet-values,,orq telemetry list-facet-values exists
+cli_flag,telemetry list-facet-values,--source,orq telemetry list-facet-values accepts --source
+cli_flag,telemetry list-facet-values,--metric,orq telemetry list-facet-values accepts --metric
+cli_flag,telemetry list-facet-values,--field,orq telemetry list-facet-values accepts --field
+cli_flag,telemetry list-facet-values,--from,orq telemetry list-facet-values accepts --from
+cli_flag,telemetry list-facet-values,--to,orq telemetry list-facet-values accepts --to
+cli_flag,monitors update,--update-mask,orq monitors update accepts --update-mask
+cli_flag,monitors update,--widgets,orq monitors update accepts --widgets
+cli_subcommand,alerts update,,orq alerts update exists
+cli_flag,alerts update,--notifier-ids,orq alerts update accepts --notifier-ids
+cli_flag,notifiers create,--incoming-webhook-url,orq notifiers create accepts --incoming-webhook-url
+cli_flag,notifiers create,--emails,orq notifiers create accepts --emails
