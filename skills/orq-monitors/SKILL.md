@@ -134,7 +134,7 @@ Done when `monitor.monitor_id` comes back; link the user to the monitor in the c
 
 ### 3. Edit one widget
 
-The get, edit, update round trip below has not been run end to end; check the response before trusting it.
+The get output goes back in as is: a `breakdown` widget with `additional_computes`, `display: null` and enum sources round-tripped unchanged (probed).
 
 There is no single-widget patch. `widgets` replaces the whole set:
 
@@ -178,7 +178,7 @@ Preview first: `orq telemetry query --source TELEMETRY_SOURCE_METRICS --compute 
 
 ### 6. Alert with a notifier
 
-Create the notifier first. Types: `NOTIFIER_TYPE_EMAIL` (`emails`), `NOTIFIER_TYPE_SLACK_WEBHOOK` (`incoming_webhook_url`), `NOTIFIER_TYPE_WEBHOOK` (`webhook_url`, optional `headers`, each value a string or `{"secret": true, "value": "..."}`). Webhook URLs must be https. A notifier cannot be deleted while an alert references it: first clear the alert's `notifier_ids` (`orq alerts update <alert_id> --from-file` with `{"notifier_ids": []}`; the flag form is repeatable and the empty-clear syntax is unverified). Creating one is real: ask before sending to an address or URL the user did not name.
+Create the notifier first. Types: `NOTIFIER_TYPE_EMAIL` (`emails`), `NOTIFIER_TYPE_SLACK_WEBHOOK` (`incoming_webhook_url`), `NOTIFIER_TYPE_WEBHOOK` (`webhook_url`, optional `headers`, each value a string or `{"secret": true, "value": "..."}`). Webhook URLs must be https. A notifier cannot be deleted while an alert references it: first clear the alert's `notifier_ids` (`orq alerts update <alert_id> --from-file` with `{"notifier_ids": []}`; the server accepts this body, but clearing an alert that already has a notifier is unverified (alert update has no `update_mask`), so check that the response lists no notifier before deleting it). Creating one is real: ask before sending to an address or URL the user did not name.
 
 ```sh
 orq notifiers create --display-name "Cost alerts" --type NOTIFIER_TYPE_SLACK_WEBHOOK \

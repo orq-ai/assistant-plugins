@@ -74,7 +74,7 @@
     "orq-monitors": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "78db99fb7c19f8cae00114426b307db0693b09db82f0695f604972215d410082"
+      "computedHash": "e2160674347441f0b7db1e7520d0be65f76699494b98150f91f4057097e8b1f6"
     },
     "orq-quickstart": {
       "source": "orq-ai/assistant-plugins",
