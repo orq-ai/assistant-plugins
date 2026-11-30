@@ -4,7 +4,8 @@ description: >
   Build and manage orq.ai monitors (custom observability dashboards), alerts and
   notifiers, and know what the platform cannot do. Use when a user asks for a
   dashboard, chart, widget, board, cost or latency view, per-team, per-user or
-  per-project breakdown, Claude Code usage dashboard, spend or error alert, a
+  per-project breakdown, Claude Code usage dashboard, reading or comparing a
+  board's numbers for a past period, spend or error alert, a
   Slack, email or webhook notification, or asks "can monitors do X". Gives the
   fastest recipe per task, the exact JSON, and the impossible requests to
   decline with an alternative. Do NOT use to analyze individual traces (use
@@ -53,6 +54,8 @@ Budgets (`orq budgets`) are AI Gateway spend limits, not alerts. Point there whe
 | Fire an alert now to test it | No | No CLI command (the `CheckAlertNow` RPC exists but is not exposed). Create it enabled with no `notifier_ids` and a breached threshold, then read `orq alerts list-triggers` after one interval |
 | Slack channel picker or OAuth, PagerDuty, Teams, Opsgenie notifier | No | Slack is one incoming-webhook notifier per channel; others go through the generic webhook type |
 | Alert on a `metadata.*` key | No | Filter on `tag`, `identity` or `project`; or one alert per project |
+| Read a board's numbers for any past period (last week, a given day, before and after a release) | Yes, within data retention | Recipe 7 |
+| Ask a monitor for its rendered data | No | No monitor endpoint returns data; run each widget's query (Recipe 7) |
 | Threshold line on a chart | Yes, display only | `display.target` draws a line and never alerts |
 | Scheduled email or Slack report of a board | No | Alert plus notifier covers thresholds, not reports |
 | Build a chart from natural language, or an AI daily insight | No | Out of scope for the API; build the JSON with Recipe 1 |
@@ -216,6 +219,37 @@ Rules, all enforced by the server:
 - Read history with `orq alerts list-triggers <alert_id>` and `orq alerts list-trigger-events <alert_id> <trigger_id>`. Test with `"enabled": false` and no `notifier_ids` when you only need the create to succeed.
 
 Done when `alert.status` is `ok` and `notifier_ids` lists the notifier.
+
+### 7. Read a monitor's data for any period
+
+No monitor endpoint returns chart data. `orq monitors get` returns only the widget definitions; run each widget's query through `orq telemetry query` for the period you want. This is how to analyze a board at a point in time or compare periods.
+
+1. Get the queries:
+
+   ```sh
+   orq monitors get <monitor_id> -o json -j 'monitor.widgets' > widgets.json
+   ```
+
+2. Run each widget's query with an absolute window. Translate the widget query: `operation` becomes `op`, the source drops its `MONITOR_` prefix (`TELEMETRY_SOURCE_TRACES`), every `group_by` entry becomes a `--group-by`, and `filters` passes through unchanged. Several computes with the same grouping can share one call:
+
+   ```sh
+   orq telemetry query --source TELEMETRY_SOURCE_TRACES \
+     --compute '[{"metric":"genai.cost","op":"sum"},{"metric":"genai.requests","op":"count"}]' \
+     --from 2026-11-23 --to 2026-11-30 --time-zone Europe/Amsterdam \
+     --mode scalar -o json </dev/null
+   ```
+
+   Rows come back as `data[].group` and `data[].metrics["<metric>:<op>"]`.
+3. Pick the shape per widget type: `bignumber`, `toplist`, `table`, `donut` and `breakdown` use `--mode scalar` (add `--limit` for the widget's top-N); `timeseries` uses `--mode timeseries --grain day` (or `hour`), one row per bucket in `data[].timestamp`.
+4. To compare periods, run the same call once per window (last week against the week before) and diff the results yourself.
+
+- `--from` and `--to` take dates, RFC 3339 times or relative values (`7d`, `now-24h`). `--to` is required. The window is `[from, to)`, so `--to 2026-11-30` excludes that day.
+- The window must fall inside the workspace retention (30 days on the probed workspace; `--from 30d` already fails by a second). Older periods cannot be read. A query is capped at 90 days and 30 seconds.
+- Pass `--time-zone` so day buckets match the console's local days.
+- Add `</dev/null` when calling `orq` inside a `while read` loop: it reads stdin and swallows the loop's input.
+- Results match the console only for the same window and time zone; the board's `default_range` is relative to now.
+
+Done when every widget has a result for the requested window.
 
 ## Wire format differences
 
