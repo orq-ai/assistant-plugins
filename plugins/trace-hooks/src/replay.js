@@ -121,7 +121,9 @@ export function replay(parsed, { startNs = null } = {}) {
       const lineIndex = item.data.lineIndex ?? 0;
 
       if (item.kind === "user") {
-        const message = textPartsMessage("user", sanitizeContent(item.data.text));
+        const message = textPartsMessage("user", sanitizeContent(item.data.text), {
+          injected: item.data.injected,
+        });
         if (message) {
           segment.count += 1;
           segment.pending.push(message);

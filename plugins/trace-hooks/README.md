@@ -74,7 +74,7 @@ The hook does not read `~/.orq/config.json` or any orq CLI profile.
 | Variable | Description | Default |
 |---|---|---|
 | `ORQ_TRACE_MODE` | `facts` sends session facts and links only, no spans | unset |
-| `ORQ_ACTIVE_PROFILE` | orq CLI profile written to `orq-active.json` | empty |
+| `ORQ_ACTIVE_PROFILE` | orq CLI profile written to `orq-open-threads.json` | empty |
 
 ### Debugging
 
@@ -137,7 +137,7 @@ Message indexes count one message per typed prompt (or compaction summary), one 
 - No absolute paths, transcript paths, prompt text or commit messages are sent
 
 ### Active Threads
-`SessionStart`, `CwdChanged` and `SessionEnd` keep `$(git rev-parse --git-dir)/orq-active.json` up to date with the open sessions of the repository, so the orq CLI's git hooks know which thread a commit belongs to. `SessionStart` also exports `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`. The file holds no key.
+`SessionStart`, `CwdChanged` and `SessionEnd` keep `$(git rev-parse --git-dir)/orq-open-threads.json` up to date with the open sessions of the repository, so the orq CLI's git hooks know which thread a commit belongs to. `SessionStart` also exports `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`. The file holds no key.
 
 ## Hooks Used
 
@@ -145,9 +145,9 @@ All hooks are async, silent and never block Claude Code.
 
 | Hook | Mode | Purpose |
 |---|---|---|
-| `SessionStart` | both | Send the `start` fact, register the session in `orq-active.json`, export `ORQ_THREAD_ID`; in full mode also initialise session state |
+| `SessionStart` | both | Send the `start` fact, register the session in `orq-open-threads.json`, export `ORQ_THREAD_ID`; in full mode also initialise session state |
 | `SessionEnd` | both | Send the `end` fact, unregister the session; in full mode also send the root, and replay the transcript only when lines after the last `Stop` are still unsent |
-| `CwdChanged` | both | Send the `cwd` fact and move the session to the new repository's `orq-active.json` |
+| `CwdChanged` | both | Send the `cwd` fact and move the session to the new repository's `orq-open-threads.json` |
 | `PostToolUse` (`if`: `git commit`, `git push`, `gh pr create`) | both | Send commit, push and pull request links |
 | `PostToolUse` (Linear MCP tools) | both | Send ticket links |
 | `Stop` | full | Process transcript, emit tool and LLM spans incrementally |

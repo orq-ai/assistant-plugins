@@ -6,12 +6,14 @@
 
 import { toStringValue, truncateBytes } from "./common.js";
 
-export function textPartsMessage(role, content) {
+export function textPartsMessage(role, content, { injected = false } = {}) {
   const text = toStringValue(content);
   if (!text) {
     return null;
   }
-  return { role, parts: [{ type: "text", content: text }] };
+  const part = { type: "text", content: text };
+  if (injected) part["orq.injected"] = true;
+  return { role, parts: [part] };
 }
 
 export function toolResponsePartsMessage(toolCallId, response) {

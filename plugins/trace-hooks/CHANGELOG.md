@@ -18,11 +18,13 @@ All notable changes to the `orq-trace` plugin are documented here. Follows [Sema
 - A `/rename` in Claude Code (the transcript's `custom-title` entries) or the title of a resumed session is sent as `orq.session.title` on the next chat span, or on the session root when the session ends first, so the thread takes Claude's own title.
 - `SessionEnd` sends the root from the totals the last `Stop` recorded and replays the transcript only when lines after it are still unsent, so the hook stays inside Claude Code's 1.5 s budget.
 - The root's `metadata.cwd` is the directory relative to the repository root, and `metadata.git.repo` is the origin URL without credentials; neither is an absolute path any more.
+- Chat spans carry `vcs.repository.url.full`, the origin URL without credentials, so the thread records its repository while the session runs.
+- Claude Code's own notes in the transcript (`isMeta` entries, such as the reminder a `/rename` adds) are sent with `orq.injected` on their text part and do not count as turns, so the thread view folds them with the other injected context.
 
 ### Added
 - Facts mode (`ORQ_TRACE_MODE=facts`), an opt-out from event capture that sends only facts and links. Sessions that go through the orq AI Router stay in full mode: the plugin's events are the thread, and the router's calls attach to them.
 - Session facts and links as OTLP log records to `/v1/logs`, in both modes: `orq.conversation.session_fact` (`start`, `cwd`, `end`) from `SessionStart`, `CwdChanged` and `SessionEnd`, and `orq.conversation.link` (commit, push, pull request, ticket) from `PostToolUse` hooks filtered with `if` for `git commit`, `git push`, `gh pr create` and Linear MCP tools. No absolute paths, transcript paths, prompt or commit text are sent.
-- `SessionStart` and `CwdChanged` export `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`, and the plugin keeps `$(git rev-parse --git-dir)/orq-active.json` current (`SessionStart`, `CwdChanged`, `SessionEnd`) so the orq CLI's git hooks can link commits to the open thread. The file names the session's orq CLI profile, never a key or an endpoint.
+- `SessionStart` and `CwdChanged` export `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`, and the plugin keeps `$(git rev-parse --git-dir)/orq-open-threads.json` current (`SessionStart`, `CwdChanged`, `SessionEnd`) so the orq CLI's git hooks can link commits to the open thread. The file names the session's orq CLI profile, never a key or an endpoint.
 
 ### Removed
 - `UserPromptSubmit`, `PostToolUse` on every tool, `PostToolUseFailure`, `SubagentStart` and `StopFailure` hooks. Turns, tool failures and tool results come from the transcript. The `claude_code.error.*` event spans are gone with `StopFailure`.

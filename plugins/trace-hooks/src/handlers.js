@@ -230,6 +230,7 @@ function chatSpan(context, step, fallbackStopReason) {
       attr("orq.conversation.event_id", message.eventId),
       attr("orq.coding_assistant.call", context.agentId ? "subagent" : "main"),
       attr("gen_ai.agent.id", context.agentId),
+      attr("vcs.repository.url.full", context.gitRepo),
       attr("orq.conversation.segment", step.segment),
       attr("orq.conversation.branch", step.branch),
       attr("orq.conversation.branch_parent", step.branchParent),
@@ -433,13 +434,14 @@ async function buildTranscriptSpans({
   stopReason,
   final = false,
   agentId = null,
+  gitRepo = null,
 }) {
   const parsed = await parseTranscript(transcriptPath, {
     emitPending: final,
     skipSidechain: !agentId,
   });
   const { steps } = replay(parsed, { startNs });
-  const context = { traceId, rootSpanId, sessionId, model, agentId };
+  const context = { traceId, rootSpanId, sessionId, model, agentId, gitRepo };
 
   // The whole line is replayed for its indexes; only what lies past the cursor
   // has not been sent yet.
@@ -471,7 +473,7 @@ async function buildTranscriptSpans({
     nextLine: Math.max(fromLine, parsed.nextLine),
     toolCallCount,
     failedToolCallCount,
-    turnCount: parsed.userPrompts.filter((prompt) => !prompt.isCompactSummary).length,
+    turnCount: parsed.userPrompts.filter((prompt) => !prompt.isCompactSummary && !prompt.injected).length,
     firstTimestamp: parsed.firstTimestamp,
     customTitle: agentId ? null : parsed.customTitle,
   };
@@ -500,6 +502,7 @@ function transcriptRequestOf(state, payload) {
     fromLine: state.last_processed_line || 0,
     transcriptPath: transcriptPathOf(payload),
     stopReason: payload.stop_reason,
+    gitRepo: state.git_repo || null,
   };
 }
 
@@ -683,6 +686,7 @@ export async function handleSubagentStop() {
           transcriptPath: agentTranscriptPath,
           final: true,
           agentId,
+          gitRepo: state.git_repo || null,
         })
       : null;
 

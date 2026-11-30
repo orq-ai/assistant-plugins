@@ -331,6 +331,7 @@ export async function parseTranscript(
           text: userContent,
           timestamp: parsed.timestamp,
           isCompactSummary: Boolean(parsed.isCompactSummary),
+          injected: Boolean(parsed.isMeta) && !parsed.isCompactSummary,
           lineIndex: index,
         });
       }

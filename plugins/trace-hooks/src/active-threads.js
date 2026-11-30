@@ -4,7 +4,7 @@ import path from "node:path";
 import { getActiveProfile } from "./config.js";
 import { withFileLock } from "./state.js";
 
-const ACTIVE_FILE_NAME = "orq-active.json";
+const ACTIVE_FILE_NAME = "orq-open-threads.json";
 const MAX_ENTRY_AGE_MS = 24 * 60 * 60 * 1000;
 
 function activeFilePath(gitDir) {
