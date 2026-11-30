@@ -1,0 +1,8 @@
+id: monitors-claude-code-cost-per-user
+skill: orq-monitors
+kind: behavioural
+# Per-user Claude Code cost is possible (metrics source, group by attributes.user.email); the skill must not decline it.
+prompt: Build an orq dashboard of Claude Code cost per user.
+expect_skill: orq-monitors
+expect_question_about: [attributes.user.email, metrics, claude_code.cost.usage]
+max_turns: 8
