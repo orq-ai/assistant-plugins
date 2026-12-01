@@ -9,7 +9,7 @@ description: >
   API key", "remove Bob from the workspace". Do NOT use to log in to the CLI
   or switch profiles (use orq-cli), or to connect model provider keys (use
   orq-provider-credentials).
-allowed-tools: Read, Write, AskUserQuestion, Skill, Bash(orq auth whoami:*), Bash(env -u ORQ_API_KEY orq auth whoami:*), Bash(orq auth profile add:*), Bash(orq auth profile list:*), Bash(orq auth profile clear:*), Bash(orq users list:*), Bash(orq users get:*), Bash(orq users create:*), Bash(orq users update:*), Bash(orq users delete:*), Bash(orq api-keys list:*), Bash(orq api-keys get:*), Bash(orq api-keys create:*), Bash(orq api-keys update:*), Bash(orq api-keys delete:*), Bash(orq api-keys list-capabilities:*), Bash(orq management-keys list:*), Bash(orq management-keys get:*), Bash(orq management-keys create:*), Bash(orq management-keys update:*), Bash(orq management-keys delete:*), Bash(orq management-keys list-capabilities:*), Bash(env -u ORQ_API_KEY orq users:*), Bash(env -u ORQ_API_KEY orq api-keys:*), Bash(env -u ORQ_API_KEY orq management-keys:*)
+allowed-tools: Read, Write, AskUserQuestion, Skill, Bash(orq auth whoami:*), Bash(env -u ORQ_API_KEY orq auth whoami:*), Bash(orq auth profile add:*), Bash(orq auth profile list:*), Bash(orq auth profile clear:*), Bash(orq users list:*), Bash(orq users get:*), Bash(orq users create:*), Bash(orq api-keys list:*), Bash(orq api-keys get:*), Bash(orq api-keys create:*), Bash(orq api-keys list-capabilities:*), Bash(orq management-keys list:*), Bash(orq management-keys get:*), Bash(orq management-keys create:*), Bash(orq management-keys list-capabilities:*), Bash(env -u ORQ_API_KEY orq users list:*), Bash(env -u ORQ_API_KEY orq users get:*), Bash(env -u ORQ_API_KEY orq api-keys list:*), Bash(env -u ORQ_API_KEY orq api-keys get:*), Bash(env -u ORQ_API_KEY orq management-keys list:*), Bash(env -u ORQ_API_KEY orq management-keys get:*)
 metadata:
   verified: "2026-11-24"
   surface: cli
@@ -17,7 +17,7 @@ metadata:
 
 # Workspace admin
 
-**Every command here needs a management key or a workspace admin login.** Product API keys (workspace, project, read-only) get 403. Every write is confirmed first; deletes and anything that cuts off access are confirmed twice.
+**Every command here needs a management key or a workspace admin login.** Product API keys (workspace, project, read-only) get 403. Every write is confirmed first; deletes and anything that cuts off access are confirmed twice. Only reads and `create` are pre-approved, so every `update` and `delete` also brings up the harness permission prompt.
 
 ## Gotchas (read first)
 
@@ -57,7 +57,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod: project keys for the 403s, then an a
 - **NEVER** leave the workspace without an admin: before deleting a user or changing a role, ask which role id is admin, count the `users list` rows that hold it, show them, and refuse if this would remove the last one.
 - **NEVER** delete the user running this session. Under a login, `env -u ORQ_API_KEY orq auth whoami -o json -j user.id` gives their `account_id`; under a management key there is no user, so ask who they are.
 - **ALWAYS** confirm every create and update with AskUserQuestion, showing the exact fields.
-- **ALWAYS** send a new token straight into `orq auth profile add <name> --api-key-file -`, or to a file the user names and then `chmod 600`s.
+- **ALWAYS** send a new token straight into `orq auth profile add <name> --api-key-file -`, or to a file the user names, created with `umask 077` so only they can read it.
 - **ALWAYS** follow the credential rules in [`orq-cli`](../orq-cli/SKILL.md) (never expand `$ORQ_API_KEY`).
 
 ## Workflow Checklist
@@ -86,7 +86,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod: project keys for the 403s, then an a
 
    Then run `orq auth profile clear` at once, so the next command runs on the admin credential and not on the new key.
 
-   For a key the user hands to another system, write it to a file they name instead (`orq api-keys create --from-file <body.json> -o json -j token --raw > <path>`) and tell them to `chmod 600` it at once. Then look up the new id by its unique name with `orq api-keys list -o json -j "[?name=='<name>'].id"`. If the pipe failed, the token is lost: tell the user, and disable that key by its id before creating another. Management keys work the same way with `orq management-keys create` and their own body (see Gotchas).
+   For a key the user hands to another system, write it to a file they name instead, created private from the start: `(umask 077; orq api-keys create --from-file <body.json> -o json -j token --raw > <path>)`. Then look up the new id by its unique name with `orq api-keys list -o json -j "[?name=='<name>'].id"`. If the pipe failed, the token is lost: tell the user, and disable that key by its id before creating another. Management keys work the same way with `orq management-keys create` and their own body (see Gotchas).
 5. **Rotate** (in this order):
    1. `orq api-keys get <old-id> -o json -j '{name: name, project_scope: project_scope, permission_mode: permission_mode, access: access, constraints: constraints, owner: owner}'`.
    2. Write a create body with the same scope fields and owner. If the `get` output does not fit the create body as is, show both and ask before creating.
@@ -104,7 +104,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod: project keys for the 403s, then an a
 
 - The preflight list passed before any write
 - Every write was confirmed with its exact fields; deletes, role removals and key narrowing were confirmed twice
-- New tokens went only to a profile or to a user-named file the user was told to `chmod 600`
+- New tokens went only to a profile or to a user-named file created under `umask 077`
 - A rotation ended with the old key disabled, and deleted only after a second yes
 - The last-admin and own-user guards held
 

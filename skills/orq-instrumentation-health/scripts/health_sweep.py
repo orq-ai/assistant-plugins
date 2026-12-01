@@ -36,6 +36,7 @@ SAMPLE_PER_GROUP = 20
 SAMPLE_TOTAL = 60  # caps the list-spans calls the agent makes across all groups
 SEARCH_LIMIT = 200  # search rows are root spans, several can share a trace id
 CONTENT_PER_GROUP = 5
+CONTENT_MARKER = "content-scored.json"  # findings kept so a second score run does not lose them
 NO_AGENT = "no agent"
 CLAUDE_CODE_ROOT = "orq.claude_code.session"  # plugins/trace-hooks/src/handlers.js
 GENERIC_NAMES = {"default", "trace-1", "llmchain", "runnablesequence", "main"}
@@ -329,6 +330,8 @@ def cmd_score(run: Path) -> dict:
     content_ids = content_traces(run)
     content_ran = (run / "conversation").is_dir() and any((run / "conversation").glob("*.json"))
     pii_ran = any(not p.name.endswith(".body.json") for p in (run / "pii").glob("*.json"))
+    scored = None if content_ran else load_obj(run / CONTENT_MARKER)
+    content_by_group, content_unobservable = {}, []
 
     def count(check: str, key: str) -> int | None:
         rows = counts[check]
@@ -373,39 +376,58 @@ def cmd_score(run: Path) -> dict:
         for tid in content_ids.get(str(g["n"]), []) if content_ran else []:
             conv_path, pii_path = run / "conversation" / f"{tid}.json", run / "pii" / f"{tid}.json"
             if not conv_path.exists():
-                unobservable.append({"check": "content", **where(g), "reason": f"conversation/{tid}.json not saved"})
+                content_unobservable.append({"check": "content", **where(g), "reason": f"conversation/{tid}.json not saved"})
                 continue
             conv = load_obj(conv_path)
-            if conv is None:
-                unobservable.append({"check": "content", **where(g), "reason": f"conversation/{tid}.json unreadable"})
+            if conv is None or not isinstance(conv.get("messages"), list):
+                content_unobservable.append(
+                    {"check": "content", **where(g), "reason": f"conversation/{tid}.json unreadable or has no messages list"}
+                )
                 continue
             gap = conversation_gap(conv)
             if gap:
                 content.setdefault(gap, []).append(tid)
             if pii_ran and (run / "pii" / f"{tid}.body.json").exists() and not pii_path.exists():
-                unobservable.append({"check": "pii", **where(g), "reason": f"pii/{tid}.json not saved"})
+                content_unobservable.append({"check": "pii", **where(g), "reason": f"pii/{tid}.json not saved"})
             if pii_path.exists():
-                entities = (load_obj(pii_path) or {}).get("entities") or {}
+                entities = (load_obj(pii_path) or {}).get("entities")
+                if not isinstance(entities, dict):
+                    content_unobservable.append(
+                        {"check": "pii", **where(g), "reason": f"pii/{tid}.json empty, an error or has no entities"}
+                    )
+                    continue
                 if entities:
                     content.setdefault("pii", []).append(
                         {"trace": tid, "entities": {k: int(v) for k, v in entities.items()}}
                     )
+        if scored is not None:
+            content = scored["groups"].get(str(g["n"]), {})
+        content_by_group[str(g["n"])] = content
         if content:
             out["content"] = content
         projects.setdefault(g["project_id"], []).append(out)
 
+    if scored is not None:
+        content_unobservable = scored["unobservable"]
+    unobservable.extend(content_unobservable)
+
     names = []
     doc = load_obj(run / "names.json")
-    if doc is not None:
-        for row in doc.get("values") or []:
+    if doc is not None and isinstance(doc.get("values"), list):
+        for row in doc["values"]:
             if str(row.get("value", "")).strip().lower() in GENERIC_NAMES:
                 names.append({"name": row["value"], "count": row.get("count")})
         if doc.get("has_more"):
             unobservable.append({"check": "generic_names", "reason": "names.json is capped (has_more true)"})
     else:
-        unobservable.append({"check": "generic_names", "reason": "names.json missing or unreadable"})
+        unobservable.append({"check": "generic_names", "reason": "names.json missing, unreadable or has no values list"})
 
+    content_pass = ("done" if pii_ran else "no pii") if content_ran else "skipped"
+    if scored is not None:
+        content_pass = scored["content_pass"]
     if content_ran:  # the scorecard holds what was found; the raw trace text is not kept
+        dump(run / CONTENT_MARKER, {"content_pass": content_pass, "groups": content_by_group,
+                                    "unobservable": content_unobservable}, private=True)
         shutil.rmtree(run / "conversation", ignore_errors=True)
         for body in (run / "pii").glob("*.body.json"):
             body.unlink()
@@ -414,7 +436,7 @@ def cmd_score(run: Path) -> dict:
         "window": window,
         "projects": [{"project_id": p, "groups": gs} for p, gs in projects.items()],
         "generic_names": names,
-        "content_pass": ("done" if pii_ran else "no pii") if content_ran else "skipped",
+        "content_pass": content_pass,
         "unobservable": unobservable,
     }
 

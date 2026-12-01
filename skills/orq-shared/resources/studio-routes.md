@@ -1,9 +1,8 @@
 # Studio routes
 
-> Routes from orquesta-web `libs/stores/src/finder/utils/get-route-for-finder-item.ts`
-> at `9e91829658` (origin/main, 2026-11-24, RES-1809), each opened in a new tab on prod
-> (research workspace, ids from CLI 12.13.0) on 2026-11-24. A row that says `unverified`
-> has not been opened; say so when you hand out its link.
+> Checked on 2026-11-24 against the Studio's route code, then each route was opened in a
+> new tab on prod (research workspace, ids read with CLI 12.13.0). A row that says
+> `unverified` has not been opened; say so when you hand out its link.
 
 Every route sits under the workspace **key** (the slug), not its id:
 

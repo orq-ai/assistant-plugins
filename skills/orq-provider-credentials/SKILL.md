@@ -22,7 +22,7 @@ metadata:
 
 ## Gotchas (read first)
 
-Probed 2026-11-24 with CLI 12.13.0, prod and staging. Access rules from orquesta-web `apps/api-tests/specs/models_test.go` at `d0c5139bae`.
+Probed 2026-11-24 with CLI 12.13.0, prod and staging. What a management key gets was read from orq.ai's API tests on the same day; the product key 403s were seen live.
 
 - **Custom model writes need a management key.** `models create*`, `update*`, `delete`, `validate` and `validate-aws-bedrock` return 403 to every product API key (workspace, project and read-only). A project key got 403 live on prod and staging. Whether a Studio login session works instead was not checked.
 - **`models validate --provider azure` with no other field is a safe preflight.** A product key gets 403 (seen live); a management key gets 400 for the missing `api_key` (API tests). Nothing is sent to Azure and no secret is involved.

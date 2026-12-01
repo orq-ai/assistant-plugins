@@ -299,3 +299,39 @@ def test_sample_is_capped_across_groups(tmp_path):
         data = [{"trace_id": f"{g['n']}-{i}", "product": "", "session_id": "s"} for i in range(30)]
         (tmp_path / f"search-{g['n']}.json").write_text(json.dumps({"data": data}))
     assert len(h.cmd_sample(tmp_path)["list_spans"]) == h.SAMPLE_TOTAL
+
+
+@pytest.mark.parametrize("content", ["", "not json", '{"error": "HTTP 500"}', '{"entities": []}'])
+def test_empty_or_error_pii_file_is_unobservable(run, content):
+    iban_trace = "4ad85aadbfc8adfa4187fcf9d6754054"
+    (run / "pii" / f"{iban_trace}.json").write_text(content)
+    card = h.cmd_score(run)
+    rows = [u for u in card["unobservable"] if u["check"] == "pii"]
+    assert len(rows) == 1 and iban_trace in rows[0]["reason"]
+    assert all(e["trace"] != iban_trace for p in card["projects"] for g in p["groups"]
+               for e in g.get("content", {}).get("pii", []))
+
+
+def test_second_score_run_keeps_the_content_results(run):
+    first = h.cmd_score(run)
+    assert first["content_pass"] == "done"
+    assert not (run / "conversation").exists()
+    assert (run / h.CONTENT_MARKER).stat().st_mode & 0o077 == 0
+    assert h.cmd_score(run) == first
+
+
+@pytest.mark.parametrize("content", ['{"error": "HTTP 500"}', '{"values": {"a": 1}}'])
+def test_names_without_a_values_list_is_unobservable(run, content):
+    (run / "names.json").write_text(content)
+    card = h.cmd_score(run)
+    assert card["generic_names"] == []
+    assert any(u["check"] == "generic_names" for u in card["unobservable"])
+
+
+def test_conversation_without_a_messages_list_is_unobservable(run):
+    tid = next(iter(h.content_traces(run).values()))[0]
+    (run / "conversation" / f"{tid}.json").write_text(json.dumps({"error": "not found"}))
+    card = h.cmd_score(run)
+    rows = [u for u in card["unobservable"] if u["check"] == "content"]
+    assert len(rows) == 1 and tid in rows[0]["reason"]
+    assert all(tid not in g.get("content", {}).get("no_input", []) for p in card["projects"] for g in p["groups"])

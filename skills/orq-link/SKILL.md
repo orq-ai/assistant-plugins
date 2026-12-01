@@ -8,7 +8,8 @@ description: >
   Triggers on "link to that dataset", "where do I open this agent in orq",
   "send me the URL of experiment X".
   Builds `<host>/<workspace-key>/<route>` from the CLI ids. Do NOT use for
-  traces or spans (use orq-trace-format), or for orq documentation pages.
+  traces or spans: trace and span links belong to orq-trace-format, which owns
+  their URL shape. Do NOT use for orq documentation pages.
 allowed-tools: Read, Skill, Bash(orq auth whoami:*), Bash(orq agents list:*), Bash(orq datasets list:*), Bash(orq deployments list:*), Bash(orq experiments list:*), Bash(orq prompts list:*), Bash(orq evals all:*), Bash(orq knowledge-bases list:*), Bash(orq tools list:*), Bash(orq skills list:*), Bash(orq annotation-queues list:*), Bash(orq mcp-servers list:*), Bash(orq mcp-gateways list:*), Bash(orq models list:*)
 metadata:
   verified: "2026-11-24"
@@ -17,7 +18,7 @@ metadata:
 
 # orq Studio links
 
-**An orq entity named to a person comes with its Studio link.** The route table lives in [`studio-routes.md`](../orq-shared/resources/studio-routes.md); this skill finds the id, fills in the row and hands the link over.
+**An orq entity named to a person comes with its Studio link.** The route table lives in [`studio-routes.md`](../orq-shared/resources/studio-routes.md); this skill finds the id, fills in the row and hands the link over. Trace and span links are not built here: they belong to [`orq-trace-format`](../orq-trace-format/SKILL.md).
 
 ## Gotchas (read first)
 
@@ -36,7 +37,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod, research workspace, project API key.
 
 ## When NOT to use
 
-- A trace or span: use `orq-trace-format`
+- A trace or span: use `orq-trace-format`, which owns trace and span links
 - orq documentation pages (docs.orq.ai): this skill builds app links only
 - Entities with no row in the routes file (projects, teams, roles, routing rules, workflows, memory stores, monitors): say there is no checked route and give the closest list page if one exists
 

@@ -38,7 +38,7 @@ Probed 2026-11-24 with `orq` CLI 12.13.0 on one project of the research workspac
 6. **Agent wrapper spans look unpriced.** The `responses agent/<key>` span has `provider: agent`, the agent key as its model, rolled-up tokens and cost 0. The script skips those; only real model calls count as unpriced.
 7. **No session id reads as `session_id == trace_id`.** The search row fills it with the trace id when the app never set one.
 8. **Router and Claude Code traces are flat by design.** Rows with `product: router` are exempt from the flat check. A trace whose root span is named `orq.claude_code.session` (the orq trace hook, `plugins/trace-hooks/src/handlers.js`) is counted in `flat_claude_code`, which is information, not a gap ([`trace-queries.md`](../orq-shared/resources/trace-queries.md) §3 saw the same).
-9. **`pii detect` returns counts only**, for example `{"entities":{"EMAIL_ADDRESS":1,"PERSON":1},"has_pii":true}`; no detected values come back. It rejects empty text with HTTP 400, and its response shows nothing about billing.
+9. **`pii detect` returns counts only**, for example `{"entities":{"EMAIL_ADDRESS":1,"PERSON":1},"has_pii":true}`; no detected values come back. It rejects empty text with HTTP 400, and its response shows nothing about billing. A failed call leaves an empty or error file, which the script reports as `unobservable`, never as clean.
 10. **Ordinary text trips low-risk entity types.** `DATE_TIME`, `JOB_TITLE`, `URL`, `ORGANIZATION` and `PERSON` showed up in test chats. Lead with high-risk types (`IBAN_CODE`, `CREDIT_CARD`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, national ids, keys) and give the rest as counts.
 11. **`aggregate` and `search` have no `--all-accessible-projects`.** With a project key the audit covers that one project; say which project it covered. Whether a workspace key covers every project was not tried, so report the `project_id` values the counts actually returned. `list-fields`, `list-spans` and `list-facet-values` do take the flag.
 12. **On HTTP 429**, wait a few seconds and rerun that one command. Never rerun the whole sweep.
@@ -116,7 +116,7 @@ All files go in one run directory, `./instrumentation-health-runs/<YYYYMMDD-HHMM
 
 ### Phase 5: Scorecard and hand-off
 
-14. `health_sweep.py score <run> > <run>/scorecard.json`, once. It deletes `conversation/` and the `pii` request bodies after reading them; only the entity counts stay.
+14. `health_sweep.py score <run> > <run>/scorecard.json`. It deletes `conversation/` and the `pii` request bodies after reading them and keeps the content findings (trace ids and entity counts) in `<run>/content-scored.json`, so a second run gives the same scorecard.
 15. Answer in chat, per project, then per agent:
 
     | Check | Read from | Gap means | Fix (baseline checklist) |
