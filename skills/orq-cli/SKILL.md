@@ -37,7 +37,7 @@ The evidence and version history behind each rule is in [resources/troubleshooti
 - **NEVER** trust `orq doctor`'s exit code or `auth.status` as proof a credential works. Only a resource command returning data proves it.
 - **NEVER** run `orq auth login` unattended without `--api-key`; the default is a browser OAuth flow.
 - **NEVER** assume which workspace is active. An exported `ORQ_API_KEY` overrides the session and `--workspace`.
-- **NEVER** report a count or a complete list from a default page. Lists cap silently (`has_more: true`); check it or pass `--limit`.
+- **NEVER** report a count or a complete list from a default page. Every list except `agents list` caps silently (`has_more: true`); check it or pass `--limit`.
 - **NEVER** treat an empty or small result as an answer before ruling out a project-scoped key or a wrong workspace.
 - **NEVER** take `data[0]` from `traces search` as the latest trace unless you passed `--sort '[{"field":"end_time","order":"desc"}]'`.
 - **NEVER** print `$ORQ_API_KEY` or the contents of `~/.orq/sessions/*.json`, `~/.orq/credentials.json` or `~/.orq/config.json`. Test presence with `[ -n "${ORQ_API_KEY:-}" ]`.
@@ -149,7 +149,7 @@ orq workspace use <key>                           # changes the user's default; 
 orq projects list -o json --limit 200 -j 'length(data)' --raw   # canary: which scope am I reading?
 ```
 
-An API key silently beats `--workspace` (watch stderr for the warning), and a project-scoped key returns `1` project. Resolving the active workspace key for a script, and the "which workspace am I really reading" checks: [resources/auth-and-workspaces.md](resources/auth-and-workspaces.md#scope-to-a-workspace).
+An API key silently beats `--workspace` (watch stderr for the warning), and a project-scoped key returns `1` project. Resolving the active workspace key for a script, the "which workspace am I really reading" checks, and which of `--project`/`ORQ_PROJECT` or a body `path` each `create` accepts (a 400 naming `path` or `project_id`): [resources/auth-and-workspaces.md](resources/auth-and-workspaces.md#scope-to-a-workspace).
 
 ## Phase 4 — Discover the command
 

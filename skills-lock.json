@@ -29,7 +29,7 @@
     "orq-cli": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "f3ddf49c39f4a00001c6abdad66cad2a4bdcb5cd223a2699d9af08dd52018a1d"
+      "computedHash": "d31aa1b871fcd3d08c946397f751af60b3edbcb96d0cb688933ca105b0a1f38f"
     },
     "orq-compare-agents": {
       "source": "orq-ai/assistant-plugins",
