@@ -12,7 +12,7 @@ How the commands behave:
 - `-o json --raw -j '<path>'` prints one bare value, for capturing IDs into a shell variable.
 - `-j` takes JMESPath. String literals go in single quotes (`'Run 2'`); backticks hold JSON, so a bare string in backticks fails.
 - Commands with no body need `</dev/null` when run from a script, or the CLI waits for stdin.
-- `orq experiments delete` needs `--force` outside an interactive terminal.
+- `orq experiments delete`, `orq evals delete` and `orq datasets delete` need `--force` outside an interactive terminal.
 
 ## When to use it instead of the MCP tools
 
