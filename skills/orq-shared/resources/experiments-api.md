@@ -110,17 +110,35 @@ Metric keys are `{task_column_id}_{evaluator_id}` for evaluators and `{task_colu
 - `number`: `min`, `max`, `avg`, `sum` (the total, for example total cost), `median`, `std_dev`, `range`, `count`
 - `categorical`: label counts, with no `baseline`
 
-Per-row evaluator scores come from `query-run`. Each row comes back with the cells of the chosen columns plus the metric and evaluator cells attached to them, so select cells by field: an evaluator cell has `type` `CELL_TYPE_EVALUATOR` and `task_column_id` equal to the task column it scored. `<TASK_COLUMN_ID>` is the `column_id` returned in step 2.
+The `_orq_*` usage aggregates include the evaluator calls that scored the column, not only the candidate's own call, so they rank candidates mostly on judge cost when an LLM evaluator is attached. Read the candidate's own cost and latency from the per-row metric cells below. Metrics can also lag a few seconds behind `RUN_STATUS_COMPLETED`: check that `count` equals the row count before you report an average.
+
+Per-row values come from `query-run`. Each row comes back with the cells of the chosen columns plus the metric and evaluator cells attached to them, so select cells by field: an evaluator cell has `type` `CELL_TYPE_EVALUATOR` and `task_column_id` equal to the task column it scored. `<TASK_COLUMN_ID>` is the `column_id` returned in step 2.
 
 ```bash
 # Per-row evaluator scores for one task column (query the evaluator column by its display name)
 orq experiments query-run $EXP $RUN --body-columns "<EVALUATOR_DISPLAY_NAME>" --limit 50 -o json </dev/null \
-  -j "rows[].{row_id: row_id, score: cells[?type=='CELL_TYPE_EVALUATOR' && task_column_id=='<TASK_COLUMN_ID>'] | [0].value.value}"
+  -j "rows[].{row_id: row_id, score: cells[?type=='CELL_TYPE_EVALUATOR' && task_column_id=='<TASK_COLUMN_ID>'] | [0].not_null(value.value.value, value.value)}"
 ```
 
-`--body-columns` is the body's `columns` field, renamed because `--columns` is the CLI's table-output flag; repeat it for several columns. Evaluator cells and their metrics can land a few seconds after the run reports `RUN_STATUS_COMPLETED`; if a score is missing, read again before treating it as failed. An evaluator cell's `value` holds `type` (`boolean` or `number`), `value` and, for booleans, `passed`. A failed cell has `status` `CELL_STATUS_FAILED` and the reason in `error_message` (for example a deprecated model). `row_id` is the same across columns, so rows pair up between task columns. When `has_more` is true, repeat the call with `--starting-after <last row_id>` for the next page. An evaluator cell carries the judge's `trace_id`; turn it into a link with [orq-trace-format](../../orq-trace-format/SKILL.md).
+An evaluator cell's `value` has one of two shapes:
 
-Task outputs come from the export until optimization-api v4.19.0 reaches production: until then `query-run` returns `value: null` for task cells (`CELL_TYPE_RESPONSE` and `CELL_TYPE_AGENT_RESPONSE`) while evaluator and metric cells are filled. Each export record is one row and task column, with `model` (the column's display name), `input`, `llm_response` and one field per evaluator, named by the evaluator key.
+- Python, HTTP and other non-LLM evaluators: `{"type": "boolean" | "number", "value": <score>}`, plus `passed` for booleans.
+- LLM evaluators: `{"type": "llm_evaluator", "value": {"value": <score>, "explanation": ..., "trace_id": ..., "span_id": ...}}`, with `passed` on the cell.
+
+`not_null(value.value.value, value.value)` returns the score for both. The judge's `trace_id` sits inside `value` (`value.value.trace_id` for an LLM evaluator); turn it into a link with [orq-trace-format](../../orq-trace-format/SKILL.md).
+
+```bash
+# Per-row cost (USD) and latency (ms) of the candidate itself, without the evaluator calls
+# (no --body-columns: the query then returns every cell of each row, metric cells included)
+orq experiments query-run $EXP $RUN --limit 50 -o json </dev/null \
+  -j "rows[].{row_id: row_id, cost: cells[?type=='CELL_TYPE_METRIC' && task_column_id=='<TASK_COLUMN_ID>' && value.type=='cost'] | [0].value.value, latency: cells[?type=='CELL_TYPE_METRIC' && task_column_id=='<TASK_COLUMN_ID>' && value.type=='latency'] | [0].value.value}"
+```
+
+Task outputs are in the task cells (`CELL_TYPE_RESPONSE` for prompt columns, `CELL_TYPE_AGENT_RESPONSE` for agent columns): the answer text is `value.last_message.content[0].text`, and the cell also carries the candidate's `trace_id`.
+
+`--body-columns` is the body's `columns` field, renamed because `--columns` is the CLI's table-output flag; repeat it for several columns. Evaluator cells can land a few seconds after the run reports `RUN_STATUS_COMPLETED`; if a score is missing, read again before treating it as failed. A failed cell has `status` `CELL_STATUS_FAILED` and the reason in `error_message` (for example a deprecated model). `row_id` is the same across columns, so rows pair up between task columns. When `has_more` is true, repeat the call with `--starting-after <last row_id>` for the next page.
+
+The export is the other way to get outputs in one call. Each export record is one row and task column, with `model` (the column's display name), `input`, `llm_response` and one field per evaluator, named by the evaluator key. Its `cost` is a string rounded to four decimals, so do not use it for cost.
 
 ```bash
 orq experiments export-run $EXP $RUN --format json -o json \

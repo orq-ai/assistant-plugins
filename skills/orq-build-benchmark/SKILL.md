@@ -295,7 +295,7 @@ An orq.ai agent candidate fits the same run as an `agent` task column, as in `or
 
 A run can complete while every rubric cell failed, so read counts before scores.
 
-Per candidate, `orq experiments get-run-metrics` gives the rubric average at `{task_column_id}_{evaluator_id}` (`.number.avg`, with `.number.count` for how many scored), and cost and latency at `{task_column_id}_orq_cost` and `_orq_latency`. Do not rank on those averages: when counts differ they are not comparable.
+Per candidate, `orq experiments get-run-metrics` gives the rubric average at `{task_column_id}_{evaluator_id}` (`.number.avg`, with `.number.count` for how many scored), Do not rank on those averages: when counts differ they are not comparable. For cost and latency, read the per-row metric cells with `query-run` (experiments-api.md step 5); `{task_column_id}_orq_cost` and `_orq_latency` include the rubric judge's calls.
 
 Compare two candidates on the rows both scored. Fetch per-row rubric scores for each candidate column with the evaluator query in experiments-api.md step 5 (page until `has_more` is false), save them as `{row_id: score}`, and use these helpers. They take those flat dicts; the evaluatorq path has its own `paired_gap` for evaluatorq tables.
 
@@ -321,7 +321,7 @@ def tied(gap):
     return gap is None or abs(gap[0]) <= 2 * gap[1]
 ```
 
-Open the experiment in orq (link shape in [orq-trace-format](../orq-trace-format/SKILL.md)) and compare candidates per category, not just overall. Next to each score, report that candidate's scored and failed counts.
+Open the experiment in orq (link shape in [orq-trace-format](../orq-trace-format/SKILL.md)) and compare candidates per category, not just overall: each `query-run` row also returns a `CELL_TYPE_INPUTS` cell whose `value.category` is the step 2 column, so group the `{row_id: score}` dicts by it and run `paired_row_gap` per category. Next to each score, report that candidate's scored and failed counts.
 
 Report the winner with its margin and where it is weak, following two rules:
 
