@@ -69,7 +69,7 @@
     "orq-instrumentation-health": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "6dea9a75093601de3a469204c78cd62b0d17f48bdf195a53dc16694cecf41bfc"
+      "computedHash": "56feae33096110e88f9345975b52c759ba422fb10a4a0c99bf763a6c3f22ff72"
     },
     "orq-invoke-deployment": {
       "source": "orq-ai/assistant-plugins",
