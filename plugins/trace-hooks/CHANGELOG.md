@@ -25,9 +25,10 @@ All notable changes to the `orq-trace` plugin are documented here. Follows [Sema
 - Facts mode (`ORQ_TRACE_MODE=facts`), an opt-out from event capture that sends only facts and links. Sessions that go through the orq AI Router stay in full mode: the plugin's events are the thread, and the router's calls attach to them.
 - Session facts and links as OTLP log records to `/v1/logs`, in both modes: `orq.conversation.session_fact` (`start`, `cwd`, `end`) from `SessionStart`, `CwdChanged` and `SessionEnd`, and `orq.conversation.link` (commit, push, pull request, ticket) from `PostToolUse` hooks filtered with `if` for `git commit`, `git push`, `gh pr create` and Linear MCP tools. No absolute paths, transcript paths, prompt or commit text are sent.
 - `SessionStart` and `CwdChanged` export `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`, and the plugin keeps `$(git rev-parse --git-dir)/orq-open-threads.json` current (`SessionStart`, `CwdChanged`, `SessionEnd`) so the orq CLI's git hooks can link commits to the open thread. The file names the session's orq CLI profile, never a key or an endpoint.
+- `UserPromptSubmit` and `Stop` refresh the session's `updated_at` in `orq-open-threads.json`, so the git hooks can tell an active session from an idle or crashed one. `UserPromptSubmit` no longer records turns; they come from the transcript.
 
 ### Removed
-- `UserPromptSubmit`, `PostToolUse` on every tool, `PostToolUseFailure`, `SubagentStart` and `StopFailure` hooks. Turns, tool failures and tool results come from the transcript. The `claude_code.error.*` event spans are gone with `StopFailure`.
+- `PostToolUse` on every tool, `PostToolUseFailure`, `SubagentStart` and `StopFailure` hooks. Turns, tool failures and tool results come from the transcript. The `claude_code.error.*` event spans are gone with `StopFailure`.
 
 ### Upgrade note
 - Needs an orq backend that honours `orq.usage.input_includes_cache`; an older backend adds the cache to the input count a second time.

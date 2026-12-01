@@ -550,6 +550,16 @@ async function remainingTranscript(state, payload) {
   return buildTranscriptSpans({ ...transcriptRequestOf(state, payload), final: true });
 }
 
+export async function handleUserPromptSubmit() {
+  const payload = await readStdinJson();
+  const sessionId = getSessionId(payload);
+  if (!sessionId) {
+    return;
+  }
+
+  await registerActiveSession(sessionId, payload.cwd || process.cwd());
+}
+
 export async function handleStop() {
   const payload = await readStdinJson();
   const sessionId = getSessionId(payload);
@@ -557,6 +567,7 @@ export async function handleStop() {
     return;
   }
 
+  await registerActiveSession(sessionId, payload.cwd || process.cwd());
   await flushTranscript(sessionId, payload);
 }
 

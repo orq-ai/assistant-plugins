@@ -66,6 +66,19 @@
             ]
           }
         ],
+        "UserPromptSubmit": [
+          {
+            "hooks": [
+              {
+                "type": "command",
+                "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/user-prompt-submit.js\"",
+                "async": true,
+                "silent": true,
+                "timeout": 30
+              }
+            ]
+          }
+        ],
         "PostToolUse": [
           {
             "matcher": "Bash",

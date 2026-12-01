@@ -137,7 +137,7 @@ Message indexes count one message per typed prompt (or compaction summary), one 
 - No absolute paths, transcript paths, prompt text or commit messages are sent
 
 ### Active Threads
-`SessionStart`, `CwdChanged` and `SessionEnd` keep `$(git rev-parse --git-dir)/orq-open-threads.json` up to date with the open sessions of the repository, so the orq CLI's git hooks know which thread a commit belongs to. `SessionStart` also exports `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`. The file holds no key.
+`SessionStart`, `CwdChanged` and `SessionEnd` keep `$(git rev-parse --git-dir)/orq-open-threads.json` up to date with the open sessions of the repository, so the orq CLI's git hooks know which thread a commit belongs to. `UserPromptSubmit` and `Stop` refresh the session's `updated_at`, which the git hooks read as its last activity. `SessionStart` also exports `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`. The file holds no key.
 
 ## Hooks Used
 
@@ -148,9 +148,10 @@ All hooks are async, silent and never block Claude Code.
 | `SessionStart` | both | Send the `start` fact, register the session in `orq-open-threads.json`, export `ORQ_THREAD_ID`; in full mode also initialise session state |
 | `SessionEnd` | both | Send the `end` fact, unregister the session; in full mode also send the root, and replay the transcript only when lines after the last `Stop` are still unsent |
 | `CwdChanged` | both | Send the `cwd` fact and move the session to the new repository's `orq-open-threads.json` |
+| `UserPromptSubmit` | both | Mark the session active in `orq-open-threads.json` |
 | `PostToolUse` (`if`: `git commit`, `git push`, `gh pr create`) | both | Send commit, push and pull request links |
 | `PostToolUse` (Linear MCP tools) | both | Send ticket links |
-| `Stop` | full | Process transcript, emit tool and LLM spans incrementally |
+| `Stop` | full | Mark the session active, process transcript, emit tool and LLM spans incrementally |
 | `PreCompact` | full | Flush the transcript before compaction |
 | `SubagentStop` | full | Emit subagent and child spans from the subagent transcript |
 
