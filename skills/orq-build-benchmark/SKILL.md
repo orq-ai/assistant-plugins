@@ -5,12 +5,7 @@ description: Turn a team's own work into a custom orq benchmark. Interview the u
 
 # orq build benchmark
 
-Use when a user wants to know which model or agent is best at *their* task,
-measured on *their* work. You interview them, stage real task instances with
-established answers, and then build the benchmark on orq directly: an orq
-dataset, orq evaluators, and one native orq experiment with a column per
-candidate model or orq.ai agent (evaluatorq for any other candidate). There is
-no third-party upload; everything lands in the user's own orq workspace.
+Use when a user wants to know which model or agent is best at *their* task, measured on *their* work. You interview them, stage real task instances with established answers, and then build the benchmark on orq directly: an orq dataset, orq evaluators, and one native orq experiment with a column per candidate model or orq.ai agent (evaluatorq for any other candidate). There is no third-party upload; everything lands in the user's own orq workspace.
 
 ## At a glance
 
@@ -241,24 +236,11 @@ user and get approval before creating anything. Do not create orq objects until 
 One datapoint per task seed. Use the orq MCP tools (`create_dataset` then
 `create_datapoints`) or the orq CLI.
 
-- `inputs`: the task input. For `qa`, the question text. For `document_input`,
-  the question plus the attached file content (or a reference the job can load).
-  For `agentic`, the instruction plus any input files. Step 4 assumes the
-  prompt sits in an input column named `text` and templates it as `{{text}}` (the
-  evaluatorq path reads `dp.inputs['text']`); if you name the column differently,
-  change both to match.
+- `inputs`: the task input. For `qa`, the question text. For `document_input`, the question plus the attached file content (or a reference the job can load). For `agentic`, the instruction plus any input files. Step 4 assumes the prompt sits in an input column named `text` and templates it as `{{text}}` (the evaluatorq path reads `dp.inputs['text']`); if you name the column differently, change both to match.
 - `expected_output`: the established answer from the seed. For `agentic`
   file-producing tasks, put the acceptance criteria or a pointer to the accepted
   artifact here; the rubric judge grades the produced file against it.
-- `category`, `evidence` (the exact quote or cell reference) and `eval_type`: put
-  these in `inputs` as extra columns next to `text`. A datapoint stores only
-  `inputs`, `expected_output` and `messages`; a `metadata` field is accepted with
-  a 200 and then dropped, so a category kept there is gone when you read the
-  results. The candidate columns only template `{{text}}`, so the extra columns
-  do not reach the candidate. On the evaluatorq path, `llm_jury` renders the
-  whole `inputs` object as JSON for the judge, so it sees `evidence` and
-  `category` next to the prompt. Leave out of `inputs` anything the judge must
-  not see.
+- `category`, `evidence` (the exact quote or cell reference) and `eval_type`: put these in `inputs` as extra columns next to `text`. A datapoint stores only `inputs`, `expected_output` and `messages`; a `metadata` field is accepted with a 200 and then dropped, so a category kept there is gone when you read the results. The candidate columns only template `{{text}}`, so the extra columns do not reach the candidate. On the evaluatorq path, `llm_jury` renders the whole `inputs` object as JSON for the judge, so it sees `evidence` and `category` next to the prompt. Leave out of `inputs` anything the judge must not see.
 
 ### 3. Create or reuse the evaluators
 

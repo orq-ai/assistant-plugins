@@ -4,21 +4,11 @@ The alternative to step 4 of [SKILL.md](../SKILL.md) when a candidate is not a p
 
 ## Run
 
-The template below needs a recent evaluatorq build that exports `evaluatorq`, `job`,
-`llm_jury`, `exact_match_evaluator`, and `DatasetIdInput`. Install the current package
-from `orq-ai/evaluatorq` (`uv add "evaluatorq @ git+https://github.com/orq-ai/evaluatorq"`,
-or a published release once available). The older evaluatorq bundled in `orqkit` does
-not export all of these, so a template run fails at import against it. Confirm with
-`python -c "import evaluatorq; evaluatorq.llm_jury"` before running.
+The template below needs a recent evaluatorq build that exports `evaluatorq`, `job`, `llm_jury`, `exact_match_evaluator`, and `DatasetIdInput`. Install the current package from `orq-ai/evaluatorq` (`uv add "evaluatorq @ git+https://github.com/orq-ai/evaluatorq"`, or a published release once available). The older evaluatorq bundled in `orqkit` does not export all of these, so a template run fails at import against it. Confirm with `python -c "import evaluatorq; evaluatorq.llm_jury"` before running.
 
-One `evaluatorq()` call, one job per candidate
-model or agent, evaluated on the dataset. Results upload to orq Experiments when
-`ORQ_API_KEY` is set.
+One `evaluatorq()` call, one job per candidate model or agent, evaluated on the dataset. Results upload to orq Experiments when `ORQ_API_KEY` is set.
 
-Start the script with these helpers. The template prints from `rubric_scores`
-inside `main()`, and the next section reads the results with all three: `rubric_scores` gives
-each candidate's scored, errored and skipped counts, `paired_gap` compares two
-candidates on the datapoints both scored, and `tied` applies the tie rule:
+Start the script with these helpers. The template prints from `rubric_scores` inside `main()`, and the next section reads the results with all three: `rubric_scores` gives each candidate's scored, errored and skipped counts, `paired_gap` compares two candidates on the datapoints both scored, and `tied` applies the tie rule:
 
 ```python
 import math
@@ -115,28 +105,18 @@ async def main():
 asyncio.run(main())
 ```
 
-Every job runs against every datapoint, so each candidate is one column. Verify
-the candidate model ids against `list_models` (orq MCP) before running; do not
-invent model ids.
+Every job runs against every datapoint, so each candidate is one column. Verify the candidate model ids against `list_models` (orq MCP) before running; do not invent model ids.
 
 ## Read the results
 
-A run can report success while every rubric score errored, so read the results that
-`evaluatorq()` returns with the helpers above.
+A run can report success while every rubric score errored, so read the results that `evaluatorq()` returns with the helpers above.
 
 
 If a whole evaluator errored, fix it and rerun.
 
-Open the run in orq Experiments (the call prints the experiment URL) and compare
-candidates per category, not just overall. Next to each score, report that candidate's
-scored, errored and skipped counts from `rubric_scores`.
+Open the run in orq Experiments (the call prints the experiment URL) and compare candidates per category, not just overall. Next to each score, report that candidate's scored, errored and skipped counts from `rubric_scores`.
 
 Report the winner with its margin and where it is weak, with two exceptions:
 
-- Compare two candidates with `paired_gap`, never by their overall means. When the
-  counts differ, a mean over fewer datapoints is not comparable, but the paired gap
-  still is: it only uses the datapoints both candidates scored. One error in fifty
-  does not block a winner.
-- If `tied(paired_gap(a, b))` is true, report those candidates as tied: the absolute
-  gap is at most twice its standard error, or fewer than `MIN_SHARED` datapoints were
-  shared. Report the shared count `paired_gap` returns next to the gap.
+- Compare two candidates with `paired_gap`, never by their overall means. When the counts differ, a mean over fewer datapoints is not comparable, but the paired gap still is: it only uses the datapoints both candidates scored. One error in fifty does not block a winner.
+- If `tied(paired_gap(a, b))` is true, report those candidates as tied: the absolute gap is at most twice its standard error, or fewer than `MIN_SHARED` datapoints were shared. Report the shared count `paired_gap` returns next to the gap.
