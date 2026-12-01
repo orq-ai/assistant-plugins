@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.4.0] - 2026-11-25
+## [5.5.0] - 2026-12-01
 
 ### Added
 
@@ -20,6 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-cli`, `evaluatorq`: no longer say experiments are MCP or evaluatorq only; they route to the Experiments API via `orq experiments`. The orq-cli routing table and command map no longer say the CLI has no `experiments` group.
 - `orq-improve-agent`: the hand-off to `orq-run-experiment` names the Experiments API for regression checks that re-run after each fix: two agent task columns pin the version before and after the fix with `agent_tag`, so no copy of the agent is created.
 - `orq-shared`: `model-slugs.md` and `doc-resolution.md` list the skills that use the new reference.
+
+## [5.4.0] - 2026-11-25
+
+### Added
+
+- `orq-instrumentation-health` skill: audit how well a workspace's existing traces are instrumented, without changing anything. Counts per project and per agent (model, tokens, unpriced models, session and user ids), a sampled span-tree check (flat or orphaned trees, missing span types), generic trace names, and an opt-in content pass for missing inputs and outputs and sensitive data via `orq pii detect`, asked twice. Ships `scripts/health_sweep.py`, which turns the saved CLI output into the scorecard, with tests on a recorded run. An empty or error `pii detect` response, and a `names.json` or conversation file without its list, are reported as `unobservable` rather than clean, and a second `score` run gives the same content results.
+- `orq-link` skill: give the Studio link to an agent, dataset, experiment, evaluator or other workspace entity, built from the id the CLI lists. Traces and spans stay with `orq-trace-format`.
+- `orq-provider-credentials` skill: connect model provider credentials. Main provider keys go through the Studio's provider page; Azure, Bedrock, Vertex and OpenAI-compatible custom models are validated and created with `orq models`, with secrets passed only through a file the user fills in.
+- `orq-admin` skill: workspace administration from the CLI. Invite and remove members, mint scoped API keys, rotate, disable and delete API keys and management keys, with every write confirmed, deletes confirmed twice, and new tokens sent straight to a profile or to a file created under `umask 077`. Only reads and `create` are pre-approved, so every update and delete also brings up the harness permission prompt.
+- `orq-shared/resources/studio-routes.md`: the Studio route table for workspace entities, list pages and the provider page, read from the app's router and opened in a browser on prod. The one row not opened yet is marked unverified.
+
+### Changed
+
+- `orq-setup-observability` no longer claims to audit existing instrumentation; its description and the final verification step point at `orq-instrumentation-health` for that.
 
 ## [5.3.0] - 2026-11-25
 
