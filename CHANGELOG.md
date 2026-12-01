@@ -20,6 +20,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-cli`, `evaluatorq`: no longer say experiments are MCP or evaluatorq only; they route to the Experiments API via `orq experiments`. The orq-cli routing table and command map no longer say the CLI has no `experiments` group.
 - `orq-improve-agent`: the hand-off to `orq-run-experiment` names the Experiments API for regression checks that re-run after each fix: two agent task columns pin the version before and after the fix with `agent_tag`, so no copy of the agent is created.
 - `orq-shared`: `model-slugs.md` and `doc-resolution.md` list the skills that use the new reference.
+- `orq-trace-format`: the experiment link is marked verified, matching `studio-routes.md`.
 
 ## [5.4.0] - 2026-11-25
 

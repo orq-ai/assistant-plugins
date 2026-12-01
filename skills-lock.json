@@ -4,7 +4,7 @@
     "evaluatorq": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "c664023a7e4d4ff8ef5836a82e736f86515882774fd424bd6195a9141ae50761"
+      "computedHash": "d93e91cc6495e72184a4c814b2c10c401ae89db55d253409ea37cc4637898ef9"
     },
     "orq-admin": {
       "source": "orq-ai/assistant-plugins",
@@ -114,7 +114,7 @@
     "orq-run-experiment": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "335f71eeb7bf2af1cb0284f007b55c2746181690922cacc913df106be04c8b53"
+      "computedHash": "06806393d849fbc3ad1fe064cc9b54be9766a9b8bb4ac6098a5fee14e72700ff"
     },
     "orq-setup-observability": {
       "source": "orq-ai/assistant-plugins",
@@ -124,7 +124,7 @@
     "orq-shared": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "b92a447d0ea4e4b9bba19c8148ec21ad27e49adbdae1405a3a176edb373e07ae"
+      "computedHash": "704aa380e465c8f684a21b287ad2ffd2a2011a6da916a6653bccb4ebe8fee241"
     },
     "orq-simulate-agent": {
       "source": "orq-ai/assistant-plugins",
@@ -134,7 +134,7 @@
     "orq-trace-format": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "1a5f6aaee467b0eb47f5c9ba31a938aa2b497115656ab1585b3250713255e9bf"
+      "computedHash": "b7028dea5e3e14c8af648e3b2aa533533dac7eace445608648db44d6c1fcac05"
     }
   }
 }

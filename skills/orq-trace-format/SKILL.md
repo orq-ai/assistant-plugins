@@ -40,7 +40,7 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 ```
 <host>/<workspace-key>/traces/(trace:<trace_id>)                    # a trace
 <host>/<workspace-key>/traces/(trace:<trace_id>//span:<span_id>)    # one span in it
-<host>/<workspace-key>/experiments/<experiment-id>                  # unverified, 5.1.0
+<host>/<workspace-key>/experiments/<experiment-id>                  # verified, see orq-shared/resources/studio-routes.md
 ```
 
 ## Steps

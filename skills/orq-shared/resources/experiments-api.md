@@ -2,6 +2,8 @@
 
 Shared reference for `orq-run-experiment`, `orq-compare-agents` and `orq-build-benchmark`. Reference pages live under [reference/experiments](https://docs.orq.ai/reference/experiments/create-an-experiment).
 
+Use this when every candidate is an orq.ai prompt, model or agent and the evaluators are orq.ai evaluators. Use [evaluatorq](../../evaluatorq/SKILL.md) instead when a candidate is an external agent or a Python function, or scoring needs custom code; it reports to the same orq.ai Experiments page.
+
 Every call goes through the CLI's `experiments` group (`orq experiments --help` lists it under Optimization), which signs the request with the active profile (or `ORQ_API_KEY`, `--profile`, `--server`). Resolve the key first per [run-key-preflight.md](run-key-preflight.md). If `orq experiments` is an unknown command, the CLI is too old: upgrade it per [orq-cli](../../orq-cli/SKILL.md) rather than calling the API by hand.
 
 How the commands behave:

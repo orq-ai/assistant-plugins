@@ -6,7 +6,7 @@ MCP tools and HTTP API endpoints used by the orq-run-experiment skill.
 
 ## Contents
 - MCP tools
-- Experiments API (v3): create, configure, run and read experiments over HTTP
+- Experiments API (v3): create, configure, run and read experiments with `orq experiments`
 - HTTP API fallback (evaluators, agents, tools, memory, knowledge)
 
 ## MCP Tools

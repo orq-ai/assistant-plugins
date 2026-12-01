@@ -156,7 +156,7 @@ Why the loop is worse, not just longer:
 
 `datapoint_parallelism` (default **10**; the old name `parallelism` still works, deprecated) counts tasks and nests: at most N datapoints at once, and within each one a fresh budget of the same size covers its jobs and then its evaluators — ten datapoints × ten evaluators is a hundred concurrent tasks. Set `1` for fully sequential. To bound the provider instead, use `llm_parallelism`, which counts in-flight LLM **requests** for the whole run. See [resources/tuning.md](resources/tuning.md).
 
-This covers variants of one system (prompts, models, flags). For head-to-head comparison of **separate orq.ai agents**, use `orq-compare-agents` — it uses the same multi-job mechanism plus agent-specific setup.
+This covers variants of one system (prompts, models, flags). For head-to-head comparison of **separate orq.ai agents**, use `orq-compare-agents`, which runs them as agent columns in one Experiments API run; it uses evaluatorq only when an agent is external.
 
 ### Library — Python
 
