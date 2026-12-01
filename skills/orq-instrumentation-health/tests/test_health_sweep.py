@@ -328,6 +328,13 @@ def test_names_without_a_values_list_is_unobservable(run, content):
     assert any(u["check"] == "generic_names" for u in card["unobservable"])
 
 
+def test_names_rows_that_are_not_objects_are_unobservable(run):
+    (run / "names.json").write_text(json.dumps({"values": ["default", {"value": "default", "count": 3}]}))
+    card = h.cmd_score(run)
+    assert card["generic_names"] == [{"name": "default", "count": 3}]
+    assert {"check": "generic_names", "reason": "names.json has 1 row(s) that are not objects"} in card["unobservable"]
+
+
 def test_conversation_without_a_messages_list_is_unobservable(run):
     tid = next(iter(h.content_traces(run).values()))[0]
     (run / "conversation" / f"{tid}.json").write_text(json.dumps({"error": "not found"}))

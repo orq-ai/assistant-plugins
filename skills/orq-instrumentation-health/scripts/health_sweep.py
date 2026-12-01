@@ -414,9 +414,15 @@ def cmd_score(run: Path) -> dict:
     names = []
     doc = load_obj(run / "names.json")
     if doc is not None and isinstance(doc.get("values"), list):
+        bad_rows = 0
         for row in doc["values"]:
+            if not isinstance(row, dict):
+                bad_rows += 1
+                continue
             if str(row.get("value", "")).strip().lower() in GENERIC_NAMES:
                 names.append({"name": row["value"], "count": row.get("count")})
+        if bad_rows:
+            unobservable.append({"check": "generic_names", "reason": f"names.json has {bad_rows} row(s) that are not objects"})
         if doc.get("has_more"):
             unobservable.append({"check": "generic_names", "reason": "names.json is capped (has_more true)"})
     else:
