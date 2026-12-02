@@ -122,7 +122,7 @@ A ranking is only worth reading when the agents differ in the one thing you are 
 ### What changes in the phases
 
 - **Phase 1:** skip trace sampling. Record each agent's name and how it is invoked (orq.ai key, or framework plus import path or endpoint), and derive failure modes from the task spec or a small pilot of every agent on the same rows. Trace-based error analysis is optional.
-- **Phase 2:** look for a suitable dataset first. If there is none, offer to generate one with `orq-generate-synthetic-dataset` and pass on the fairness rules above; never write datapoints inline in a script. Use at least 8 datapoints (a floor; the script path's 10-30 is the target). Evaluators follow Phase 2 step 6: binary, one per failure mode, built with `orq-build-evaluator`.
+- **Phase 2:** look for a suitable dataset first. If there is none, offer to generate one with `orq-generate-synthetic-dataset` and pass on the fairness rules above; never write datapoints inline in a script. Use at least 8 datapoints, target 10-30 on either path. Evaluators follow Phase 2 step 6: binary, one per failure mode, built with `orq-build-evaluator`.
 - **Phase 4:** report with the comparison table under "Reading the result", and skip the action plan unless the user wants the losing agent improved.
 - **Trials:** one trial per row. To measure run-to-run variance, repeat datapoints in the dataset (each repeat is its own row) instead of starting another run per agent.
 
@@ -136,7 +136,7 @@ A ranking is only worth reading when the agents differ in the one thing you are 
 **Platform path.** Run the flow in [experiments-api.md](../orq-shared/resources/experiments-api.md) with `orq experiments`: one `agent` task column per agent in the same run, each evaluator added once so it scores every column, then execute and poll. Points specific to a comparison:
 
 - Add an agent later by adding its column to this run and executing with `EXECUTE_SCOPE_PARTIAL`. Agent columns get a new column ID in each new run, so compare agents as columns in one run, not through `baseline_run_id` (experiments-api.md, "Rules for runs").
-- Two versions of one agent: two columns with the same `agent_key` and different `agent_tag`, and a new experiment per check rather than a new run (experiments-api.md, step 2).
+- Two versions of one agent: two columns with the same `agent_key` and different `agent_tag`, and a new experiment per check is simplest; in a new run, point the tagged columns back with `update-task` first (experiments-api.md, step 2).
 - Read scores only after `RUN_STATUS_COMPLETED`, and handle failed cells as in [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells).
 - Pass rate per agent comes from `get-run-metrics` (`{task_column_id}_{evaluator_id}`, `.boolean.passed_rate`); check `.number.count` against the dataset size first. Cost and latency come from the per-row metric cells, not the `_orq_*` aggregates (experiments-api.md, step 5).
 
@@ -148,14 +148,16 @@ A ranking is only worth reading when the agents differ in the one thing you are 
 
 ### Reading the result
 
-Rank by a paired per-row comparison, not by overall pass rates: list the rows where the agents disagree, and call a gap within noise a tie. At 8 rows one row is a 12.5-point swing. The method (`paired_row_gap`, `tied`) is in [orq-build-benchmark step 5](../orq-build-benchmark/SKILL.md#5-read-the-results); apply it per evaluator.
+Rank by a paired per-row comparison, not by overall pass rates: list the rows where the agents disagree, and call a gap within noise a tie. At 8 rows one row is a 12.5-point swing. The method (`paired_row_gap`, `tied`) is in [orq-build-benchmark step 5](../orq-build-benchmark/SKILL.md#5-read-the-results); apply it per evaluator. On the script path, use `rubric_scores` and `paired_gap` from [orq-build-benchmark resources/evaluatorq-path.md](../orq-build-benchmark/resources/evaluatorq-path.md) on the returned result. With three or more agents, take the agent with the highest pass rate as the leader and run the paired gap of the leader against each other agent; any agent tied with the leader shares first place.
 
 Report one table per comparison, in place of the single-system template of step 11:
 
 ```
-| Evaluator | Agent A pass rate | Agent B pass rate | Rows where they differ | Verdict |
-|-----------|-------------------|-------------------|------------------------|---------|
-| [name]    | X% (scored/failed) | Y% (scored/failed) | n                      | A / B / tie |
+| Evaluator | Agent A pass rate | Agent B pass rate | Rows where they differ | Paired gap ± SE (shared rows) | Verdict |
+|-----------|-------------------|-------------------|------------------------|-------------------------------|---------|
+| [name]    | X% (scored/failed) | Y% (scored/failed) | n                      | +d ± se (m)                   | A / B / tie |
+
+With three or more agents, add one pass-rate column per agent and one row per leader-vs-other pair.
 
 Per agent: median cost per row | median latency | Run: Z
 ```
@@ -252,9 +254,9 @@ Comparing agents? Follow "What changes in the phases" in [Comparing Agents Head-
 
 ### Phase 3: Measure — Run the Experiment
 
-8. **Create and run the experiment.** Use the Experiments API by default, through `orq experiments` as in [experiments-api.md](../orq-shared/resources/experiments-api.md): create the experiment on the dataset, add task columns (`prompt` or `agent`), add evaluator columns by ID, `execute-run` with `EXECUTE_SCOPE_FULL`, and poll the run until `RUN_STATUS_COMPLETED`, `RUN_STATUS_FAILED` or `RUN_STATUS_CANCELED`. It is repeatable from a script or CI, takes an orq.ai agent as the task, runs several prompt configurations side by side in one grid, and compares a new run against this one.
+8. **Create and run the experiment.** Comparing agents? Pick the platform or script path in [Comparing Agents Head-to-Head](#comparing-agents-head-to-head) first. Use the Experiments API by default, through `orq experiments` as in [experiments-api.md](../orq-shared/resources/experiments-api.md): create the experiment on the dataset, add task columns (`prompt` or `agent`), add evaluator columns by ID, `execute-run` with `EXECUTE_SCOPE_FULL`, and poll the run until `RUN_STATUS_COMPLETED`, `RUN_STATUS_FAILED` or `RUN_STATUS_CANCELED`. It is repeatable from a script or CI, takes an orq.ai agent as the task, runs several prompt configurations side by side in one grid, and compares a new run against this one.
    - For a quick one-off from chat, the `create_experiment` MCP tool is fine: link the dataset and evaluator(s), pick prompt models or agent keys, and queue it with `auto_run`. It cannot add columns to an existing run, re-run only failed cells, compare against a baseline run or page through cells, so switch to the API for any of those.
-   - On the API, confirm `cell_status_counts.failed` is 0 before reading scores, and retry failed cells with `EXECUTE_SCOPE_PARTIAL`. On MCP, check the run for errored datapoints in `get_experiment_run` and rerun the experiment.
+   - On the API, retry failed cells once with `EXECUTE_SCOPE_PARTIAL`, then handle what still fails as in [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells). On MCP, check the run for errored datapoints in `get_experiment_run` and rerun the experiment.
 
 9. **Collect results.**
    - API: `orq experiments get-run-metrics` for pass rates (0 to 100) and averages per task column, and `query-run` for per-row evaluator scores, task outputs, and the candidate's own cost and latency (see experiments-api.md step 5). Do not report `_orq_cost` and `_orq_latency` as the candidate's cost (experiments-api.md explains why).

@@ -22,7 +22,7 @@ For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experimen
 | Language | Package | Install |
 |----------|---------|---------|
 | Python | `evaluatorq` | `pip install evaluatorq orq-ai-sdk` (add the `eq` CLI with `pip install 'evaluatorq[redteam]'`) |
-| TypeScript | `@orq-ai/evaluatorq` | `npm install @orq-ai/evaluatorq @orq-ai/node` |
+| TypeScript | `@orq-ai/evaluatorq` | `npm install @orq-ai/evaluatorq @orq-ai/node`, plus `"overrides": { "@orq-ai/node": "latest" }` in `package.json` ([why](gotchas.md#installing-both-typescript-packages-downgrades-the-node-sdk)) |
 
 ---
 
@@ -132,7 +132,7 @@ const orqEvalScorer = async ({ data, output }) => {
     invokeEvaluatorRequest: {          // the request key is invokeEvaluatorRequest, not requestBody
       query: data.inputs.query,
       output: output.response,
-      reference: data.expected_output ?? "",
+      reference: String(data.expectedOutput ?? ""),
     },
   });
 
@@ -180,9 +180,10 @@ async def main():
 import { evaluatorq } from "@orq-ai/evaluatorq";
 
 await evaluatorq("experiment-name", {
+  // For a comparison, load the dataset by ID (`{ datasetId }`) instead of inline data
   data: [{ inputs: { query: "What is 2+2?" } }],
   jobs: [jobA, jobB],
-  evaluators: [{ name: "quality", scorer: myScorer }],
+  evaluators: [{ name: "factually_correct", scorer: myScorer }],
 });
 ```
 

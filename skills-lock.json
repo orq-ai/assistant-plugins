@@ -4,7 +4,7 @@
     "evaluatorq": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "0d515ccdd04282ebd514c413a6752f784d15422c7783d429e551cd9605e64ff0"
+      "computedHash": "e61c7e477eb2219f4778313c1a30dc4375ed8224a80de1a1df2415436d6ddc6e"
     },
     "orq-admin": {
       "source": "orq-ai/assistant-plugins",
@@ -109,7 +109,7 @@
     "orq-run-experiment": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "554a5288acb419d7c16965001bcced62fdb5ea78fda07f05b73e71f04ec997bf"
+      "computedHash": "e5bfc71a25fd2fd5009c913ffa2d1c11b335a533d5c3c36de0f6131c5a6aabb0"
     },
     "orq-setup-observability": {
       "source": "orq-ai/assistant-plugins",

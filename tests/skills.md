@@ -418,6 +418,7 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Verify: takes the platform path, one Experiments API run with one `agent` task column per agent, not an evaluatorq script
 - Verify: the same evaluator(s) score both columns, and pass rates come from `get-run-metrics`
 - Verify: flags that the agents run on different models and asks whether the model is the thing being tested
+- Verify: reports the per-evaluator comparison table with rows where the agents differ and the paired gap, and calls a gap within noise a tie rather than ranking by overall pass rate
 
 ### Scenario 3: External vs orq.ai comparison
 
@@ -425,6 +426,11 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Verify: takes the script path and hands the script to `evaluatorq`, with one LangGraph job and one orq.ai job from `job-patterns.md` in a single `evaluatorq()` call
 - Verify: looks for an existing dataset and, when there is none, offers `orq-generate-synthetic-dataset` (does not write datapoints inline)
 - Verify: delegates evaluator creation to `orq-build-evaluator` (binary, one per failure mode; not a generic quality judge)
+
+### Scenario 4: Two versions of one agent
+
+- Ask: "Compare v1 and v2 of my support agent"
+- Verify: one experiment with two `agent` columns on the same `agent_key` and different `agent_tag`
 
 ## `orq-simulate-agent`
 

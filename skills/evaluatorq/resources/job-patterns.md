@@ -286,6 +286,8 @@ const genericJob = job("MyAgent", async (data) => {
 
 ## orq.ai vs orq.ai (multiple agent keys)
 
+When every agent is an orq.ai agent, run them as agent columns in one Experiments API run instead (orq-run-experiment, platform path); use this only when the comparison also includes an external agent.
+
 When comparing two orq.ai agents, duplicate the orq.ai pattern with different keys:
 
 ### Python

@@ -1,0 +1,9 @@
+id: run-experiment-near-miss-single-script
+skill: orq-run-experiment
+kind: invocation
+# Near miss: a standalone evaluatorq script for one system is evaluatorq's job, not a comparison experiment.
+prompt: Write an evaluatorq script that scores my LangGraph agent on my dataset.
+expect_skill: evaluatorq
+runs: 3
+pass_threshold: 0.66  # 2 of 3
+max_turns: 4

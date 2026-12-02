@@ -179,11 +179,11 @@ async def variant_job(data: DataPoint, _row: int = 0) -> str:
     # Second variant — drop this job if you are evaluating a single system
     return "<your variant response here>"
 
-async def quality_scorer(params: ScorerParameter) -> dict[str, Any]:
+async def failure_mode_scorer(params: ScorerParameter) -> dict[str, Any]:
     data: DataPoint = params["data"]
     output = params["output"]
-    # Replace with your scoring logic or orq.ai evaluator call
-    return {"value": 1.0, "explanation": "Looks good"}
+    # Replace with your scoring logic or orq.ai evaluator call. Binary: 1.0 pass, 0.0 fail
+    return {"value": 1.0, "explanation": "Passes this failure mode"}
 
 async def main():
     await evaluatorq(
@@ -191,7 +191,7 @@ async def main():
         {
             "data": DatasetIdInput(dataset_id="<DATASET_ID>"),  # or an inline DataPoint list
             "jobs": [agent_job, variant_job],  # every job runs on every data point
-            "evaluators": [{"name": "quality", "scorer": quality_scorer}],
+            "evaluators": [{"name": "<failure_mode>", "scorer": failure_mode_scorer}],
             "datapoint_parallelism": 5,
         },
     )
@@ -215,18 +215,19 @@ const variantJob = job("MyAgent-variant", async (data: DataPoint) => {
   return "<your variant response here>";
 });
 
-const qualityEvaluator: Evaluator = {
-  name: "quality",
+// Binary: 1.0 pass, 0.0 fail. One evaluator per failure mode
+const failureModeEvaluator: Evaluator = {
+  name: "<failure_mode>",
   scorer: async ({ data, output }) => ({
     value: 1.0,
-    explanation: "Looks good",
+    explanation: "Passes this failure mode",
   }),
 };
 
 await evaluatorq("<experiment-name>", {
   data: { datasetId: "<DATASET_ID>" },  // or inline DataPoint array
   jobs: [agentJob, variantJob],  // every job runs on every data point
-  evaluators: [qualityEvaluator],
+  evaluators: [failureModeEvaluator],
   parallelism: 5,
 });
 ```

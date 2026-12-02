@@ -63,7 +63,7 @@ orq-run-experiment: `Create and run orq.ai experiments — compare prompts, mode
 
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 
-evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents, use framework job patterns and custom or built-in scorers, or run the evaluatorq CLI — eq redteam for adversarial testing, eq sim for multi-turn simulation. Do NOT use to plan a head-to-head agent comparison (start with orq-run-experiment).`
+evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents, with framework job patterns and custom or built-in scorers (eq redteam → orq-red-team, eq sim → orq-simulate-agent). Do NOT use to plan a head-to-head agent comparison or for orq.ai-native experiments with platform evaluators (use orq-run-experiment).`
 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces) or to audit their instrumentation (use orq-instrumentation-health).`
 

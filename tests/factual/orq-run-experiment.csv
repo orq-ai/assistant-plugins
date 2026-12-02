@@ -47,6 +47,4 @@ doc_url,https://docs.orq.ai/reference/experiments/query-run-cells,,Experiments A
 doc_url,https://docs.orq.ai/reference/experiments/create-a-run,,Experiments API create run page reachable
 cli_subcommand,experiments,,orq experiments exists
 mcp_tool_param,search_entities,type,search_entities takes type
-doc_url,https://docs.orq.ai/docs/tutorials/evaluator-q,,evaluator-q page reachable
-doc_url,https://docs.orq.ai/docs/experiments/creating,,creating page reachable
 mcp_tool_args,search_entities,"{""type"": ""agent""}",search_entities(type=agent) matches the schema
