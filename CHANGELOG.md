@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.5.0] - 2026-12-01
+## [5.6.0] - 2026-12-02
 
 ### Added
 
@@ -21,6 +21,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-improve-agent`: the hand-off to `orq-run-experiment` names the Experiments API for regression checks that re-run after each fix: two agent task columns pin the version before and after the fix with `agent_tag`, so no copy of the agent is created.
 - `orq-shared`: `model-slugs.md` and `doc-resolution.md` list the skills that use the new reference.
 - `orq-trace-format`: the experiment link is marked verified, matching `studio-routes.md`.
+
+## [5.5.0] - 2026-12-02
+
+### Added
+
+- `/orq:eq-dashboard` command: open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser. Runs `eq dashboard` in the background through `uv tool run --from 'evaluatorq[dashboard]@latest'` (no project install; `pyproject.toml`, `uv.lock` and `.venv` stay untouched) and reports the URL once the server is up, plus the direct report URL when a report path is given. Arguments pass through; on a headless machine it adds `--no-browser` and gives the SSH tunnel command.
+
+### Fixed
+
+- `orq-red-team` skill: remote dashboard viewing now uses `--no-browser` plus an `ssh -L` tunnel instead of `--host 0.0.0.0` (the dashboard has no authentication), notes that the port moves past 8080 when taken, and gives the run-store paths as `.evaluatorq/sim-runs/` and `.evaluatorq/pairwise-runs/`.
 
 ## [5.4.0] - 2026-11-25
 
