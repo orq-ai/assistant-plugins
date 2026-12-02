@@ -209,8 +209,6 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 | **orq-link** | Give the Studio link to an agent, dataset, experiment, evaluator or other workspace entity, built from the id the CLI lists | [SKILL.md](skills/orq-link/SKILL.md) |
 | **orq-provider-credentials** | Connect provider credentials: the Studio page for main provider keys, and validated custom models for Azure, Bedrock, Vertex and OpenAI-compatible endpoints, with no secret in chat | [SKILL.md](skills/orq-provider-credentials/SKILL.md) |
 | **orq-admin** | Workspace admin from the CLI: invite and remove members, mint scoped API keys, rotate, disable and delete keys, with every write confirmed and no token printed | [SKILL.md](skills/orq-admin/SKILL.md) |
-| **orq-cost-savings-report** | Draft spec: estimate what a workspace would save from Smart Router routing and prompt caching, from a sample of its own traces, with a confidence interval and coverage | [SKILL.md](skills/orq-cost-savings-report/SKILL.md) |
-| **orq-cost-savings-report** | Estimate what a workspace would save from Smart Router routing and prompt caching, from a sample of its own traces, with a confidence interval and coverage | [SKILL.md](skills/orq-cost-savings-report/SKILL.md) |
 <!-- END_SKILLS_TABLE -->
 
 ---

@@ -3855,9 +3855,9 @@ class SummaryCaching(_Obj):
     savings_found: float | None
     error: str | None
     rows: list[CacheRow] = Field(description="Up to 20 candidate threads, largest saving first.")
-    cached_share: float | None = None  # these three become required once summary() writes them
-    saved_by_cache: float | None = None
-    threads_caching: int | None = None
+    cached_share: float | None = Field(description="Share of input tokens in the scanned threads already read from cache.")
+    saved_by_cache: float | None = Field(description="What those cache reads saved against the input price, in the scanned threads.")
+    threads_caching: int | None = Field(description="Scanned threads with a model already reading 20% or more of its input from cache.")
 
 
 class SampledMove(_Obj):
