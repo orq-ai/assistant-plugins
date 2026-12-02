@@ -54,7 +54,7 @@
     "orq-find-cost-savings": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "4ceed9ec89dda037112967f4cce4f380be48f46ace5440297a265e6b5ad4be1f"
+      "computedHash": "70f463e8f9a3e94d722076b8b1bc5da7f90a112d70616d4d32003e5c39d012aa"
     },
     "orq-generate-synthetic-dataset": {
       "source": "orq-ai/assistant-plugins",

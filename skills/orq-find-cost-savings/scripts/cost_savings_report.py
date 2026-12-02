@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["evaluatorq>=1.98", "orq-ai-sdk>=4.16.1"]
+# dependencies = ["evaluatorq>=1.98,<1.107", "orq-ai-sdk>=4.16.1"]
 # ///
 """Cost-savings report for one orq.ai workspace.
 
