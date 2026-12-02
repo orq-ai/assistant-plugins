@@ -74,9 +74,9 @@ rubric = llm_jury(
         'Score the answer against these criteria drawn from the team\'s own review notes:\n'
         '- <criterion 1 from intake>\n- <criterion 2 from intake>\n...'
     ),
-    # Numeric on purpose. The binary pass or fail rule in `orq-run-experiment` is for
-    # finding failure modes in one system. A benchmark ranks candidates against each
-    # other, and pass or fail ties most of them on a small set.
+    # Numeric on purpose for a model benchmark, where pass or fail ties most candidates
+    # on a small set. An agent comparison in `orq-run-experiment` uses binary evaluators,
+    # one per failure mode; the helpers above work for both.
     verdict_kind='numeric',
     # Required: a numeric classify judge errors without these. The score runs 0 to 1, and
     # these are its anchors, lowest first. Write them from the intake's good vs bad notes.

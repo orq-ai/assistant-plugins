@@ -79,8 +79,6 @@ Experiment Progress:
 - [ ] Phase 5: Re-measure — re-run after improvements
 ```
 
-For a comparison, Phase 1 is "list the agents, verify each" and Phase 3 starts with "pick the platform or script path" (see [Comparing Agents Head-to-Head](#comparing-agents-head-to-head)).
-
 ## Done When
 
 For a comparison, only the last bullet applies. Otherwise:
@@ -90,7 +88,7 @@ For a comparison, only the last bullet applies. Otherwise:
 - No regressions from previous run (or regressions documented and accepted)
 - Action plan delivered with prioritized improvements (P0/P1/P2)
 - Tickets filed (if requested) with evidence and success criteria
-- **Comparison:** every agent verified invocable beforehand, all agents scored in one run by the same evaluator(s), and a winner named or called a tie, with the next step defined. No P0/ticket cycle is required unless the user wants the losing agent improved.
+- **Comparison:** every agent verified invocable beforehand, all agents scored in one run by the same evaluator(s), and a winner named or called a tie, with the next step defined.
 
 ## Specialized Methodology
 
@@ -148,7 +146,7 @@ A ranking is only worth reading when the agents differ in the one thing you are 
 
 ### Reading the result
 
-Rank by a paired per-row comparison, not by overall pass rates: list the rows where the agents disagree, and call a gap within noise a tie. At 8 rows one row is a 12.5-point swing. The method (`paired_row_gap`, `tied`) is in [orq-build-benchmark step 5](../orq-build-benchmark/SKILL.md#5-read-the-results); apply it per evaluator. On the script path, use `rubric_scores` and `paired_gap` from [orq-build-benchmark resources/evaluatorq-path.md](../orq-build-benchmark/resources/evaluatorq-path.md) on the returned result. With three or more agents, take the agent with the highest pass rate as the leader and run the paired gap of the leader against each other agent; any agent tied with the leader shares first place.
+Rank by a paired per-row comparison, not by overall pass rates: list the rows where the agents disagree, and call a gap within noise a tie. At 8 rows one row is a 12.5-point swing. The method (`paired_row_gap`, `tied`) is in [orq-build-benchmark step 5](../orq-build-benchmark/SKILL.md#5-read-the-results); apply it per evaluator. On the script path, use `rubric_scores` and `paired_gap` from [orq-build-benchmark resources/evaluatorq-path.md](../orq-build-benchmark/resources/evaluatorq-path.md) on the returned result: call `rubric_scores(results, evaluator='<evaluator name>')` once per evaluator, then `paired_gap`. With three or more agents, per evaluator, take as leader the agent with the highest pass rate on the rows every agent completed, and run the paired gap of the leader against each other agent. Any agent tied with the leader shares first place. Name an overall winner only when one agent leads or ties on every evaluator; otherwise report the split by failure mode as the result.
 
 Report one table per comparison, in place of the single-system template of step 11:
 
@@ -157,10 +155,10 @@ Report one table per comparison, in place of the single-system template of step 
 |-----------|-------------------|-------------------|------------------------|-------------------------------|---------|
 | [name]    | X% (scored/failed) | Y% (scored/failed) | n                      | +d ± se (m)                   | A / B / tie |
 
-With three or more agents, add one pass-rate column per agent and one row per leader-vs-other pair.
-
 Per agent: median cost per row | median latency | Run: Z
 ```
+
+Give the gap in percentage points (×100 for 0/1 scores, to match the pass rates). With three or more agents, list every agent's pass rate once above the table and replace the two agent columns with a `Pair` column (`leader vs X`), one row per pair.
 
 Then go through Phase 4 steps 13-14 on the losing rows before naming a winner: a gap that comes from a dataset or evaluator issue is not a result. If one agent consistently underperforms, diagnose it with `orq-analyze-traces`, improve it with `orq-improve-agent`, and re-run the same comparison.
 
