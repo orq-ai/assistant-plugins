@@ -43,7 +43,7 @@ orq-build-agent: `Design, create, and configure an orq.ai Agent with tools, inst
 
 orq-build-evaluator: `Create validated LLM-as-a-Judge evaluators following best practices — binary Pass/Fail judges with TPR/TNR validation for measuring specific failure modes`
 
-orq-build-benchmark: `Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, then build an orq dataset and evaluators and run candidate models with evaluatorq, graded against known answers and reported to orq Experiments. Use when the user wants to "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", know "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to build one judge in depth (use orq-build-evaluator) or to run a config comparison on an existing dataset (use orq-run-experiment).`
+orq-build-benchmark: `Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, then build an orq dataset and evaluators and run candidate models with evaluatorq, graded against known answers and reported to orq Experiments. Use when the user wants to "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", know "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to build one judge in depth (use orq-build-evaluator) or to compare existing agents or configurations on an existing dataset (use orq-run-experiment).`
 
 orq-evaluator-alignment: `Align, calibrate, or improve an existing LLM-as-a-judge (orq evaluator) so its verdicts match human judgment — boolean, categorical, or numeric judges. Measures judge self-consistency as one 0..1 instability score via repeated runs, groups the least reliable examples by what makes them hard and asks a few questions instead of making the user label every row, rewrites the judge prompt from those answers, and creates the new evaluator only after human approval. Use to "align my evaluator", "annotate an evaluator", "my judge keeps changing its mind", or "find ambiguous cases". Do NOT use to build an evaluator from scratch (use orq-build-evaluator) or to fix failures with prompt tweaks (use orq-improve-agent).`
 
@@ -59,7 +59,7 @@ orq-instrumentation-health: `Audit how well the traces already in an orq.ai work
 
 orq-invoke-deployment: `Invoke orq.ai deployments, agents, and models via the Python SDK or HTTP API — pass prompt variables, stream responses, handle multi-turn agent conversations, and generate integration code`
 
-orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including head-to-head agent comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), analyze results, with specialized methodology for agent, conversation, and RAG evaluation`
+orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including "which agent is better" head-to-head comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), with specialized methodology for agent, conversation, and RAG evaluation`
 
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 

@@ -1,6 +1,6 @@
 ---
 name: orq-build-benchmark
-description: Turn a team's own work into a custom orq benchmark. Interview the user, stage real task instances, then build an orq dataset, orq evaluators, and run candidate models graded against known answers. Use when the user says "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", "which model is best at [our task]", or "turn our work into a benchmark".
+description: Turn a team's own work into a custom orq benchmark. Interview the user, stage real task instances, then build an orq dataset, orq evaluators, and run candidate models graded against known answers. Use when the user says "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to compare existing agents or configurations on an existing or quickly generated dataset (use orq-run-experiment).
 ---
 
 # orq build benchmark
@@ -268,10 +268,10 @@ Use the Experiments API through `orq experiments`, following [experiments-api.md
 
 - Create one experiment on the step 2 dataset, and in its first run add one `prompt` task column per candidate model. Every column gets the same messages, for example a user message of `{{text}}` (the input column from step 2), so the model is the only difference. Resolve each candidate's `refId` from `orq models list` per [model-slugs.md](../orq-shared/resources/model-slugs.md) and use it as `prompt_config.model` and as the column's `display_name`; do not invent model ids.
 - Add the step 3 evaluators once, by ID. Each one scores every candidate column. The rubric judge must be an orq evaluator here (`create_llm_eval`), numeric, and its model must not be one of the candidates: a model scoring its own answer self-prefers and inflates its grade.
-- Execute with `EXECUTE_SCOPE_FULL`, poll until terminal, and check `cell_status_counts.failed`. A failed candidate cell carries the reason in `error_message` (a deprecated model fails every cell in its column).
+- Execute with `EXECUTE_SCOPE_FULL`, poll until terminal, and check `cell_status_counts.failed`. A failed candidate cell carries the reason in `error_message` (a deprecated model fails every cell in its column). Handle failures per [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells).
 - Keep every candidate in this one run. Adding a candidate later means a new column and `EXECUTE_SCOPE_PARTIAL`, which runs only the new and failed cells.
 
-An orq.ai agent candidate fits the same run as an `agent` task column, as in `orq-run-experiment` (Comparing Agents Head-to-Head, path A). Use evaluatorq instead when a candidate is neither a prompt nor an orq.ai agent: an external agent, a task that needs custom code to load files or produce an `agentic` artifact, or a judge only `llm_jury` can express. The template for that path is in [resources/evaluatorq-path.md](resources/evaluatorq-path.md).
+An orq.ai agent candidate fits the same run as an `agent` task column, as in `orq-run-experiment` (Comparing Agents Head-to-Head, platform path). Use evaluatorq instead when a candidate is neither a prompt nor an orq.ai agent: an external agent, a task that needs custom code to load files or produce an `agentic` artifact, or a judge only `llm_jury` can express. The template for that path is in [resources/evaluatorq-path.md](resources/evaluatorq-path.md).
 
 ### 5. Read the results
 
@@ -307,7 +307,7 @@ Open the experiment in orq (link shape in [orq-trace-format](../orq-trace-format
 
 Report the winner with its margin and where it is weak, following two rules:
 
-- Compare two candidates with `paired_row_gap`, never by their overall means. One failed cell in fifty does not block a winner.
+- Compare two candidates with `paired_row_gap`, never by their overall means. One failed cell in fifty does not block a winner (see [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells)).
 - If `tied(paired_row_gap(a, b))` is true, report those candidates as tied: the absolute gap is at most twice its standard error, or fewer than `MIN_SHARED` rows were shared. Report the shared count next to the gap.
 
 ## Hard rules recap

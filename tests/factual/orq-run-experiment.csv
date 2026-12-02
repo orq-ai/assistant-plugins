@@ -46,8 +46,6 @@ doc_url,https://docs.orq.ai/reference/experiments/get-run-metrics,,Experiments A
 doc_url,https://docs.orq.ai/reference/experiments/query-run-cells,,Experiments API query page reachable
 doc_url,https://docs.orq.ai/reference/experiments/create-a-run,,Experiments API create run page reachable
 cli_subcommand,experiments,,orq experiments exists
-mcp_tool_exists,create_dataset,,create_dataset listed on MCP server
-mcp_tool_exists,create_datapoints,,create_datapoints listed on MCP server
 mcp_tool_param,search_entities,type,search_entities takes type
 doc_url,https://docs.orq.ai/docs/tutorials/evaluator-q,,evaluator-q page reachable
 doc_url,https://docs.orq.ai/docs/experiments/creating,,creating page reachable

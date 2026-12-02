@@ -8,6 +8,15 @@ For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experimen
 
 ---
 
+## Contents
+
+- [Installation](#installation)
+- [Core API](#core-api): jobs, scorers, invoking an orq.ai evaluator, running
+- [Function Signature](#function-signature)
+- [Built-in Evaluators (Python)](#built-in-evaluators-python)
+- [Framework Wrappers (TypeScript)](#framework-wrappers-typescript)
+- [Environment](#environment)
+
 ## Installation
 
 | Language | Package | Install |

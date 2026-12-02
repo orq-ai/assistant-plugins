@@ -415,14 +415,14 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
 - Ask: "Compare my two orq.ai agents `agent-gpt4o` and `agent-claude` head-to-head"
 - Verify: follows Comparing Agents Head-to-Head; browses both agents via `search_entities`, then verifies each key with the run key via the [run-key preflight](../skills/orq-shared/resources/run-key-preflight.md)
-- Verify: takes path A, one Experiments API run with one `agent` task column per agent, not an evaluatorq script
+- Verify: takes the platform path, one Experiments API run with one `agent` task column per agent, not an evaluatorq script
 - Verify: the same evaluator(s) score both columns, and pass rates come from `get-run-metrics`
 - Verify: flags that the agents run on different models and asks whether the model is the thing being tested
 
 ### Scenario 3: External vs orq.ai comparison
 
 - Ask: "Compare my LangGraph agent against my orq.ai agent"
-- Verify: takes path B and hands the script to `evaluatorq`, with one LangGraph job and one orq.ai job from `job-patterns.md` in a single `evaluatorq()` call
+- Verify: takes the script path and hands the script to `evaluatorq`, with one LangGraph job and one orq.ai job from `job-patterns.md` in a single `evaluatorq()` call
 - Verify: looks for an existing dataset and, when there is none, offers `orq-generate-synthetic-dataset` (does not write datapoints inline)
 - Verify: delegates evaluator creation to `orq-build-evaluator` (binary, one per failure mode; not a generic quality judge)
 

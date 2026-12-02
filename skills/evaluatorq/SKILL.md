@@ -130,7 +130,7 @@ DataPoint(inputs={"question": "..."}, expected_output="...")   # inputs is free-
 
 **Re-scoring without re-generating:** Leave `inference` unset for `ExperimentInput` or `TraceInput`: it resolves to `False`, skips the jobs entirely, and runs evaluators against the response already in each row. Inline rows and datasets resolve to `True`; pass `inference=False` explicitly to replay their recorded responses. This is how you try a new judge against an old run without paying for generation twice.
 
-Check whether a dataset exists (MCP `search_entities` with `type: "dataset"`, or ask the user). If none exists, delegate to `orq-generate-synthetic-dataset`. Target 10–30 datapoints for meaningful scores. 1–4 rows are fine to prove the script runs, but report that run as a smoke test, not as a score.
+Check whether a dataset exists (MCP `search_entities` with `type: "dataset"`, or ask the user). If none exists, delegate to `orq-generate-synthetic-dataset`. Target 10–30 datapoints for meaningful scores (a head-to-head comparison planned in `orq-run-experiment` sets its own floor there). 1–4 rows are fine to prove the script runs, but report that run as a smoke test, not as a score.
 
 ---
 
@@ -308,7 +308,7 @@ async def orq_eval_scorer(params: ScorerParameter) -> dict[str, Any]:
     result = await orq.evals.invoke_async(   # NOTE: evals.invoke_async, NOT evaluators
         id=EVALUATOR_ID,
         query=data.inputs["query"],
-        output=str(output),
+        output=output["response"] if isinstance(output, dict) else str(output),
         reference=data.expected_output or "",
     )
 
@@ -317,6 +317,8 @@ async def orq_eval_scorer(params: ScorerParameter) -> dict[str, Any]:
         "explanation": result.explanation or "",
     }
 ```
+
+Pass the judge only the agent's answer (`output["response"]`), never the job's `agent` label or the whole dict: a judge that can read the agent's name is no longer a fair judge of a comparison.
 
 ### Built-in evaluators (Python)
 
@@ -359,7 +361,7 @@ For full CLI flags and output format, see the `orq-red-team` skill (`eq redteam`
 |----------|---------|
 | Python + CLI (`eq`) | `pip install 'evaluatorq[redteam]'` — installs both the library and the `eq` CLI |
 | Python orq client (used by scorers that call orq evaluators) | `pip install orq-ai-sdk` — provides `from orq_ai_sdk import Orq` |
-| TypeScript | `npm install @orq-ai/evaluatorq` |
+| TypeScript | `npm install @orq-ai/evaluatorq @orq-ai/node`, with `"overrides": { "@orq-ai/node": "latest" }` in `package.json`; otherwise npm resolves the node SDK to 3.x, which has no `evals.invoke` (see [gotchas](resources/gotchas.md)) |
 
 Environment variables:
 

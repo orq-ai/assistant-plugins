@@ -4,6 +4,14 @@ Prefer the orq SDK for new code and when it is already imported. If orq is not i
 
 Common pitfalls when running cross-framework agent comparisons with evaluatorq.
 
+## Contents
+
+- [orq.ai SDK](#orqai-sdk) and [evaluator invocation](#orqai-sdk--evaluator-invocation), including the [TypeScript node SDK downgrade](#installing-both-typescript-packages-downgrades-the-node-sdk)
+- [Evaluator Design](#evaluator-design): wording bias, same model for a fair comparison
+- [Dataset Design](#dataset-design): mock data bias
+- [TypeScript-specific](#typescript-specific)
+- [Staging Environment](#staging-environment)
+
 ---
 
 ## orq.ai SDK
@@ -101,7 +109,7 @@ Different wording is acceptable as long as the facts match."
 
 ### Same model for fair comparison
 
-When comparing frameworks, ensure all agents use the same underlying model (e.g., `openai/gpt-5-mini`). Otherwise you're measuring model differences, not framework differences.
+When comparing frameworks, ensure all agents use the same underlying model (the same `provider/model-id`). Otherwise you're measuring model differences, not framework differences.
 
 ---
 

@@ -51,8 +51,6 @@ mcp_tool_args,search_entities,"{""type"": ""dataset""}",search_entities(type=dat
 mcp_tool_args,search_entities,"{""type"": ""deployment""}",search_entities(type=deployment) matches the schema
 mcp_tool_args,search_entities,"{""type"": ""evaluator""}",search_entities(type=evaluator) matches the schema
 sdk_method,orq_ai_sdk.Orq,evals,Orq client has .evals
-sdk_method,orq_ai_sdk.Orq,agents,Orq client has .agents
 sdk_method,orq_ai_sdk.Orq,responses,Orq client has .responses (the migrated primary path)
-doc_url,https://docs.orq.ai/reference/responses/create-response,,create-response page reachable
 doc_url,https://github.com/orq-ai/orqkit,,orqkit page reachable
 github_repo,orq-ai/orqkit,,orq-ai/orqkit exists
