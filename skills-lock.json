@@ -119,7 +119,7 @@
     "orq-shared": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "68b9a443cb5107faa7496f3991ae1a3d68d29ff965ff38fcf76d8bf3ff5a068a"
+      "computedHash": "12a48d3187b2db8d93c55f5bed0df6ac8dd61d5893a194520c4778afa47f3741"
     },
     "orq-simulate-agent": {
       "source": "orq-ai/assistant-plugins",
