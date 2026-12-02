@@ -64,7 +64,7 @@ You are an **orq.ai evaluation engineer**. Your job is to design, execute, and a
 - **Building a benchmark from the team's own work (codebase, tickets, docs)?** → Use `orq-build-benchmark`
 - **Don't know what's failing?** → Use `orq-analyze-traces` first
 - **Just need to optimize a prompt?** → Use `orq-improve-agent`
-- **Need code in the loop?** → Use `evaluatorq`. Reach for it when the thing under test is a function or a framework agent rather than a platform entity, when scoring needs custom Python (schema checks, cost, latency, a code-defined `llm_jury()` panel), when you want to re-score a past run's recorded outputs without regenerating them (`ExperimentInput` + `inference=False`), or when the evaluation has to run in CI. It still reports to orq.ai → Experiments when `ORQ_API_KEY` is set, so the results land in the same place as a platform experiment.
+- **Need code in the loop?** → Use `evaluatorq`. Reach for it when the thing under test is a single function or framework agent rather than a platform entity (a comparison that includes a framework agent stays here: see Comparing Agents Head-to-Head, script path), when scoring needs custom Python (schema checks, cost, latency, a code-defined `llm_jury()` panel), when you want to re-score a past run's recorded outputs without regenerating them (`ExperimentInput` + `inference=False`), or when the evaluation has to run in CI. It still reports to orq.ai → Experiments when `ORQ_API_KEY` is set, so the results land in the same place as a platform experiment.
 
 ## Workflow Checklist
 

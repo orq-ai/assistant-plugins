@@ -69,7 +69,7 @@ async def my_scorer(params):
     output = params["output"]
     # Score the output
     return EvaluationResult(
-        value=0.85,
+        value=1.0,  # binary pass/fail (1.0 or 0.0), one scorer per failure mode
         explanation="Factually correct",
     )
 ```
@@ -77,7 +77,7 @@ async def my_scorer(params):
 **TypeScript:**
 ```typescript
 const myScorer = async ({ data, output }) => ({
-  value: 0.85,
+  value: 1,
   explanation: "Factually correct",
 });
 ```
@@ -152,6 +152,7 @@ from evaluatorq import evaluatorq, DataPoint
 async def main():
     await evaluatorq(
         "experiment-name",
+        # For a comparison, load the dataset by ID (`DatasetIdInput`) instead of inline data
         data=[
             DataPoint(
                 inputs={"query": "What is 2+2?"},
@@ -160,7 +161,7 @@ async def main():
         ],
         jobs=[job_a, job_b],
         evaluators=[
-            {"name": "quality", "scorer": my_scorer},
+            {"name": "factually_correct", "scorer": my_scorer},
         ],
         datapoint_parallelism=5,  # default 10; `parallelism` is the deprecated alias
     )

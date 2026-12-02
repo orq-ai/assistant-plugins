@@ -59,7 +59,7 @@ orq-instrumentation-health: `Audit how well the traces already in an orq.ai work
 
 orq-invoke-deployment: `Invoke orq.ai deployments, agents, and models via the Python SDK or HTTP API — pass prompt variables, stream responses, handle multi-turn agent conversations, and generate integration code`
 
-orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including "which agent is better" head-to-head comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), with specialized methodology for agent, conversation, and RAG evaluation`
+orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including "which agent is better" head-to-head comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), with specialized methodology for agent, conversation, and RAG evaluation. Do NOT use to write a standalone evaluatorq script for one system (use evaluatorq) or to build a benchmark from the team's own work (use orq-build-benchmark).`
 
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 
