@@ -112,7 +112,7 @@ Metric keys are `{task_column_id}_{evaluator_id}` for evaluators and `{task_colu
 - `number`: `min`, `max`, `avg`, `sum` (the total, for example total cost), `median`, `std_dev`, `range`, `count`
 - `categorical`: label counts, with no `baseline`
 
-The `_orq_*` usage aggregates include the evaluator calls that scored the column, not only the candidate's own call, so they rank candidates mostly on judge cost when an LLM evaluator is attached. Read the candidate's own cost and latency from the per-row metric cells below. Metrics can also lag a few seconds behind `RUN_STATUS_COMPLETED`: check that `count` equals the row count before you report an average.
+The `_orq_*` usage aggregates include the evaluator calls that scored the column, not only the candidate's own call. This is intended (a column's total cost includes scoring it), not a bug to report, but it means they rank candidates mostly on judge cost when an LLM evaluator is attached. Read the candidate's own cost and latency from the per-row metric cells below. Metrics can also lag a few seconds behind `RUN_STATUS_COMPLETED`: check that `count` equals the row count before you report an average.
 
 Per-row values come from `query-run`. Each row comes back with the cells of the chosen columns plus the metric and evaluator cells attached to them, so select cells by field: an evaluator cell has `type` `CELL_TYPE_EVALUATOR` and `task_column_id` equal to the task column it scored. `<TASK_COLUMN_ID>` is the `column_id` returned in step 2.
 
