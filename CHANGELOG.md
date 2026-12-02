@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.4.1] - 2026-12-02
+
+### Changed
+
+- `orq-cli`: SKILL.md cut from 722 to about 190 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`.
+- `orq-cli`: SKILL.md now names the `agents list` exception in the list-truncation rule and points create errors about `path` versus `project_id` to `auth-and-workspaces.md`. A 30-question Haiku 5.5 A/B (10 runs each) missed both before this change; with it the trimmed skill matched the old one at 300/300 and cost about 37% less per run.
+
+### Removed
+
+- The root `mcp.json` symlink to `.mcp.json`. The orq platform's GitHub plugin import rejects any repo with a symlink, and Agent Plugins 1.0.0 clients already ignored the file because the config does not meet the spec's MCP schema. Codex and Cursor still read `.mcp.json`, and Claude Code still declares the server inline. `validate-plugin-manifests.sh` now fails on any tracked symlink, not only under `.claude-plugin/`.
+
 ## [5.4.0] - 2026-11-25
 
 ### Added

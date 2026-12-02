@@ -13,7 +13,7 @@ fi
 
 # The symlink checks below ask this checkout's git index which paths are links:
 # content_path, to resolve a link git could not materialise, and the
-# .claude-plugin/ loop, through `git ls-files`. Run from anywhere but the top of
+# no-symlinks loop, through `git ls-files`. Run from anywhere but the top of
 # its own checkout, those reads describe another repository or none: with no
 # repository the loop fails, but content_path quietly validates an unresolved
 # path, and inside an unrelated parent repository the whole run passes with
@@ -39,7 +39,7 @@ assert_jq() {
 assert_path() {
   local flag="$1" path="$2" msg="$3"
   # Resolved through content_path so a link this checkout could not materialise
-  # is still tested against what it points at — see the note above assert_symlink.
+  # is still tested against what it points at; see the note above tracked_mode.
   local resolved; resolved="$(content_path "$path")"
   if ! test "$flag" "$resolved"; then
     echo "FAIL: $msg"
@@ -75,22 +75,6 @@ content_path() {
   echo "$acc"
 }
 
-assert_symlink() {
-  local link="$1" expected_target="$2"
-  local actual_target
-  if [[ -L "$link" ]]; then
-    actual_target="$(readlink "$link")"
-  elif is_tracked_symlink "$link"; then
-    actual_target="$(cat "$link")"   # unmaterialised: the blob content is the target
-  else
-    echo "FAIL: $link should be a symlink but is not, and is not tracked as one"
-    exit 1
-  fi
-  if [[ "$actual_target" != "$expected_target" ]]; then
-    echo "FAIL: $link points to '$actual_target', expected '$expected_target'"
-    exit 1
-  fi
-}
 
 # --- File existence and JSON validity ---
 
@@ -100,7 +84,6 @@ json_files=(
   ".cursor-plugin/plugin.json"
   ".claude-plugin/plugin.json"
   ".mcp.json"
-  "mcp.json"
   ".agents/plugins/marketplace.json"
 )
 
@@ -174,31 +157,26 @@ assert_jq .agents/plugins/marketplace.json \
   'any(.plugins[]; .name == "orq" and .source.source == "local" and .source.path == "./" and .policy.installation == "INSTALLED_BY_DEFAULT" and .policy.authentication == "ON_INSTALL" and .category == "Productivity")' \
   "Marketplace must contain orq plugin with correct source, policy, and category"
 
-# --- Symlink integrity ---
-
-assert_symlink "mcp.json" ".mcp.json"
-
-# Spec §4.1 containment and the one-plugin-root rule live in validate-skills.mjs
-# (sections 6-7): resolving a symlink correctly needs realpath semantics.
-
-# --- Claude plugin loader: no symlinks under .claude-plugin/ ---
-# Anthropic's directory validator blocks them (ARCHIVE_SYMLINK_EXEC_SURFACE);
-# the plugin root is the repo root, so skills/ and .mcp.json resolve from there.
+# --- No tracked symlinks anywhere ---
+# The orq platform imports this repo from GitHub as an agent plugin, and its
+# repository reader rejects the whole import on any symlink. Anthropic's
+# directory validator also blocks them under .claude-plugin/
+# (ARCHIVE_SYMLINK_EXEC_SURFACE).
 
 # Listed before the loop, not fed through `< <(git ls-files ...)`: set -e never
 # sees a process substitution's exit status, so a failing git would hand the
 # loop zero lines and the check would pass without looking at anything.
-if ! claude_plugin_files="$(git ls-files -- .claude-plugin)"; then
-  echo "FAIL: git ls-files failed, so .claude-plugin/ could not be checked for symlinks"
+if ! tracked_entries="$(git ls-files -s)"; then
+  echo "FAIL: git ls-files failed, so the repo could not be checked for symlinks"
   exit 1
 fi
 while IFS= read -r entry; do
   [[ -z "$entry" ]] && continue
-  if [[ "$(tracked_mode "$entry")" == "120000" ]]; then
-    echo "FAIL: $entry is a symlink; no symlinks are allowed under .claude-plugin/"
+  if [[ "${entry%% *}" == "120000" ]]; then
+    echo "FAIL: ${entry#*$'\t'} is a symlink; no tracked symlinks are allowed (the orq platform's repository import rejects them)"
     exit 1
   fi
-done <<< "$claude_plugin_files"
+done <<< "$tracked_entries"
 
 assert_path -d "skills" "skills/ must exist at the plugin root"
 assert_path -f ".mcp.json" ".mcp.json must exist at the plugin root"

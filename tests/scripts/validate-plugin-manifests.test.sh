@@ -46,7 +46,6 @@ build_fixture() {
     mkdir -p "$d/$(dirname "$f")"
     cp "$repo_root/$f" "$d/$f"
   done
-  ln -s .mcp.json "$d/mcp.json"
   cp "$repo_root/skills/orq-build-agent/SKILL.md" "$d/skills/orq-build-agent/SKILL.md"
   cp "$repo_root/tests/scripts/validate-plugin-manifests.sh" "$d/tests/scripts/"
   git -C "$d" init -q
@@ -154,7 +153,7 @@ expect_pass "clean fixture passes" "$d"
 
 # --- every required file exists and is JSON ---
 for f in plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json .claude-plugin/plugin.json \
-         .mcp.json mcp.json .agents/plugins/marketplace.json; do
+         .mcp.json .agents/plugins/marketplace.json; do
   d=$(build_fixture "missing-${f//\//-}")
   rm "$d/$f"
   git -C "$d" add -A
@@ -207,18 +206,14 @@ d=$(build_fixture marketplace-policy); edit_json "$d" .agents/plugins/marketplac
 expect_fail "marketplace plugin policy" "$d" "Marketplace must contain orq plugin with correct source, policy, and category"
 
 # --- symlinks ---
-d=$(build_fixture mcp-not-a-link)
-rm "$d/mcp.json"; cp "$d/.mcp.json" "$d/mcp.json"
-git -C "$d" add -A
-expect_fail "mcp.json is a copy, not a symlink" "$d" "mcp.json should be a symlink but is not"
-d=$(build_fixture mcp-wrong-target)
-rm "$d/mcp.json"; ln -s .agents/plugins/marketplace.json "$d/mcp.json"
-git -C "$d" add -A
-expect_fail "mcp.json points elsewhere" "$d" "mcp.json points to '.agents/plugins/marketplace.json', expected '.mcp.json'"
 d=$(build_fixture claude-plugin-symlink)
 ln -s ../.mcp.json "$d/.claude-plugin/mcp.json"
 git -C "$d" add -A
-expect_fail "symlink under .claude-plugin/" "$d" ".claude-plugin/mcp.json is a symlink; no symlinks are allowed under .claude-plugin/"
+expect_fail "symlink under .claude-plugin/" "$d" ".claude-plugin/mcp.json is a symlink; no tracked symlinks are allowed"
+d=$(build_fixture root-symlink)
+ln -s .mcp.json "$d/mcp.json"
+git -C "$d" add -A
+expect_fail "symlink at the plugin root" "$d" "mcp.json is a symlink; no tracked symlinks are allowed"
 
 # --- plugin root contents ---
 d=$(build_fixture no-skills-dir)
@@ -242,7 +237,7 @@ GIT_CEILING_DIRECTORIES="" expect_fail "inside a parent repository" "$d" "is not
 rm -rf "$tmp_root/.git"
 d=$(build_fixture broken-git)
 printf 'garbage' > "$d/.git/index"
-expect_fail "broken git index" "$d" "git ls-files failed, so .claude-plugin/ could not be checked for symlinks"
+expect_fail "broken git index" "$d" "git ls-files failed, so the repo could not be checked for symlinks"
 
 # --- root plugin.json against the vendored 1.0.0 schema (the CI ajv step) ---
 root_manifest="$(cat "$repo_root/plugin.json")"
