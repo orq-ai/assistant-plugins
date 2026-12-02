@@ -104,7 +104,7 @@
     "orq-red-team": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "f657a8591870a3167a72073a4e553a94ef5dbea06d8c900c09f6d3aebbce9a4b"
+      "computedHash": "5fc31efbd45845a7ae96cd8688fed0413ad4bb2d732eac2ced3648765e752fbf"
     },
     "orq-review-agent": {
       "source": "orq-ai/assistant-plugins",

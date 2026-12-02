@@ -301,15 +301,18 @@ The run prints a summary to stdout on completion. To view an existing report int
 # List previous runs
 eq redteam runs
 
-# Browse all runs (scans .evaluatorq/runs/, sim-runs/ and pairwise-runs/; needs the [dashboard] extra)
+# Browse all runs (scans .evaluatorq/runs/, .evaluatorq/sim-runs/ and .evaluatorq/pairwise-runs/; needs the [dashboard] extra)
 eq dashboard
 
 # Open a specific report
 eq dashboard ./path/to/report.json
 
-# Remote box: bind elsewhere, skip the browser (defaults: 127.0.0.1:8080)
-eq dashboard --host 0.0.0.0 --port 8080 --no-browser
+# Remote box: skip the browser, then tunnel from the laptop
+eq dashboard --no-browser
+ssh -L 8080:127.0.0.1:8080 <host>    # run locally; use the port the `Dashboard:` line prints
 ```
+
+The port defaults to 8080 and moves to the next free one when 8080 is taken, so read the URL from the `Dashboard:` line. Do not suggest `--host 0.0.0.0` unless the user asks: the dashboard has no authentication.
 
 `eq redteam ui` was removed in evaluatorq 1.102; do not suggest it.
 

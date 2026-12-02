@@ -108,7 +108,8 @@ You have slash commands available in the `commands/` directory:
  - traces -> "commands/traces.md" — Query and summarize traces with filters (debugging entry point)
  - models -> "commands/models.md" — List available AI models and capabilities
  - analytics -> "commands/analytics.md" — Show workspace analytics (requests, cost, tokens, errors, trends)
+ - eq-dashboard -> "commands/eq-dashboard.md" — Open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser
 
-Commands are quick-action tools. Skills are multi-step workflows. Use the `orq-quickstart` skill for onboarding, and `/orq:workspace`, `/orq:traces`, `/orq:models`, or `/orq:analytics` for fast operations. Use skills when the user needs guided, multi-step work.
+Commands are quick-action tools. Skills are multi-step workflows. Use the `orq-quickstart` skill for onboarding, and `/orq:workspace`, `/orq:traces`, `/orq:models`, `/orq:analytics`, or `/orq:eq-dashboard` for fast operations. Use skills when the user needs guided, multi-step work.
 
 </commands>
