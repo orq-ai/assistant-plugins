@@ -160,6 +160,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 | **traces** | Query and summarize traces with filters | `/orq:traces [--deployment name] [--status error] [--last 24h]` |
 | **models** | List available AI models by provider | `/orq:models [search-term]` |
 | **analytics** | Usage analytics — requests, cost, tokens, errors | `/orq:analytics [--last 24h] [--group-by model]` |
+| **eq-dashboard** | Open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser | `/orq:eq-dashboard [paths...] [--port 8080]` |
 
 ### Examples
 
@@ -168,6 +169,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 /orq:traces --status error --last 1h   # Recent errors
 /orq:models gpt-4              # Search for GPT-4 variants
 /orq:analytics --group-by deployment    # Cost per deployment
+/orq:eq-dashboard               # Browse local evaluatorq runs
 ```
 
 ---
