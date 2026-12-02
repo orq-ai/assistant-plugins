@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.0.0] - 2026-12-02
+
+### Removed
+
+- `orq-compare-agents` skill. Comparing agents is an experiment, so it now lives in `orq-run-experiment`, and its script material moved to `evaluatorq`. Requests to compare agents (orq.ai agents, agents from other frameworks, or a mix) route to `orq-run-experiment`.
+
+### Changed
+
+- `orq-run-experiment`: new "Comparing Agents Head-to-Head" section with the fair-comparison rules (same model unless the model is the question, a dataset every agent can answer, references that favour no agent, the same evaluators, every agent verified before the run, one run for all agents) and the two execution paths: the Experiments API with one agent task column per agent when every agent is an orq.ai agent, otherwise an `evaluatorq` script. Comparisons follow the skill's existing evaluator rules (binary, one per failure mode, at least 8 datapoints) instead of the old quick response-quality judge. The description and routing now cover agent comparisons and benchmarks.
+- `orq-run-experiment`: when no suitable dataset exists, the skill offers to generate one with `orq-generate-synthetic-dataset` instead of stopping.
+- `evaluatorq`: covers scripts for one or more agents. It now holds `resources/job-patterns.md`, `resources/evaluatorq-api.md`, `resources/gotchas.md` and the TypeScript contract fixture in `tests/ts/`, moved from `orq-compare-agents`, and routes comparison planning to `orq-run-experiment`.
+- `orq-build-agent`, `orq-build-benchmark`, `orq-create-skill`, `orq-invoke-deployment`, `orq-shared`: references to `orq-compare-agents` point to `orq-run-experiment` or the moved `evaluatorq` resources.
+
 ## [5.5.0] - 2026-12-01
 
 ### Added

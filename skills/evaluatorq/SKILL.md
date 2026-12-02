@@ -1,14 +1,16 @@
 ---
 name: evaluatorq
 description: >
-  Write and run evaluatorq evaluation scripts (Python or TypeScript) for a
-  single agent or deployment — custom scorers, built-in evaluators, LLM
+  Write and run evaluatorq evaluation scripts (Python or TypeScript) for one
+  or more agents, deployments or functions — framework job patterns, custom scorers, built-in evaluators, LLM
   judges and juries, pairwise preference judging, and evaluation driven by
   datasets, past experiments or production traces. For CLI workflows, use the companion skills:
   `orq-red-team` for `eq redteam` adversarial testing and `orq-simulate-agent` for
-  `eq sim` multi-turn user simulation. Do NOT use when comparing multiple
-  agents head-to-head (use orq-compare-agents) or when running
-  orq.ai-native experiments on prompts or a single orq.ai agent with platform evaluators (use orq-run-experiment, which drives the Experiments API).
+  `eq sim` multi-turn user simulation. Do NOT use to plan a head-to-head
+  agent comparison (start with orq-run-experiment, which hands the script here
+  when an agent is external) or when running orq.ai-native experiments on
+  prompts or orq.ai agents with platform evaluators (use orq-run-experiment,
+  which drives the Experiments API).
 allowed-tools: Bash(eq redteam *), Bash(eq sim *), Bash(eq dashboard *), Bash(pip install evaluatorq*), Bash(pip install 'evaluatorq*), Bash(pip install orq-ai-sdk*), Bash(python evaluate.py*), Bash(npx tsx evaluate.ts*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities
 ---
 
@@ -39,8 +41,7 @@ You are an **evaluatorq specialist**. You help users write evaluation scripts us
 - `orq-generate-synthetic-dataset` — create a dataset when none exists
 - `orq-build-evaluator` — design an LLM-as-a-judge evaluator prompt, when the judge should be a reusable platform entity rather than an `llm_jury()` in the script
 - `orq-evaluator-alignment` — validate a judge against human labels before trusting its verdicts
-- `orq-compare-agents` — compare several agents head-to-head, orq.ai agents through the Experiments API and external agents through evaluatorq
-- `orq-run-experiment` — run orq.ai-native experiments on prompts or one orq.ai agent through the Experiments API, no custom scorer code
+- `orq-run-experiment` — run orq.ai-native experiments through the Experiments API, no custom scorer code, and plan head-to-head agent comparisons (fairness rules, dataset, evaluators); it hands the script here when an agent is external
 - `orq-analyze-traces` — diagnose agent failures from production traces
 - `orq-red-team` — full `eq redteam` walkthrough: modes, categories, output, dashboard
 - `orq-simulate-agent` — full `eq sim` walkthrough: personas, scenarios, goal scoring
@@ -48,15 +49,16 @@ You are an **evaluatorq specialist**. You help users write evaluation scripts us
 
 ## When to use
 
-- User wants to write a Python or TypeScript evaluation script for a single agent
+- User wants to write a Python or TypeScript evaluation script for an agent, deployment or function
+- `orq-run-experiment` hands over a comparison that includes an agent built outside orq.ai (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK, an HTTP endpoint)
 - User wants to use a custom scorer or built-in evaluator
 - User asks about `evaluatorq`, `eq`, `evaluatorq()`, `@job`, `DataPoint`, `EvaluationResult`
 - User asks about the evaluatorq CLI (`eq redteam`, `eq sim`) and needs orientation — then delegate to `orq-red-team` or `orq-simulate-agent`
 
 ## When NOT to use
 
-- **Comparing multiple agents?** → `orq-compare-agents`
-- **Prompts or a single orq.ai agent scored by platform evaluators, no custom scorer?** → `orq-run-experiment` (Experiments API via `orq experiments`)
+- **Comparing agents head-to-head?** → `orq-run-experiment` first, for the fairness rules, dataset and evaluators; it comes back here for the script when an agent is external
+- **Prompts or orq.ai agents scored by platform evaluators, no custom scorer?** → `orq-run-experiment` (Experiments API via `orq experiments`)
 - **No dataset yet?** → `orq-generate-synthetic-dataset` first
 - **Need to diagnose what's failing in production?** → `orq-analyze-traces`
 - **Designing the judge criteria itself, or need it as a platform evaluator?** → `orq-build-evaluator`
@@ -156,7 +158,7 @@ Why the loop is worse, not just longer:
 
 `datapoint_parallelism` (default **10**; the old name `parallelism` still works, deprecated) counts tasks and nests: at most N datapoints at once, and within each one a fresh budget of the same size covers its jobs and then its evaluators — ten datapoints × ten evaluators is a hundred concurrent tasks. Set `1` for fully sequential. To bound the provider instead, use `llm_parallelism`, which counts in-flight LLM **requests** for the whole run. See [resources/tuning.md](resources/tuning.md).
 
-This covers variants of one system (prompts, models, flags). For head-to-head comparison of **separate orq.ai agents**, use `orq-compare-agents`, which runs them as agent columns in one Experiments API run; it uses evaluatorq only when an agent is external.
+This covers variants of one system (prompts, models, flags). The same single call compares separate agents: one job per agent, from the per-framework [job patterns](resources/job-patterns.md). Plan that comparison with `orq-run-experiment` (Comparing Agents Head-to-Head) for the fairness rules; when every agent is an orq.ai agent it runs as agent columns in one Experiments API run and needs no script.
 
 ### Library — Python
 
@@ -374,7 +376,9 @@ Environment variables:
 - **Judges and juries** (`llm_jury`, presets, verdict modes, pairwise, prompt namespace, reading verdicts): [resources/judges-and-juries.md](resources/judges-and-juries.md)
 - **Tuning** (reasoning effort, token budgets, parallelism, timeouts, retries, env vars): [resources/tuning.md](resources/tuning.md)
 - **CLI quick reference** (common patterns, eq redteam + eq sim): [resources/cli-reference.md](resources/cli-reference.md)
-- **evaluatorq API reference** (jobs, scorers, full signatures): See `orq-compare-agents` → [orq-compare-agents/resources/evaluatorq-api.md](../orq-compare-agents/resources/evaluatorq-api.md)
+- **evaluatorq API reference** (jobs, scorers, full signatures): [resources/evaluatorq-api.md](resources/evaluatorq-api.md)
+- **Job patterns** (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK, any callable; Python and TypeScript): [resources/job-patterns.md](resources/job-patterns.md)
+- **Known gotchas** (SDK evaluator invocation, TypeScript package versions, judge wording bias, dataset bias): [resources/gotchas.md](resources/gotchas.md)
 
 ## orq.ai Documentation
 

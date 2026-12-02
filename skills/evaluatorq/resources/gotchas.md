@@ -68,7 +68,7 @@ Also available: `categories`, `confidence`, `evaluator_id`, `trace_id`, `span_id
 
 `@orq-ai/evaluatorq` 1.3.2 declares an **optional peer** on `@orq-ai/node` `^3.9.26`, so `npm install @orq-ai/evaluatorq @orq-ai/node` resolves the node SDK to 3.x — and `evals.invoke()` does not exist there. A scorer calling a platform evaluator then fails to compile with `Property 'invoke' does not exist on type 'Evals'`, even though the docs are right about 4.x.
 
-Force the newer SDK (this is what `skills/orq-compare-agents/tests/ts/package.json` does, and how that fixture type-checks at all):
+Force the newer SDK (this is what `skills/evaluatorq/tests/ts/package.json` does, and how that fixture type-checks at all):
 
 ```json
 { "overrides": { "@orq-ai/node": "latest" } }

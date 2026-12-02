@@ -1,6 +1,6 @@
 # Experiments API (v3)
 
-Shared reference for `orq-run-experiment`, `orq-compare-agents` and `orq-build-benchmark`. Reference pages live under [reference/experiments](https://docs.orq.ai/reference/experiments/create-an-experiment).
+Shared reference for `orq-run-experiment` and `orq-build-benchmark`. Reference pages live under [reference/experiments](https://docs.orq.ai/reference/experiments/create-an-experiment).
 
 Use this when every candidate is an orq.ai prompt, model or agent and the evaluators are orq.ai evaluators. Use [evaluatorq](../../evaluatorq/SKILL.md) instead when a candidate is an external agent or a Python function, or scoring needs custom code; it reports to the same orq.ai Experiments page.
 

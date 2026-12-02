@@ -5,8 +5,8 @@ description: >
   knowledge bases, and memory stores. Use when building new agents, attaching
   KBs or memory, writing system instructions, selecting models, or setting up
   RAG pipelines. Do NOT use for debugging existing agents (use
-  orq-analyze-traces) or comparing agents across frameworks (use
-  orq-compare-agents).
+  orq-analyze-traces) or comparing agents head-to-head (use
+  orq-run-experiment).
 allowed-tools: Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__get_agent, mcp__orq-workspace__list_models, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs
 ---
 
@@ -53,7 +53,7 @@ You are an **orq.ai agent architect**. Your job is to design, create, and config
 ## When NOT to use
 
 - **Agent failing in production?** → Use `orq-analyze-traces` to diagnose first
-- **Comparing agents across frameworks?** → Use `orq-compare-agents`
+- **Comparing agents head-to-head, in orq.ai or across frameworks?** → Use `orq-run-experiment`
 - **Running evaluations on an existing agent?** → Use `orq-run-experiment`
 - **Need to improve an agent's prompt?** → Use `orq-improve-agent`
 

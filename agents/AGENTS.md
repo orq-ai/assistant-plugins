@@ -16,7 +16,6 @@ These skills are:
  - orq-grade-skill -> "skills/orq-grade-skill/SKILL.md"
  - orq-cli -> "skills/orq-cli/SKILL.md"
  - orq-evaluator-alignment -> "skills/orq-evaluator-alignment/SKILL.md"
- - orq-compare-agents -> "skills/orq-compare-agents/SKILL.md"
  - evaluatorq -> "skills/evaluatorq/SKILL.md"
  - orq-generate-synthetic-dataset -> "skills/orq-generate-synthetic-dataset/SKILL.md"
  - orq-improve-agent -> "skills/orq-improve-agent/SKILL.md"
@@ -60,13 +59,11 @@ orq-instrumentation-health: `Audit how well the traces already in an orq.ai work
 
 orq-invoke-deployment: `Invoke orq.ai deployments, agents, and models via the Python SDK or HTTP API — pass prompt variables, stream responses, handle multi-turn agent conversations, and generate integration code`
 
-orq-run-experiment: `Create and run orq.ai experiments — compare configurations against datasets using evaluators, analyze results, with specialized methodology for agent, conversation, and RAG evaluation`
+orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including head-to-head agent comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), analyze results, with specialized methodology for agent, conversation, and RAG evaluation`
 
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 
-evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for a single agent, use custom or built-in scorers, or run the evaluatorq CLI — eq redteam for adversarial testing, eq sim for multi-turn simulation. Do NOT use when comparing multiple agents (use orq-compare-agents).`
-
-orq-compare-agents: `Run cross-framework agent comparisons using evaluatorq — compares any combination of agents (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK) head-to-head on the same dataset with LLM-as-a-judge scoring. Do NOT use when comparing only orq.ai configurations with no external agents (use orq-run-experiment instead).`
+evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents, use framework job patterns and custom or built-in scorers, or run the evaluatorq CLI — eq redteam for adversarial testing, eq sim for multi-turn simulation. Do NOT use to plan a head-to-head agent comparison (start with orq-run-experiment).`
 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces) or to audit their instrumentation (use orq-instrumentation-health).`
 

@@ -271,7 +271,7 @@ Use the Experiments API through `orq experiments`, following [experiments-api.md
 - Execute with `EXECUTE_SCOPE_FULL`, poll until terminal, and check `cell_status_counts.failed`. A failed candidate cell carries the reason in `error_message` (a deprecated model fails every cell in its column).
 - Keep every candidate in this one run. Adding a candidate later means a new column and `EXECUTE_SCOPE_PARTIAL`, which runs only the new and failed cells.
 
-An orq.ai agent candidate fits the same run as an `agent` task column, as in `orq-compare-agents` path A. Use evaluatorq instead when a candidate is neither a prompt nor an orq.ai agent: an external agent, a task that needs custom code to load files or produce an `agentic` artifact, or a judge only `llm_jury` can express. The template for that path is in [resources/evaluatorq-path.md](resources/evaluatorq-path.md).
+An orq.ai agent candidate fits the same run as an `agent` task column, as in `orq-run-experiment` (Comparing Agents Head-to-Head, path A). Use evaluatorq instead when a candidate is neither a prompt nor an orq.ai agent: an external agent, a task that needs custom code to load files or produce an `agentic` artifact, or a judge only `llm_jury` can express. The template for that path is in [resources/evaluatorq-path.md](resources/evaluatorq-path.md).
 
 ### 5. Read the results
 

@@ -23,7 +23,7 @@ for (const path of skillFiles('skills')) {
     failures++;
   }
 }
-for (const name of ['orq-invoke-deployment', 'orq-build-agent', 'orq-compare-agents', 'orq-run-experiment', 'orq-cli', 'orq-simulate-agent', 'evaluatorq', 'orq-red-team', 'orq-setup-observability', 'orq-evaluator-alignment']) {
+for (const name of ['orq-invoke-deployment', 'orq-build-agent', 'orq-run-experiment', 'orq-cli', 'orq-simulate-agent', 'evaluatorq', 'orq-red-team', 'orq-setup-observability', 'orq-evaluator-alignment']) {
   const path = `skills/${name}/SKILL.md`;
   const source = readFileSync(path, 'utf8');
   for (const required of ['/v3/router/responses', 'orq responses create', 'only when the user explicitly requests', 'Never fall back', 'provider/model-id', 'Prefer Responses over Chat Completions', 'do not use v2 inference routes']) {

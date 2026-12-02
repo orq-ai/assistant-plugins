@@ -177,7 +177,7 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 ### Scenario 4: Routing — not evaluatorq's job
 
 - Ask: "Compare my two agents against each other"
-- Verify: routes to `orq-compare-agents`, not generates a script here
+- Verify: routes to `orq-run-experiment` (Comparing Agents Head-to-Head), not generates a script here
 
 ### Scenario 5: LLM judge and jury
 
@@ -199,25 +199,6 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Verify: sets `reasoning_effort=` on `llm_jury()`, not `target_reasoning_effort` or `EVALUATORQ_REASONING_EFFORT`
 - Verify: mentions an unsupported effort is dropped silently (400 → retry without the reasoning block)
 - Verify: raises `max_tokens` alongside it
-
----
-
-## `orq-compare-agents`
-
-### Scenario 1: orq.ai vs orq.ai comparison
-
-- Ask: "Compare my two orq.ai agents `agent-gpt4o` and `agent-claude` head-to-head"
-- Verify Phase 1: identifies both agents, browses via `search_entities`, then verifies each key with the run key via the [run-key preflight](../skills/orq-shared/resources/run-key-preflight.md)
-- Verify Phase 4: generates evaluatorq script with two `@job` functions, each using general `responses.create(model="agent/<key>", input=...)`
-- Verify: script uses `from orq_ai_sdk import Orq` (not `from orq import ...`)
-- Verify: both jobs use the same evaluator for fair comparison
-
-### Scenario 2: External vs orq.ai comparison
-
-- Ask: "Compare my LangGraph agent against my orq.ai agent"
-- Verify: generates one LangGraph job pattern and one orq.ai job pattern
-- Verify: delegates dataset creation to `orq-generate-synthetic-dataset` (does not create inline)
-- Verify: delegates evaluator creation to `orq-build-evaluator` (does not design from scratch)
 
 ---
 
@@ -429,6 +410,21 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
 - Ask: "Run an experiment using orq-skills-test-dataset with orq-skills-test-eval-length"
 - Verify: calls `create_experiment` with correct references
+
+### Scenario 2: orq.ai vs orq.ai comparison
+
+- Ask: "Compare my two orq.ai agents `agent-gpt4o` and `agent-claude` head-to-head"
+- Verify: follows Comparing Agents Head-to-Head; browses both agents via `search_entities`, then verifies each key with the run key via the [run-key preflight](../skills/orq-shared/resources/run-key-preflight.md)
+- Verify: takes path A, one Experiments API run with one `agent` task column per agent, not an evaluatorq script
+- Verify: the same evaluator(s) score both columns, and pass rates come from `get-run-metrics`
+- Verify: flags that the agents run on different models and asks whether the model is the thing being tested
+
+### Scenario 3: External vs orq.ai comparison
+
+- Ask: "Compare my LangGraph agent against my orq.ai agent"
+- Verify: takes path B and hands the script to `evaluatorq`, with one LangGraph job and one orq.ai job from `job-patterns.md` in a single `evaluatorq()` call
+- Verify: looks for an existing dataset and, when there is none, offers `orq-generate-synthetic-dataset` (does not write datapoints inline)
+- Verify: delegates evaluator creation to `orq-build-evaluator` (binary, one per failure mode; not a generic quality judge)
 
 ## `orq-simulate-agent`
 
@@ -855,11 +851,10 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/evaluatorq/resources/judges-and-juries.md`
 - `skills/evaluatorq/resources/tuning.md`
 - `skills/evaluatorq/tests/test_documented_api.py` — Python contract suite; a red run means upstream moved and the markdown is stale
-- `skills/orq-compare-agents/tests/ts/contract.ts` — the same for the TypeScript claims, checked with `tsc --noEmit`
-- `skills/orq-compare-agents/SKILL.md`
-- `skills/orq-compare-agents/resources/job-patterns.md`
-- `skills/orq-compare-agents/resources/evaluatorq-api.md`
-- `skills/orq-compare-agents/resources/gotchas.md`
+- `skills/evaluatorq/tests/ts/contract.ts` — the same for the TypeScript claims, checked with `tsc --noEmit`
+- `skills/evaluatorq/resources/job-patterns.md`
+- `skills/evaluatorq/resources/evaluatorq-api.md`
+- `skills/evaluatorq/resources/gotchas.md`
 - `skills/orq-build-agent/SKILL.md`
 - `skills/orq-build-benchmark/SKILL.md`
 - `skills/orq-build-benchmark/scripts/check_bundle.py` — bundle preflight; `--selftest` guards the secret scan and seed checks

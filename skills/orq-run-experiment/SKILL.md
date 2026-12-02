@@ -1,12 +1,14 @@
 ---
 name: orq-run-experiment
 description: >
-  Create and run orq.ai experiments — compare configurations against datasets
-  using evaluators, analyze results, and generate prioritized action plans.
-  Use when evaluating an LLM agent, deployment, conversation, or RAG pipeline
-  end-to-end, or comparing prompt and model configurations. Do NOT use without
-  a dataset and evaluators. Do NOT use to compare agents head-to-head, even
-  when every agent is an orq.ai agent (use orq-compare-agents).
+  Create and run orq.ai experiments — compare prompts, models or agents against
+  datasets using evaluators, analyze results, and generate prioritized action
+  plans. Use when evaluating an LLM agent, deployment, conversation, or RAG
+  pipeline end-to-end, comparing prompt and model configurations, or comparing
+  agents head-to-head or benchmarking them side-by-side, including agents built
+  in other frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK).
+  Do NOT use to write a standalone evaluatorq script for one system (use
+  evaluatorq).
 allowed-tools: Read, Write, Edit, Grep, Glob, Bash(orq experiments list:*), Bash(orq experiments get:*), Bash(orq experiments get-run:*), Bash(orq experiments get-run-metrics:*), Bash(orq experiments list-runs:*), Bash(orq experiments list-tasks:*), Bash(orq experiments list-evals:*), Bash(orq experiments query-run:*), Bash(orq experiments export-run:*), Task, AskUserQuestion, mcp__orq-workspace__list_experiment_runs, mcp__orq-workspace__get_experiment_run, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_datapoints, mcp__orq-workspace__search_docs
 ---
 
@@ -21,7 +23,7 @@ You are an **orq.ai evaluation engineer**. Your job is to design, execute, and a
 ## Constraints
 
 - **ALWAYS** show a trace or span to the user as a Studio link (`[<first 8 chars>](<url>)`), never a bare id. Format, workspace key and host: [`orq-trace-format`](../orq-trace-format/SKILL.md).
-- **NEVER** run an experiment without a structured dataset. Check if a suitable one exists first; create one if not.
+- **NEVER** run an experiment without a structured dataset. Check if a suitable one exists first; if not, offer to generate one with `orq-generate-synthetic-dataset`.
 - **NEVER** use generic "helpfulness" or "quality" evaluators. Build criteria from error analysis.
 - **NEVER** bundle 5+ criteria into one evaluator. One evaluator per failure mode.
 - **NEVER** re-run an experiment without making a specific, documented change first.
@@ -29,6 +31,7 @@ You are an **orq.ai evaluation engineer**. Your job is to design, execute, and a
 - **ALWAYS** fix the prompt before building an evaluator — many "failures" are underspecified instructions.
 - **ALWAYS** use Binary Pass/Fail per criterion, not Likert scales.
 - A 100% pass rate means your eval is too easy, not that your system is perfect — target 70-85%.
+- **ALWAYS** follow [Comparing Agents Head-to-Head](#comparing-agents-head-to-head) when two or more agents are ranked against each other: same dataset, same evaluators, one run.
 
 **Why these constraints:** Evaluators that bundle criteria produce uninterpretable scores. Generic evaluators miss application-specific failure modes. Re-running without changes wastes budget and creates false confidence.
 
@@ -39,7 +42,7 @@ You are an **orq.ai evaluation engineer**. Your job is to design, execute, and a
 - `orq-analyze-traces` — build failure taxonomies from production traces
 - `orq-generate-synthetic-dataset` — generate diverse test scenarios
 - `orq-improve-agent` — analyze and rewrite prompts using a structured guidelines framework
-- `evaluatorq` — the code-based counterpart to this skill: write the experiment as a Python (or TypeScript) script when the platform UI cannot express it
+- `evaluatorq` — the code-based counterpart to this skill: write the experiment as a Python (or TypeScript) script when the platform UI cannot express it, including any comparison that involves an agent built outside orq.ai
 - **orq-cli** — the same platform operations from a shell, for anything that must run again without an agent present (CI, cron, scripts, bulk): auth via `ORQ_API_KEY`, `-o json` output. See its "MCP tools or the CLI?" table before choosing.
 
 ## When to use
@@ -48,15 +51,15 @@ You are an **orq.ai evaluation engineer**. Your job is to design, execute, and a
 - User has a dataset and evaluators ready to test
 - User wants to compare prompt variations or model configurations
 - User wants to A/B test an optimization
+- User wants to compare agents head-to-head or benchmark them side-by-side — orq.ai agents, agents from other frameworks, or a mix ("compare agents", "which agent is better")
 - User needs to measure improvements after prompt or agent changes
 - User wants end-to-end evaluation of agents, deployments, conversations, or RAG pipelines
 
 ## When NOT to use
 
-- **No dataset yet?** → Use `orq-generate-synthetic-dataset` first
+- **Only need a dataset, with no experiment to run?** → Use `orq-generate-synthetic-dataset`
 - **No evaluators yet?** → Use `orq-build-evaluator` first
 - **Don't know what's failing?** → Use `orq-analyze-traces` first
-- **Comparing agents across frameworks (LangGraph, CrewAI, etc.)?** → Use `orq-compare-agents`
 - **Just need to optimize a prompt?** → Use `orq-improve-agent`
 - **Need code in the loop?** → Use `evaluatorq`. Reach for it when the thing under test is a function or a framework agent rather than a platform entity, when scoring needs custom Python (schema checks, cost, latency, a code-defined `llm_jury()` panel), when you want to re-score a past run's recorded outputs without regenerating them (`ExperimentInput` + `inference=False`), or when the evaluation has to run in CI. It still reports to orq.ai → Experiments when `ORQ_API_KEY` is set, so the results land in the same place as a platform experiment.
 
@@ -80,6 +83,7 @@ Experiment Progress:
 - No regressions from previous run (or regressions documented and accepted)
 - Action plan delivered with prioritized improvements (P0/P1/P2)
 - Tickets filed (if requested) with evidence and success criteria
+- For a comparison: every agent verified invocable beforehand, all agents scored in one run by the same evaluator(s), and a winner named or the next step defined
 
 ## Specialized Methodology
 
@@ -92,6 +96,54 @@ Identify the system type and read the appropriate resource for deep methodology:
 For API reference (MCP tools + HTTP fallback): See [resources/api-reference.md](resources/api-reference.md)
 
 For common mistakes to avoid: See [resources/anti-patterns.md](resources/anti-patterns.md)
+
+## Comparing Agents Head-to-Head
+
+Use this section when the question is "which of these is better?" for two or more agents: two orq.ai agents, an orq.ai agent against a LangGraph, CrewAI, OpenAI Agents SDK or Vercel AI SDK agent, or external agents against each other. The five phases below still apply. A comparison adds rules about fairness, and a choice of where the run executes.
+
+### How to compare fairly
+
+A ranking is only worth reading when the agents differ in the one thing you are testing. Hold everything else equal:
+
+- **Same model, unless the model is the question.** Do not compare agents on different models unless isolating the model difference is the explicit goal. Otherwise you measure the model, not the framework, instructions or tools.
+- **Same dataset, and every query answerable by every agent.** A question only one agent has the tool for decides the ranking before the run starts.
+- **Expected outputs that favour no agent.** Never write a reference from one agent's mock or hardcoded data. For answers that change over time, write the reference as correctness criteria, not a specific value.
+- **Same evaluator(s) for every agent.** Word the judge prompt around factual correctness, not "compared to the reference": the second phrasing rewards whichever agent happens to phrase its answer like the reference (see [gotchas](../evaluatorq/resources/gotchas.md)).
+- **Mixed question types**: computation, tool-dependent and multi-step, so one agent's single strength does not carry the average.
+- **Every agent verified before the run.** Confirm each agent can be invoked on its own first. For orq.ai agents, browse keys with `search_entities` (`type: "agent"`), then verify with the **run key** over REST or SDK, not the MCP (see [run-key preflight](../orq-shared/resources/run-key-preflight.md)); on a 404, ask the user, since the key may be scoped to another project. For external agents, check the import path or endpoint and call it once.
+- **One run, not one run per agent.** All agents go in the same experiment run, so they see the same rows and the same evaluators and land in one comparison table.
+
+**Why:** a biased dataset or reference produces a meaningless ranking, different models confound a framework comparison, and an agent that fails to invoke spends the experiment budget on errors.
+
+### Dataset and evaluators
+
+The rules of Phase 2 hold for a comparison too: binary Pass/Fail evaluators, one per failure mode, built with `orq-build-evaluator`, and at least 8 datapoints. Look for a suitable dataset first. If there is none, **offer to generate one** with `orq-generate-synthetic-dataset` and pass on the fairness rules above; do not write datapoints inline in a script.
+
+### Where the run executes
+
+| Agents in the comparison | Path |
+|---|---|
+| Every agent is an orq.ai agent | **A.** Experiments API, no script |
+| Any agent is external | **B.** `evaluatorq` script |
+
+**Path A: every agent is an orq.ai agent.** Run the flow in [experiments-api.md](../orq-shared/resources/experiments-api.md) with `orq experiments`, with these points specific to a comparison:
+
+- **One run, one agent task column per agent.** Create the experiment on the dataset, then add each agent as an `agent` task column in the same run (`agent_key`). Agent columns get a new column ID in each new run, so `baseline_run_id` deltas are null for them. To add an agent later, add its column to this run and execute with `EXECUTE_SCOPE_PARTIAL`, which runs only the new and failed cells.
+- **Add the evaluator(s) once.** Every evaluator scores every agent column, so scoring is identical across agents.
+- **Execute and poll** until the run is terminal. Read scores only after `RUN_STATUS_COMPLETED` with `cell_status_counts.failed` at 0; otherwise fix the cause and retry with `EXECUTE_SCOPE_PARTIAL`.
+- **Compare from `get-run-metrics`.** Per agent, report the pass rate from `{task_column_id}_{evaluator_id}` (`.boolean.passed_rate`, already a percentage from 0 to 100, or `.number.avg` for a numeric judge), and check `.number.count` or the row count against the dataset size first. Take each agent's cost and latency from the per-row metric cells in `query-run` (sum the cost, take the median latency), not from `{task_column_id}_orq_cost` and `_orq_latency`, which include the evaluator calls. Then read per-row scores and the answers behind the losing rows with `query-run` (experiments-api.md step 5).
+
+**Path B: any agent is external.** The platform cannot call an agent that lives in the user's code, so the run is an `evaluatorq` script. Hand the script to the `evaluatorq` skill, with these points specific to a comparison:
+
+- Ask for Python or TypeScript; default to Python.
+- One job per agent, taken from the per-framework [job patterns](../evaluatorq/resources/job-patterns.md) (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK, any callable).
+- All jobs in a **single** `evaluatorq()` call. Never loop `evaluatorq()` once per agent: that produces N unrelated experiments instead of one comparison table.
+- Load the dataset by ID (`dataset_id` in Python, `datasetId` in TypeScript) and score with the orq.ai evaluator(s) invoked by ID, so the platform and the script judge identically.
+- With `ORQ_API_KEY` set, the results land in orq.ai → Experiments, the same place as path A.
+
+### Reading the result
+
+Report per agent: pass rate per evaluator, cost and latency. Then go through Phase 4 on the losing rows before naming a winner: a gap that comes from a dataset or evaluator issue is not a result. If one agent consistently underperforms, diagnose it with `orq-analyze-traces`, improve it with `orq-improve-agent`, and re-run the same comparison.
 
 ---
 
@@ -156,7 +208,7 @@ Consult these docs as needed:
 ### Phase 2: Design — Create Dataset and Evaluator(s)
 
 5. **Create the evaluation dataset** on orq.ai:
-   - Use orq MCP tools to create a dataset
+   - Look for a suitable existing dataset first (`search_entities`). If there is none, offer to generate one with `orq-generate-synthetic-dataset`; otherwise create it with the orq MCP tools
    - Each datapoint: `input` (user message), `reference` (expected behavior), and relevant context
    - Include diverse scenarios: happy path, edge cases, adversarial inputs
    - **Minimum 8 datapoints** for a first pass; target 50-100 for production

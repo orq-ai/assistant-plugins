@@ -146,7 +146,7 @@ jobs:
           fi
 
   ts-contract-tests:
-    # The TypeScript claims in orq-compare-agents/resources/evaluatorq-api.md have
+    # The TypeScript claims in evaluatorq/resources/evaluatorq-api.md have
     # no runtime test — `tsc` is the right oracle for them, because the risk is a
     # rename (`invokeEvaluatorRequest` was already renamed once under the docs).
     # The fixture installs the packages unpinned: a red run here means upstream

@@ -4,7 +4,7 @@ Quick reference for the evaluatorq library. Python package: [evaluatorq](https:/
 
 Probed 2026-09-20 against **Python `evaluatorq` 1.39.0**, **`@orq-ai/evaluatorq` 1.3.2** and **`orq-ai-sdk` / `@orq-ai/node` 4.15.6**; Python inference behavior re-probed 2026-09-29 against `evaluatorq` 1.47.1. The two language packages are **not** at parity — see [Python vs TypeScript](#python-vs-typescript).
 
-For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experiment replay and reasoning-effort tuning, see the **`evaluatorq` skill** and its resources; this file is the shared job/scorer surface `orq-compare-agents` needs.
+For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experiment replay and reasoning-effort tuning, see the **`evaluatorq` skill** and its other resources; this file is the job/scorer surface.
 
 ---
 
@@ -245,7 +245,7 @@ evaluators=[
 ]
 ```
 
-`llm_jury()` is the built-in LLM judge / jury — see the `evaluatorq` skill's [judges and juries](../../evaluatorq/resources/judges-and-juries.md) for panel configuration and how to read a verdict. It has no TypeScript equivalent.
+`llm_jury()` is the built-in LLM judge / jury — see the `evaluatorq` skill's [judges and juries](judges-and-juries.md) for panel configuration and how to read a verdict. It has no TypeScript equivalent.
 
 ---
 
