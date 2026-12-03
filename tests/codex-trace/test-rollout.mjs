@@ -177,7 +177,9 @@ await new Promise((resolve) => sink.listen(0, "127.0.0.1", resolve));
 const endpoint = `http://127.0.0.1:${sink.address().port}`;
 
 function runHook(name, payload, codexHome, extraEnv = {}) {
-  const env = { ...process.env, CODEX_HOME: codexHome, OTEL_EXPORTER_OTLP_ENDPOINT: endpoint, ORQ_API_KEY: "test-key" };
+  const env = { ...process.env, CODEX_HOME: codexHome, ORQ_OTLP_ENDPOINT: endpoint, ORQ_API_KEY: "test-key" };
+  delete env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  delete env.OTEL_EXPORTER_OTLP_HEADERS;
   delete env.ORQ_CODEX_STATE_DIR;
   delete env.ORQ_TRACE_DISABLED;
   delete env.ORQ_TRACE_MODE;
@@ -223,11 +225,37 @@ await test("Stop sends the root span and the calls once, and a second Stop sends
   assert.equal(chatSpans(spans).length, 2);
   assert.equal(toolSpans(spans).length, 1);
   assert.ok(chatSpans(spans).every((span) => span.parentSpanId === root.spanId));
+  for (const span of [...chatSpans(spans), ...toolSpans(spans)]) {
+    assert.equal(attrOf(span, "orq.trace.framework.name"), "codex", span.name);
+  }
+  const serviceNames = captured
+    .filter((request) => request.url.endsWith("/v1/traces"))
+    .map((request) => request.body.resourceSpans[0].resource.attributes.find((a) => a.key === "service.name").value.stringValue);
+  assert.ok(serviceNames.length > 0);
+  assert.ok(serviceNames.every((name) => name === "codex"), serviceNames.join(","));
 
   captured.length = 0;
   const second = await runHook("stop", payload, dir);
   assert.equal(second.status, 0, second.stderr);
   assert.equal(sentSpans().length, 0);
+});
+
+await test("two concurrent flushes on one key send each span once", async () => {
+  const dir = tempDir();
+  const transcript = path.join(dir, "rollout.jsonl");
+  fs.writeFileSync(transcript, fixture);
+  const payload = { session_id: "thread-c", transcript_path: transcript, cwd: dir, model: "gpt-5" };
+
+  captured.length = 0;
+  const results = await Promise.all([runHook("stop", payload, dir), runHook("pre-compact", payload, dir)]);
+  for (const result of results) assert.equal(result.status, 0, result.stderr);
+  const spans = sentSpans();
+  assert.equal(chatSpans(spans).length, 2);
+  assert.equal(toolSpans(spans).length, 1);
+  const roots = spans.filter((span) => span.name === "orq.codex.session");
+  assert.equal(roots.length, 1);
+  assert.equal(attrOf(roots[0], "metadata.total_turns"), "1");
+  assert.equal(attrOf(roots[0], "metadata.total_tool_calls"), "1");
 });
 
 await test("a resumed session does not resend what the rollout already held", async () => {

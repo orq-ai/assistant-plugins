@@ -14,6 +14,7 @@ import {
 import { isFactsMode } from "./mode.js";
 import { sendLogRecords } from "./otlp.js";
 import { flushTranscript, startTranscriptCursor } from "./replay.js";
+import { pruneStaleFiles } from "./state.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const NEW_SESSION_SOURCES = new Set(["startup", "resume", "clear", "fork"]);
@@ -50,6 +51,11 @@ export async function handleSessionStart() {
   const payload = await readStdinJson();
   const sessionId = payload.session_id;
   if (!sessionId) return;
+
+  // Awaited, unlike orq-trace, so a resumed session's cursor older than the
+  // prune window goes before startTranscriptCursor looks for it and is
+  // recreated at the end of the rollout, rather than removed afterwards.
+  await pruneStaleFiles().catch(() => {});
 
   const cwd = payload.cwd || process.cwd();
   await refreshOpenSession(sessionId, cwd);

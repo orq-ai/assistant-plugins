@@ -20,22 +20,39 @@ function readSettings() {
   }
 }
 
-function settingString(name) {
-  const value = readSettings()[name];
+function settingString(settings, name) {
+  const value = settings[name];
   return typeof value === "string" && value !== "" ? value : null;
+}
+
+// The key and the endpoint always come from one source. `orq launch codex`
+// sets both env vars for the chosen profile, so that pair wins; otherwise the
+// key file written by `orq connect` supplies both. A file key without an
+// endpoint, or an env key alone, falls back to the default endpoint.
+function credentials() {
+  const envKey = fromEnv("ORQ_API_KEY");
+  const envEndpoint = fromEnv("ORQ_OTLP_ENDPOINT");
+  if (envKey && envEndpoint) return { apiKey: envKey, endpoint: envEndpoint };
+  const settings = readSettings();
+  const fileKey = settingString(settings, "api_key");
+  if (fileKey) return { apiKey: fileKey, endpoint: settingString(settings, "endpoint") };
+  return { apiKey: envKey, endpoint: null };
 }
 
 export const client = {
   agent: "codex",
   sdkName: "orq-codex",
+  serviceName: "codex",
+  honorsOtelEnv: false,
+  pairsEndpointWithKey: true,
   stateDir() {
     return fromEnv("ORQ_CODEX_STATE_DIR") || path.join(codexHome(), "orq", "state");
   },
   apiKey() {
-    return settingString("api_key") || fromEnv("ORQ_API_KEY");
+    return credentials().apiKey;
   },
   endpoint() {
-    return settingString("endpoint");
+    return credentials().endpoint;
   },
   setOptions() {},
 };

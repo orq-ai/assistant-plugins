@@ -26,7 +26,8 @@ export function getApiKey() {
  * Explicit OTLP ingest URL, for hosts where the my. -> api. subdomain swap in
  * otlp.js does not serve OTLP (my.staging.orq.ai swaps to a host that answers
  * with a Cloudflare 526). Production needs nothing here.
- * OTEL_EXPORTER_OTLP_ENDPOINT, handled in otlp.js, still wins over this.
+ * OTEL_EXPORTER_OTLP_ENDPOINT, handled in otlp.js, still wins over this for a
+ * client that honours it.
  */
 export function getOtlpEndpoint() {
   return fromEnv("ORQ_OTLP_ENDPOINT");

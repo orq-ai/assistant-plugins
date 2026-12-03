@@ -11,6 +11,7 @@ import { sanitizeContent } from "./redact.js";
 import { loadSessionState, saveSessionState, withSessionLock } from "./state.js";
 
 const ROOT_SPAN_NAME = "orq.codex.session";
+const FRAMEWORK_NAME = "codex";
 const TOOL_PAYLOAD_MAX_BYTES = 1024 * 1024;
 
 export function traceIdFor(sessionId) {
@@ -81,6 +82,7 @@ function chatSpan(context, call) {
     endTimeUnixNano: call.endTimeNs,
     attributes: [
       attr("orq.span.kind", "llm"),
+      attr("orq.trace.framework.name", FRAMEWORK_NAME),
       attr("gen_ai.operation.name", "chat"),
       attr("gen_ai.system", "openai"),
       attr("gen_ai.provider.name", "openai"),
@@ -115,6 +117,7 @@ function toolSpan(context, tool) {
     endTimeUnixNano: tool.endTimeNs,
     attributes: [
       attr("orq.span.kind", "tool"),
+      attr("orq.trace.framework.name", FRAMEWORK_NAME),
       attr("gen_ai.tool.name", tool.name),
       attr("gen_ai.tool.call.id", tool.callId),
       attr("gen_ai.tool.call.arguments", args),
@@ -154,7 +157,7 @@ export function buildRootSpan({ sessionId, startTimeNs, cwd, model, permissionMo
         attr("gen_ai.operation.name", ROOT_SPAN_NAME),
         attr("gen_ai.system", "openai"),
         attr("gen_ai.provider.name", "openai"),
-        attr("orq.trace.framework.name", "codex"),
+        attr("orq.trace.framework.name", FRAMEWORK_NAME),
         attr("metadata.session_id", sessionId),
         attr("metadata.permission_mode", permissionMode || ""),
         attr("metadata.cwd", cwd ? getRepoRelativeCwd(cwd) : null),
@@ -201,56 +204,37 @@ export async function startTranscriptCursor(sessionId, transcriptPath) {
   });
 }
 
+// The cursor and the counters advance inside the lock, before anything is
+// sent, so overlapping Stop, PreCompact and SubagentStop flushes on one key
+// never read the same cursor and resend or recount the same spans. sendSpans
+// queues what it cannot deliver and never throws, so nothing is lost by
+// advancing first.
 export async function flushTranscript(sessionId, transcriptPath, { agentId = null, payload = {} } = {}) {
   if (!transcriptPath) return;
   const key = cursorKey(sessionId, agentId);
 
-  let built = null;
+  let batch = null;
   await withSessionLock(key, async () => {
     const text = await readRollout(transcriptPath);
     if (text === null) return;
     const state = (await loadSessionState(key)) ?? {};
     const parsed = parseRollout(text, { fromLine: state.last_processed_line ?? 0 });
     const spans = buildSpans(parsed, { sessionId, agentId });
-    built = { state, parsed, spans };
-  });
-  if (!built) return;
-
-  const { state, parsed, spans } = built;
-  const { turns, lastTurnId } = countNewTurns(parsed.calls, state.last_turn_id ?? null);
-  const startedAtNs = state.started_at_ns ?? parsed.calls[0]?.startTimeNs ?? nowUnixNano();
-  const totalTurns = (state.total_turns ?? 0) + turns;
-  const totalToolCalls = (state.total_tool_calls ?? 0) + parsed.tools.length;
-
-  if (spans.length > 0) {
-    const root = agentId
-      ? []
-      : [
-          buildRootSpan({
-            sessionId,
-            startTimeNs: startedAtNs,
-            cwd: payload.cwd,
-            model: payload.model ?? parsed.calls.at(-1)?.model,
-            permissionMode: payload.permission_mode,
-            totalTurns,
-            totalToolCalls,
-          }),
-        ];
-    await sendSpans([...root, ...spans]);
-  }
-
-  await withSessionLock(key, async () => {
-    const current = (await loadSessionState(key)) ?? {};
-    await saveSessionState(key, {
-      ...current,
-      last_processed_line: Math.max(current.last_processed_line ?? 0, parsed.nextLine),
-      started_at_ns: startedAtNs,
+    const { turns, lastTurnId } = countNewTurns(parsed.calls, state.last_turn_id ?? null);
+    const next = {
+      ...state,
+      last_processed_line: Math.max(state.last_processed_line ?? 0, parsed.nextLine),
+      started_at_ns: state.started_at_ns ?? parsed.calls[0]?.startTimeNs ?? nowUnixNano(),
       last_turn_id: lastTurnId,
-      total_turns: (current.total_turns ?? 0) + turns,
-      total_tool_calls: (current.total_tool_calls ?? 0) + parsed.tools.length,
-    });
+      total_turns: (state.total_turns ?? 0) + turns,
+      total_tool_calls: (state.total_tool_calls ?? 0) + parsed.tools.length,
+    };
+    await saveSessionState(key, next);
+    batch = { parsed, spans, next };
   });
+  if (!batch) return;
 
+  const { parsed, spans, next } = batch;
   if (agentId && spans.length > 0) {
     await withSessionLock(sessionId, async () => {
       const parent = (await loadSessionState(sessionId)) ?? {};
@@ -258,4 +242,20 @@ export async function flushTranscript(sessionId, transcriptPath, { agentId = nul
       await saveSessionState(sessionId, parent);
     });
   }
+
+  if (spans.length === 0) return;
+  const root = agentId
+    ? []
+    : [
+        buildRootSpan({
+          sessionId,
+          startTimeNs: next.started_at_ns,
+          cwd: payload.cwd,
+          model: payload.model ?? parsed.calls.at(-1)?.model,
+          permissionMode: payload.permission_mode,
+          totalTurns: next.total_turns,
+          totalToolCalls: next.total_tool_calls,
+        }),
+      ];
+  await sendSpans([...root, ...spans]);
 }

@@ -15,6 +15,9 @@ function stateHome() {
 export const client = {
   agent: "opencode",
   sdkName: "orq-opencode",
+  serviceName: "opencode",
+  honorsOtelEnv: false,
+  pairsEndpointWithKey: false,
   stateDir() {
     return fromEnv("ORQ_OPENCODE_STATE_DIR") || path.join(stateHome(), "orq", "opencode");
   },

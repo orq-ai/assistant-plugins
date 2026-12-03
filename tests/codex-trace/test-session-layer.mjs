@@ -20,7 +20,7 @@ const sink = http.createServer((req, res) => {
   const chunks = [];
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
-    captured.push({ url: req.url, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
+    captured.push({ url: req.url, headers: req.headers, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end("{}");
   });
@@ -50,12 +50,15 @@ function makeRepo() {
 
 // Async on purpose: the sink runs in this process, so a synchronous spawn
 // would block the event loop and deadlock against the hook's own POST.
-function runHook(name, payload, { codexHome, endpointUrl = endpoint, apiKey = "test-key" }) {
-  const env = { ...process.env, CODEX_HOME: codexHome, OTEL_EXPORTER_OTLP_ENDPOINT: endpointUrl };
+function runHook(name, payload, { codexHome, endpointUrl = endpoint, apiKey = "test-key", extraEnv = {} }) {
+  const env = { ...process.env, CODEX_HOME: codexHome, ORQ_OTLP_ENDPOINT: endpointUrl };
   delete env.ORQ_CODEX_STATE_DIR;
   delete env.ORQ_TRACE_DISABLED;
   delete env.ORQ_API_KEY;
+  delete env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  delete env.OTEL_EXPORTER_OTLP_HEADERS;
   if (apiKey) env.ORQ_API_KEY = apiKey;
+  Object.assign(env, extraEnv);
   return new Promise((resolve) => {
     const startedAt = Date.now();
     const child = spawn("node", [hook(name)], { env });
@@ -260,6 +263,70 @@ await test("the key and endpoint in codex-trace.json are used", async () => {
   assert.match(captured[0].url, /\/v1\/logs$/);
 });
 
+const otherSink = http.createServer((req, res) => {
+  req.resume();
+  req.on("end", () => {
+    otherCaptured.push({ url: req.url, headers: req.headers });
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end("{}");
+  });
+});
+let otherCaptured = [];
+await new Promise((resolve) => otherSink.listen(0, "127.0.0.1", resolve));
+const otherEndpoint = `http://127.0.0.1:${otherSink.address().port}`;
+
+function writeKeyFile(codexHome, settings) {
+  fs.mkdirSync(path.join(codexHome, "orq"), { recursive: true });
+  fs.writeFileSync(path.join(codexHome, "orq", "codex-trace.json"), JSON.stringify(settings));
+}
+
+await test("the launch env pair wins over the key file pair", async () => {
+  otherCaptured = [];
+  const repo = makeRepo();
+  const codexHome = tempDir("orq-codex-home-");
+  writeKeyFile(codexHome, { api_key: "file-key", endpoint: otherEndpoint });
+  const result = await runHook("session-start", startPayload(repo, "startup"), { codexHome, apiKey: "env-key" });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(otherCaptured.length, 0);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].headers.authorization, "Bearer env-key");
+});
+
+await test("without the launch env the key file pair is used together", async () => {
+  otherCaptured = [];
+  const repo = makeRepo();
+  const codexHome = tempDir("orq-codex-home-");
+  writeKeyFile(codexHome, { api_key: "file-key", endpoint: endpoint });
+  const result = await runHook("session-start", startPayload(repo, "startup"), {
+    codexHome,
+    apiKey: null,
+    endpointUrl: otherEndpoint,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(otherCaptured.length, 0);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].headers.authorization, "Bearer file-key");
+});
+
+await test("OTEL_EXPORTER_OTLP_ENDPOINT and _HEADERS in the shell do not redirect capture", async () => {
+  otherCaptured = [];
+  const repo = makeRepo();
+  const codexHome = tempDir("orq-codex-home-");
+  const result = await runHook("session-start", startPayload(repo, "startup"), {
+    codexHome,
+    extraEnv: {
+      OTEL_EXPORTER_OTLP_ENDPOINT: otherEndpoint,
+      OTEL_EXPORTER_OTLP_HEADERS: "Authorization=Bearer collector-key,x-collector=1",
+    },
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(otherCaptured.length, 0);
+  assert.equal(captured.length, 1);
+  assert.equal(captured[0].headers.authorization, "Bearer test-key");
+  assert.equal(captured[0].headers["x-collector"], undefined);
+});
+
+otherSink.close();
 sink.close();
 hangingSink.closeAllConnections();
 hangingSink.close();

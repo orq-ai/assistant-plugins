@@ -48,13 +48,24 @@ function withSignalPath(url, signal) {
   return `${url.replace(/\/$/, "").replace(/\/v1\/(?:traces|logs)$/, "")}/v1/${signal}`;
 }
 
+// OTEL_EXPORTER_OTLP_* is honoured only by a client that opts in. Claude Code
+// strips OTEL_* from its hook environment, but Codex hooks and the OpenCode
+// plugin inherit the user's shell, where these point at the user's own
+// collector: honouring them there would send the orq key and the transcripts
+// to it.
+function otelEnv(name) {
+  return client.honorsOtelEnv ? process.env[name] : undefined;
+}
+
 function getSignalEndpoint(signal) {
-  const explicit = process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  const explicit = otelEnv("OTEL_EXPORTER_OTLP_ENDPOINT");
   if (explicit) {
     return withSignalPath(explicit, signal);
   }
 
-  const fromProfile = getOtlpEndpoint();
+  // A client that pairs its key with its endpoint resolves ORQ_OTLP_ENDPOINT
+  // itself, so the endpoint always comes from the same source as the key.
+  const fromProfile = client.pairsEndpointWithKey ? null : getOtlpEndpoint();
   if (fromProfile) {
     return withSignalPath(fromProfile, signal);
   }
@@ -95,8 +106,9 @@ function getHeaders() {
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
-  if (process.env.OTEL_EXPORTER_OTLP_HEADERS) {
-    for (const item of process.env.OTEL_EXPORTER_OTLP_HEADERS.split(",")) {
+  const otelHeaders = otelEnv("OTEL_EXPORTER_OTLP_HEADERS");
+  if (otelHeaders) {
+    for (const item of otelHeaders.split(",")) {
       const [rawKey, ...valueParts] = item.split("=");
       const key = rawKey?.trim();
       const value = valueParts.join("=").trim();
@@ -146,7 +158,7 @@ function buildBatchPayload(spans) {
       {
         resource: {
           attributes: compact([
-            attr("service.name", "claude-code"),
+            attr("service.name", client.serviceName),
             attr("telemetry.sdk.name", client.sdkName),
             attr("telemetry.sdk.version", SDK_VERSION),
             attr("telemetry.sdk.language", "nodejs"),
