@@ -140,17 +140,17 @@ def test_two_model_pool_index_order_reverses_table_order():
 
 
 def sm(name, idx, inp, out, enabled=True, region=None):
-    """A ScoredModel; prices are USD per 1M tokens, the blend is (3 * input + output) / 4."""
+    """A ScoredModel; prices are USD per 1M tokens, the price is evaluatorq's agentic blend; with no cache rates it is (9 * input + output) / 10."""
     return c.mf.ScoredModel(router_id=name, intelligence_index=idx, input_price=inp, output_price=out,
                             enabled=enabled, region=region)
 
 
-SOL, SOL61 = sm("openai/gpt-6-sol", 40, 3, 15), sm("openai/gpt-6.1-sol", 50, 2, 10)  # blends 6 and 4
-TERRA, LUNA = sm("openai/gpt-6-terra", 30, 1, 5), sm("openai/gpt-6-luna", 20, 0.1, 0.5)  # blends 2 and 0.2
+SOL, SOL61 = sm("openai/gpt-6-sol", 40, 3, 15), sm("openai/gpt-6.1-sol", 50, 2, 10)  # prices 4.2 and 2.8
+TERRA, LUNA = sm("openai/gpt-6-terra", 30, 1, 5), sm("openai/gpt-6-luna", 20, 0.1, 0.5)  # prices 1.4 and 0.14
 
 
 def test_switch_target_is_cheapest_dominating_model():
-    pricier = sm("openai/gpt-6.2-sol", 55, 2.4, 12)  # dominates sol too, blend 4.8
+    pricier = sm("openai/gpt-6.2-sol", 55, 2.4, 12)  # dominates sol too, price 3.36
     assert c.switch_target(SOL, [SOL, TERRA, LUNA, pricier, SOL61]).router_id == SOL61.router_id
     assert c.switch_target(SOL, [SOL, TERRA, LUNA]) is None
 
@@ -175,14 +175,14 @@ def test_frontier_pool_three_tiers_far_enough_apart():
 
 
 def test_frontier_pool_drops_tier_under_ratio_and_flags_pair():
-    # mid's blend (2.5) is only 1.6x under 6.1-sol's (4), under the 2x rule: the pool is a flagged pair
+    # mid's price (2.2) is only 1.27x under 6.1-sol's (2.8), under the 2x rule: the pool is a flagged pair
     mid = sm("openai/gpt-6-mid", 35, 2, 4)
     members, relaxed = c.frontier_pool(SOL61, [SOL61, SOL, mid, LUNA])
     assert [m.router_id for m in members] == [SOL61.router_id, LUNA.router_id] and relaxed
 
 
 def test_frontier_pool_seats_a_tier_exactly_half_the_price():
-    # terra's blend (2) is half 6.1-sol's (4): 50% cheaper is enough for a seat
+    # terra's price (1.4) is half 6.1-sol's (2.8): 50% cheaper is enough for a seat
     members, relaxed = c.frontier_pool(SOL61, [SOL61, SOL, TERRA, LUNA])
     assert [m.router_id for m in members] == [SOL61.router_id, TERRA.router_id, LUNA.router_id] and not relaxed
 
@@ -198,7 +198,7 @@ def test_frontier_pool_never_seats_dominated_model():
 
 
 def test_frontier_pool_prefers_stronger_weakest_seat():
-    glm = sm("zai/glm-flash", 28, 0.05, 0.2)  # blend 0.0875, stronger and cheaper than luna
+    glm = sm("zai/glm-flash", 28, 0.05, 0.2)  # price 0.065, stronger and cheaper than luna
     members, _ = c.frontier_pool(SOL, [SOL, TERRA, LUNA, glm])
     assert members[-1].router_id == "zai/glm-flash"
 

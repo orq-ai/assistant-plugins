@@ -78,7 +78,7 @@ def test_analyze_end_to_end(tmp_path):
         assert "per_stratum" in sc["switch"]
     assert sum(m["weight"] for m in rep["routing"]["moves"]) == pytest.approx(sum(x["weight"] for x in rep["samples"]))
     dom = {d["model"]: d["dominated_by"] for d in rep["routing"]["pareto"]}
-    assert dom[SOL][0] == {"model": SOL61, "index": 50.0, "blend_price": 4.0, "enabled": False}
+    assert dom[SOL][0] == {"model": SOL61, "index": 50.0, "blend_price": 2.8, "enabled": False}
     assert (tmp_path / "narrative-slots.md").read_text().count("## ") == 4
 
 
@@ -235,12 +235,12 @@ def _analyzer_with(tmp_path, extra):
     an.load_models()
     for prov, mid, idx, inp, out, meta in extra:
         key = f"{prov}/{mid}"
-        v2 = {"intelligence_index": idx, "price": (3 * inp + out) / 4, **meta}
+        v2 = {"intelligence_index": idx, "price": (9 * inp + out) / 10, **meta}
         an.cards[key] = {"provider": prov, "model_id": mid, "enabled": True, "input_cost": inp / 1000,
                          "output_cost": out / 1000, "metadata": {"autorouter": {"v2": v2}}}
         an.cat[key] = {"id": key, "offering_of": key, "provider": {"id": prov}, "modalities": {"output": ["text"]},
                        "pricing": {"input": {"cost": inp, "per": 1000000}, "output": {"cost": out, "per": 1000000}}}
-    an.garden = c.mf.garden_from_cards(list(an.cards.values()))
+    an.garden = c.mf.workspace_garden_from_cards(list(an.cards.values()))
     return an
 
 
@@ -260,7 +260,7 @@ def test_models_without_a_default_effort_score_are_never_targets(tmp_path):
     an = _analyzer_with(tmp_path, [("zai", "glm-x", 40.0, 0.1, 0.4, {"default_effort_scored": False}),
                                    ("zai", "glm-y", 40.0, 0.1, 0.4, {})])
     an.cards["zai/glm-x"]["parameters"] = [effort]  # a reasoning-effort card with no score at its default
-    an.garden = c.mf.garden_from_cards(list(an.cards.values()))
+    an.garden = c.mf.workspace_garden_from_cards(list(an.cards.values()))
     assert an.garden["zai/glm-x"].ranked_on_headline and not an.garden["zai/glm-y"].ranked_on_headline
     ids = [x.router_id for x in an.candidates("openai/gpt-6-sol", "any_provider:all")]
     assert "zai/glm-x" not in ids and "zai/glm-y" in ids

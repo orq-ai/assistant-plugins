@@ -33,6 +33,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-red-team` skill: remote dashboard viewing now uses `--no-browser` plus an `ssh -L` tunnel instead of `--host 0.0.0.0` (the dashboard has no authentication), notes that the port moves past 8080 when taken, and gives the run-store paths as `.evaluatorq/sim-runs/` and `.evaluatorq/pairwise-runs/`.
 - `orq-find-cost-savings` skill (RES-1917): estimates what a workspace would save from Smart Router routing (`jev-general-v1`), switching off dominated models, and prompt caching, from a sample of its own traces, with a 90% CI and coverage. `scripts/cost_savings_report.py` runs `analyze` (sampling, pricing, decision calls after a cost confirmation, estimator, caching scan) and `render` (merges the agent's narrative into HTML); `resources/report.schema.json` is the output contract and `resources/design.md` the spec. `analyze --filters` scopes the analysis to a cross-section of traces (project, agent, metadata) by passing an orq filter list to every trace search. Decision calls, telemetry queries and span reads go through `orq-ai-sdk` with the CLI login; decision calls follow the server's `Retry-After`, paced to 30% of the workspace's rate limit, and sampling stops once the range is tight or the approved call count is reached.
 
+### Changed
+
+- `orq-find-cost-savings` requires `evaluatorq>=1.107` and prices every model, pool and dominance check with evaluatorq's `price`, the cache-aware agentic blend (7 cache-read : 2 fresh input : 1 output parts), instead of the 3:1 input/output blend. It reads workspace cards with `workspace_garden_from_cards`, and takes the tier ratio from evaluatorq's `MIN_TIER_RATIO`.
+
 ## [5.4.0] - 2026-11-25
 
 ### Added

@@ -1,6 +1,6 @@
 # /// script
 # requires-python = ">=3.11"
-# dependencies = ["evaluatorq>=1.98,<1.107", "orq-ai-sdk>=4.16.1"]
+# dependencies = ["evaluatorq>=1.107", "orq-ai-sdk>=4.16.1"]
 # ///
 """Cost-savings report for one orq.ai workspace.
 
@@ -256,7 +256,7 @@ def switch_target(incumbent: mf.ScoredModel, cands: list[mf.ScoredModel],
     better on one.
 
     With `cost` (the incumbent's window token totals re-priced on a model, cache reads and writes included) price is that
-    cost; a model `cost` cannot price is never a target. Without it, evaluatorq's 3:1 input/output blend."""
+    cost; a model `cost` cannot price is never a target. Without it, evaluatorq's `price` (the cache-aware agentic blend)."""
     if incumbent.free:
         return None
     if cost is None:
@@ -285,9 +285,8 @@ def _beats(a: mf.ScoredModel, b: mf.ScoredModel, price: Callable[[mf.ScoredModel
     return a.default_index >= b.default_index and pa <= pb and (a.default_index > b.default_index or pa < pb)
 
 
-# A seat counts once it is at least half the price of the seat above. evaluatorq lowers its MIN_TIER_RATIO
-# from 2.75 to the same 2.0; until that release is the floor here, the skill pins it.
-MIN_TIER_RATIO = 2.0
+# A seat counts once it is at least half the price of the seat above: evaluatorq's own tier ratio (2.0 since 1.105).
+MIN_TIER_RATIO = mf.MIN_TIER_RATIO
 
 
 def frontier_pool(top: mf.ScoredModel, cands: list[mf.ScoredModel],
@@ -299,7 +298,7 @@ def frontier_pool(top: mf.ScoredModel, cands: list[mf.ScoredModel],
     wins, ties on total index. With no trio the best pair is returned and flagged relaxed; with no pair, [top].
 
     Price is `cost` (the incumbent's window token totals re-priced on the model, cache included) when given, so the
-    frontier, the tier gaps and dominance follow this workspace's traffic; else evaluatorq's 3:1 blend."""
+    frontier, the tier gaps and dominance follow this workspace's traffic; else evaluatorq's `price` (the cache-aware agentic blend)."""
     ratio = MIN_TIER_RATIO
     ident = mf.model_identity
     price = _pricer(cost)
@@ -1346,7 +1345,7 @@ class Analyzer:
         cards = self.orq("models", "list", cache=False)
         cards = cards.get("data", cards) if isinstance(cards, dict) else cards
         self.cards = {model_key(c.get("provider", ""), c.get("model_id", "")): c for c in cards}
-        self.garden = mf.garden_from_cards([c for c in cards if isinstance(c, dict)])
+        self.garden = mf.workspace_garden_from_cards([c for c in cards if isinstance(c, dict)])
         if mf.catalog_scope(cards) == "project":
             self.caveat("garden is project-scoped", "models list has no disabled models, so the all-available "
                         "scopes equal the enabled ones; use a workspace-scoped login")
@@ -2737,7 +2736,7 @@ border-left:5px solid var(--fg2);border-right:0}
 .track{display:flex;gap:2px;height:6px;align-items:stretch;margin-top:10px}
 .bx{min-width:0}
 .legend.mini{margin:6px 0 0;gap:2px 12px;font-size:12px;color:var(--muted)}
-.wf{display:flex;gap:28px;align-items:flex-start}.wc{flex:0 0 112px;min-width:0}
+.wf{display:flex;gap:28px;align-items:flex-start;justify-content:center}.wc{flex:0 0 112px;min-width:0}
 .wp{position:relative;height:140px;width:56px}.wp i{position:absolute;left:0;right:0;min-height:2px;border-radius:2px}
 .wp i.tot{background:var(--fg2)}.wp i.sr{background:var(--s1)}.wp i.sr2{background:var(--hl2)}
 .cn{position:absolute;left:100%;width:84px;border-top:1px dashed var(--muted)}
