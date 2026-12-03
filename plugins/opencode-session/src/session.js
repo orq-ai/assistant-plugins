@@ -9,6 +9,8 @@ import { sendLogRecords } from "./otlp.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const CLEANUP_LOOP_WAIT_MS = 1500;
+const RESUBSCRIBE_MIN_DELAY_MS = 1000;
+const RESUBSCRIBE_MAX_DELAY_MS = 30000;
 const REFRESH_EVENT_TYPES = new Set([
   "session.execution.succeeded",
   "session.execution.failed",
@@ -64,10 +66,31 @@ function linkRefs(command, result, cwd) {
   return refs;
 }
 
+function sleepUnlessAborted(ms, signal) {
+  return new Promise((resolve) => {
+    if (signal.aborted) return resolve();
+    const timer = setTimeout(done, ms);
+    function done() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", done);
+      resolve();
+    }
+    signal.addEventListener("abort", done, { once: true });
+  });
+}
+
 export async function setup(ctx) {
   client.setOptions(ctx.options);
   if (boolEnv("ORQ_TRACE_DISABLED") || !getApiKey()) return () => {};
+  try {
+    return await startSession(ctx);
+  } catch (err) {
+    warnFailure("starting the session plugin", err);
+    return () => {};
+  }
+}
 
+async function startSession(ctx) {
   const defaultDirectory = ctx.location?.directory || process.cwd();
   const sessions = new Map();
   const abort = new AbortController();
@@ -83,12 +106,17 @@ export async function setup(ctx) {
       await removeActiveThread(previous.gitDir, sessionId);
     }
     if (gitDir) await addActiveThread(gitDir, sessionId);
+    if (abort.signal.aborted && gitDir) {
+      sessions.delete(sessionId);
+      await removeActiveThread(gitDir, sessionId);
+    }
   }
 
   async function onCreated(event) {
     const sessionId = event.data.sessionID;
     const cwd = directoryOf(event);
     await register(sessionId, cwd);
+    if (abort.signal.aborted) return;
     await sendLogRecords([
       startFactRecord(sessionId, { source: "startup", session_title: event.data.title }, cwd),
     ]);
@@ -103,7 +131,9 @@ export async function setup(ctx) {
     const sessionId = event.data.sessionID;
     const known = sessions.get(sessionId);
     sessions.delete(sessionId);
-    if (known?.gitDir) await removeActiveThread(known.gitDir, sessionId);
+    if (known?.gitDir) {
+      await safely("removing the open session", () => removeActiveThread(known.gitDir, sessionId));
+    }
     await sendLogRecords([endFactRecord(sessionId, "other")], {
       drain: false,
       timeoutMs: SESSION_END_TIMEOUT_MS,
@@ -131,15 +161,29 @@ export async function setup(ctx) {
     safely("recording a git link", () => onToolExecuted(event)),
   );
 
-  const loop = (async () => {
+  async function consumeEvents() {
     const events = ctx.event.subscribe({ types: SESSION_EVENT_TYPES, signal: abort.signal });
     for await (const event of events) {
-      if (abort.signal.aborted) break;
+      if (abort.signal.aborted) return;
       await safely(`handling ${event.type}`, () => onEvent(event));
     }
-  })().catch((err) => {
-    if (!abort.signal.aborted) warnFailure("reading session events", err);
-  });
+  }
+
+  const loop = (async () => {
+    let delay = RESUBSCRIBE_MIN_DELAY_MS;
+    while (!abort.signal.aborted) {
+      const startedAt = Date.now();
+      try {
+        await consumeEvents();
+      } catch (err) {
+        if (abort.signal.aborted) return;
+        warnFailure("reading session events", err);
+      }
+      if (Date.now() - startedAt > RESUBSCRIBE_MAX_DELAY_MS) delay = RESUBSCRIBE_MIN_DELAY_MS;
+      await sleepUnlessAborted(delay, abort.signal);
+      delay = Math.min(delay * 2, RESUBSCRIBE_MAX_DELAY_MS);
+    }
+  })();
 
   return async function cleanup() {
     abort.abort();

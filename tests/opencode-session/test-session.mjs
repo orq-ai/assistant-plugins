@@ -245,6 +245,73 @@ await test("a user inbox item refreshes the entry; a synthetic item does not", a
   await cleanup();
 });
 
+await test("cleanup during a slow register leaves no stale entry", async () => {
+  const repo = makeRepo();
+  const file = path.join(repo.dir, ".git", "orq-open-threads.json");
+  const lock = `${file}.lock`;
+  fs.writeFileSync(lock, "");
+  const { ctx } = fakeContext(repo, [created("ses_a")]);
+  const cleanup = await plugin.setup(ctx);
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  const cleaning = cleanup();
+  await new Promise((resolve) => setTimeout(resolve, 1700));
+  fs.unlinkSync(lock);
+  await cleaning;
+  await new Promise((resolve) => setTimeout(resolve, 500));
+
+  const threads = fs.existsSync(file) ? openThreads(repo) : {};
+  assert.deepEqual(threads, {});
+  const ends = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "end");
+  const starts = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "start");
+  assert.equal(ends.length, 1);
+  assert.equal(starts.length, 0);
+});
+
+await test("session.deleted still sends the end fact when removing the entry fails", async () => {
+  const repo = makeRepo();
+  const file = path.join(repo.dir, ".git", "orq-open-threads.json");
+  const { ctx, push } = fakeContext(repo, [created("ses_a")]);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => logRecords().length >= 1);
+
+  fs.rmSync(file);
+  fs.mkdirSync(file);
+  push({ type: "session.deleted", data: { sessionID: "ses_a" } });
+  await until(() => logRecords().some((record) => attrValue(record, "orq.session.fact") === "end"));
+  await cleanup();
+});
+
+await test("a throwing event stream is resubscribed and later sessions register", async () => {
+  const repo = makeRepo();
+  let subscriptions = 0;
+  const { ctx } = fakeContext(repo, []);
+  ctx.event.subscribe = ({ signal }) => ({
+    async *[Symbol.asyncIterator]() {
+      subscriptions++;
+      if (subscriptions === 1) throw new Error("stream dropped");
+      yield created("ses_late");
+      await new Promise((resolve) => signal.addEventListener("abort", resolve, { once: true }));
+    },
+  });
+  const cleanup = await plugin.setup(ctx);
+  await until(() => subscriptions >= 2 && logRecords().length >= 1);
+
+  assert.equal(openThreads(repo).ses_late.agent, "opencode");
+  await cleanup();
+});
+
+await test("a rejecting tool.hook does not throw out of setup", async () => {
+  const repo = makeRepo();
+  const { ctx } = fakeContext(repo, [created("ses_a")]);
+  ctx.tool.hook = async () => {
+    throw new Error("hook registration failed");
+  };
+  const cleanup = await plugin.setup(ctx);
+  assert.equal(typeof cleanup, "function");
+  await cleanup();
+});
+
 sink.close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
