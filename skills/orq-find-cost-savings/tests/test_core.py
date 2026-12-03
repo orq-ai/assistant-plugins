@@ -540,15 +540,17 @@ def test_hard_models_flags_half_or_more_hard_asks():
     assert c._hard_models({}) == {}
 
 
-def test_hard_flag_shows_on_the_flagged_row_with_the_largest_saving_only():
+def test_hard_flag_shows_on_every_flagged_row_that_saves():
     report = _plan_report()
     report["routing"]["underpowered"] = [{"model": "openai/a", "share_hard": 0.9}, {"model": "openai/b", "share_hard": 0.8},
-                                         {"model": "openai/d", "share_hard": 1.0}]
+                                         {"model": "openai/c", "share_hard": 0.5}, {"model": "openai/d", "share_hard": 1.0}]
     rows = _rows(report)
-    assert rows["openai/b"]["hard"] == 0.8  # biggest saving among flagged
-    assert rows["openai/a"]["hard"] is None and rows["openai/d"]["hard"] is None  # keep row has no move to warn about
+    assert rows["openai/a"]["hard"] == 0.9 and rows["openai/b"]["hard"] == 0.8 and rows["openai/c"]["hard"] == 0.5
+    assert rows["openai/d"]["hard"] is None  # keep row has no move to warn about
     page = _chart(report)
-    assert page.count("Mostly hard work") == 1 and "Mostly hard work: spot-check answers before moving it." in page
+    assert page.count("Mostly hard work") == 3 and "Mostly hard work: spot-check answers before moving it." in page
+    report["routing"]["underpowered"] = [{"model": "openai/a", "share_hard": 0.49}]
+    assert "Mostly hard work" not in _chart(report)
 
 
 def test_row_percent_leads_the_right_column():
@@ -680,16 +682,78 @@ def test_flow_change_model_is_one_arrow_without_shares():
     assert "class='flow switch'" in out and "class='to one'" in out and "<small>" not in out
 
 
-def test_small_sample_note_under_min_sample():
+def _moves(**n: int) -> list[dict]:
+    return [{"used": f"openai/{m}", "pick": "openai/x", "n": k} for m, k in n.items()]
+
+
+def test_confidence_tiers_follow_the_sampled_calls_and_change_model_is_exact():
+    assert [c._confidence("router", n) for n in (0, 14, 15, 29, 30)] == ["low", "low", "medium", "medium", "high"]
+    assert c._confidence("switch", 0) == "exact" and c._confidence("switch", 3) == "exact"
     report = _plan_report()
-    report["routing"]["moves"] = [{"used": "openai/a", "pick": "openai/x", "n": c.MIN_SAMPLE - 1},
-                                  {"used": "openai/b", "pick": "openai/y", "n": c.MIN_SAMPLE},
-                                  {"used": "openai/b", "pick": "openai/x", "n": 3}]
+    report["routing"]["moves"] = _moves(a=c.CONFIDENCE_MEDIUM_MIN - 1, b=c.CONFIDENCE_MEDIUM_MIN, c=c.CONFIDENCE_HIGH_MIN)
+    conf = {r.model: r.confidence for r in c._rec_rows(report, 1.0, "router", {})}
+    assert conf == {"openai/a": "low", "openai/b": "medium", "openai/c": "high", "openai/d": None}  # keep row: none
+    assert {r.confidence for r in c._rec_rows(report, 1.0, "switch", {}) if r.saved_per_month > 0} <= {"exact"}
+
+
+def test_confidence_badge_tooltip_states_the_thresholds_and_try_first_below_high():
+    report = _plan_report()
+    report["routing"]["moves"] = _moves(a=1, b=c.CONFIDENCE_MEDIUM_MIN, c=c.CONFIDENCE_HIGH_MIN)
     chart = _chart(report)
-    assert chart.count("Small sample:") == 1  # a (14); b has 18; c has no moves, so 0 is no count to warn on
-    assert f"Small sample: {c.MIN_SAMPLE - 1} calls." in chart and "Small sample: 0 calls." not in chart
-    small = {r.model: r.small_sample for r in c._rec_rows(report, 1.0, "router", {})}
-    assert small["openai/a"] and not small["openai/b"] and not small["openai/c"]
+    assert "Low confidence" in chart and "Medium confidence" in chart and "High confidence" in chart
+    assert "Low: based on 1 sampled call of this model" in chart
+    assert "Medium needs 15 or more, high needs 30 or more." in chart
+    assert "Medium: based on 15 sampled calls" in chart and "High: based on 30 sampled calls" in chart
+    assert chart.count("Try first: ") == 2  # a (low) and b (medium); c is high
+    assert "Try first: change to x on a slice of traffic." in chart
+    assert "Try first: route over y and x on a slice of traffic." in chart
+    report["scenarios"][0]["switch"] = {"per_month": 60.0, "per_stratum": {"openai/a": 10.0, "openai/b": 50.0}}
+    exact = _chart(report, "switch")
+    assert "Exact confidence" in exact and "token totals over the whole window" in exact and "Try first" not in exact
+
+
+def test_small_savings_fold_under_details_and_the_top_rows_stay_open():
+    report = _plan_report()
+    for st, spend in zip(report["routing"]["strata"], (1000.0, 100.0, 100.0, 100.0), strict=True):
+        st["spend"] = spend
+    rows = c._rec_rows(report, 1.0, "router", {})
+    assert [r.pct_of_model_spend for r in rows][:3] == pytest.approx([0.5, 0.4, 0.01])
+    chart = _chart(report)
+    folded = chart.split("<details class=cp>")[1]
+    assert "<summary>Small savings (1)</summary>" in folded and "Try first: change to x on a slice" in folded.split("</details>")[0]
+    assert chart.index("<details class=cp>") > chart.index("route over y and x")
+    many = [c.Recommendation.model_validate(r.model_dump() | {"model": f"openai/m{i}"}) for i, r in
+            enumerate([rows[0]] * (c.MAX_ROWS + 2))]
+    chart = c._actions_chart(many, c._not_analysed(report, 1.0))
+    assert chart.count("<div class=row>") == c.MAX_ROWS + 2 and "Small savings (2)" in chart
+    assert chart.split("<details class=cp>")[0].count("<div class=row>") == c.MAX_ROWS
+    assert "Small savings" not in _chart(_plan_report())  # no spend on the rows: nothing is small
+
+
+def test_setup_prompt_guards_longer_ids_and_splits_hits_three_ways():
+    for lever in ("router", "switch"):
+        out = c._setup_prompt(c._setup_plan(SETUP_REPORT, lever))
+        assert "whole ids only" in out and "`gpt-4o` must not match `gpt-4o-mini`" in out
+        assert "Called via orq" in out and "Called directly through a provider SDK or API: do not change; list it" in out
+        assert "In docs, changelogs, comments or unrelated strings: leave alone" in out
+        assert out.index("compare the answers") < out.index("whole ids only") < out.index("deployments and agents")
+    assert "Smart Router reference only works through orq" in c._setup_prompt(c._setup_plan(SETUP_REPORT, "router"))
+    assert "Smart Router reference" not in c._setup_prompt(c._setup_plan(SETUP_REPORT, "switch"))
+
+
+def test_stopped_page_says_what_happened_with_numbers_and_what_to_do():
+    stop = {"check": "fallbacks below 10%", "numbers": {"fallbacks": 7, "n": 40}}
+    page = c.render_stopped({"status": "stopped", "workspace": "acme", "stop": stop})
+    assert "7 of 40 sampled asks got no routing decision" in page and "What to do next" in page
+    assert "<dt>Fallbacks</dt><dd>7</dd>" in page and "acme" in page and "<script>" in page
+    conf = c.render_stopped({"status": "stopped", "stop": {"check": "confirmation", "numbers": {
+        "calls": 17, "estimated_usd": 0.5, "minutes": 0.1, "next": "rerun with --yes after the user approves"}}})
+    assert "up to 17 decision calls" in conf and "<code>--yes</code>" in conf and "$0" in conf
+    odd = c.render_stopped({"status": "stopped", "stop": {"check": "<b>new</b>", "numbers": {"x": "<i>"}}})
+    assert "<b>new</b>" not in odd and "&lt;b&gt;new&lt;/b&gt;" in odd and "<i>" not in odd
+    assert "Rerun" in c.render_stopped({"status": "stopped", "stop": None})
+    for check in c.STOP_TEXT_BY_CHECK:  # every check reads as plain words from empty numbers
+        c.render_stopped({"status": "stopped", "stop": {"check": check, "numbers": {}}})
 
 
 def test_pick_ignores_profiles_other_than_cost_and_balanced_thresholds():

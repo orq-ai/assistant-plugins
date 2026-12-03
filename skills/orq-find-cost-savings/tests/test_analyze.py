@@ -191,12 +191,22 @@ def test_harness_above_spend_gives_shares_and_caveat(tmp_path, monkeypatch):
     assert any(x["check"] == "harness metric exceeds spend" for x in rep["checks"]["caveats"])
 
 
-def test_render_refuses_stopped_report(tmp_path, monkeypatch):
+def test_render_gives_a_stopped_report_a_page_without_a_narrative(tmp_path, monkeypatch):
     monkeypatch.setattr(sys.stdin, "isatty", lambda: False, raising=False)
     run(tmp_path, yes=False)
-    (tmp_path / "n.md").write_text("## summary\n\nx\n")
+    assert c.main(["render", "--out", str(tmp_path)]) == 0
+    page = (tmp_path / "report.html").read_text()
+    assert "stopped at the check" in page and "waiting for your approval" in page and "<code>--yes</code>" in page
+    assert "Where you can save" in page and "<h2 id=do>" not in page
+
+
+def test_render_still_refuses_a_finished_report_without_routing_or_narrative(tmp_path):
+    (tmp_path / "report.json").write_text(json.dumps({"status": "ok"}))
     with pytest.raises(SystemExit, match="no finished analysis"):
-        c.main(["render", "--out", str(tmp_path), "--narrative", str(tmp_path / "n.md")])
+        c.main(["render", "--out", str(tmp_path)])
+    run(tmp_path)
+    with pytest.raises(SystemExit, match="needs --narrative"):
+        c.main(["render", "--out", str(tmp_path)])
 
 
 def test_sample_cap(tmp_path):
@@ -281,7 +291,7 @@ def test_a_model_without_a_smart_router_score_is_never_a_target(tmp_path):
 
 def test_report_has_no_quality_profile_and_a_minor_schema_version(tmp_path):
     _, rep = run(tmp_path)
-    assert rep["schema_version"] == "1.3"
+    assert rep["schema_version"] == "1.4"
     assert set(rep["routing"]["profiles"]) == {"balanced", "cost"}
     assert all(set(s["router"]) == {"balanced", "cost"} for s in rep["scenarios"])
 
@@ -307,7 +317,7 @@ def test_report_json_stores_no_ask_text(tmp_path):
     assert HARD_ASK not in raw and EASY_ASK not in raw
 
 
-def test_hero_tags_the_bigger_lever_and_small_samples_get_a_note(tmp_path):
+def test_hero_tags_the_bigger_lever_and_small_samples_get_low_confidence(tmp_path):
     run(tmp_path)
     narrative = tmp_path / "narrative.md"
     narrative.write_text("## summary\n\nx\n\n## routing\n\nx\n\n## caching\n\nx\n\n## caveats\n\nx\n")
@@ -315,7 +325,8 @@ def test_hero_tags_the_bigger_lever_and_small_samples_get_a_note(tmp_path):
     page = (tmp_path / "report.html").read_text()
     hero = page.split("<section class=hero")[1].split("<h2 id=do>")[0]
     assert hero.count("<span class=rec>Recommended</span>") == 1
-    assert "Small sample: 10 calls." in page.split("<h2 id=do>")[1].split("<h2 id=scopes>")[0]
+    do = page.split("<h2 id=do>")[1].split("<h2 id=scopes>")[0]
+    assert "Low confidence" in do and "Low: based on 10 sampled calls" in do and "Small sample" not in do
 
 
 def test_summary_holds_the_headline_numbers_and_recommendations(tmp_path):
@@ -329,7 +340,7 @@ def test_summary_holds_the_headline_numbers_and_recommendations(tmp_path):
     sol = next(r for r in s["recommendations"][s["recommended"]] if r["model"] == SOL)
     assert sol["action"] == s["recommended"] and sol["saved_per_month"] > 0 and sol["targets"]
     assert sol["saved_today_per_month"] + sol["saved_after_enabling_per_month"] == pytest.approx(sol["saved_per_month"])
-    assert sol["small_sample"] and sol["sampled_calls"] == 10
+    assert sol["confidence"] in ("low", "exact") and sol["sampled_calls"] == 10
     if sol["action"] == "router":
         assert sol["router_key"] == s["router"]["routers"][0]["key"]
 

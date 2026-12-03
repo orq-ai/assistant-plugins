@@ -164,7 +164,7 @@
         "saved_today_per_month": {"type": ["number", "null"]},
         "saved_after_enabling_per_month": {"type": ["number", "null"]},
         "sampled_calls": {"type": "integer"},
-        "small_sample": {"type": "boolean"},
+        "confidence": {"anyOf": [{"enum": ["high", "medium", "low", "exact"], "type": "string"}, {"type": "null"}]},
         "share_hard": {"type": ["number", "null"]}
       },
       "required": [
@@ -181,7 +181,7 @@
         "saved_today_per_month",
         "saved_after_enabling_per_month",
         "sampled_calls",
-        "small_sample",
+        "confidence",
         "share_hard"
       ],
       "type": "object"
@@ -536,7 +536,7 @@
   ],
   "if": {"properties": {"status": {"const": "ok"}}, "required": ["status", "routing"]},
   "properties": {
-    "schema_version": {"const": "1.3", "type": "string"},
+    "schema_version": {"const": "1.4", "type": "string"},
     "generated_at": {"type": "string"},
     "workspace": {"type": ["string", "null"]},
     "status": {"enum": ["ok", "stopped"], "type": "string"},

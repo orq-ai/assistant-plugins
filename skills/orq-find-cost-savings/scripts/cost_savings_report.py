@@ -61,7 +61,7 @@ from pydantic.config import JsonDict
 Json = dict[str, Any]  # an object as the orq CLI or report.json carries it
 T = TypeVar("T")
 
-SCHEMA_VERSION = "1.3"
+SCHEMA_VERSION = "1.4"
 MAX_SAMPLE = 500  # traces drawn, so decision calls at most
 MIN_PER_STRATUM = 5
 WINDOW_DAYS = 30
@@ -120,7 +120,11 @@ NON_CHAT_RE = re.compile(r"embed|rerank|tts|transcri|whisper|moderation|ocr|dall
 
 PRERELEASE_RE = re.compile(r"(?:^|[-_.])(preview|beta|alpha|experimental)(?:$|[-_.])", re.IGNORECASE)  # name segment
 PROVIDER_FAMILY = {"google-ai": "google"}  # one provider for same-provider scopes; routes keep their own prices
-MIN_SAMPLE = 15  # 1 to 14 sampled calls on a model get a "Small sample" note
+CONFIDENCE_HIGH_MIN = 30  # sampled calls of a model for high confidence in its row
+CONFIDENCE_MEDIUM_MIN = 15  # medium from here; fewer is low
+MINOR_SAVING_SHARE = 0.10  # a row saving less than this share of its model's spend is a small saving
+MAX_ROWS = 10  # rows shown open under What to do; the rest fold into "Small savings"
+HARD_SHARE = 0.5  # share of hard sampled asks from which a row says "Mostly hard work"
 SCOPES = ("same_provider:all", "same_provider:enabled", "any_provider:all", "any_provider:enabled")
 HEADLINE_SCOPE = "same_provider:all"
 REGION_RE = re.compile(r"^(global|us|eu|apac|ap|jp|au|ca|uk|[a-z]{2}-[a-z]+-[0-9]+)\.")
@@ -2617,6 +2621,7 @@ h2{font-size:11px;line-height:14px;font-weight:500;color:var(--muted);margin:0;p
 h3{font-size:14px;margin:20px 0 6px}
 p,li,dd{max-width:68ch;text-wrap:pretty}
 .m{color:var(--muted)}
+code{font:12px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--panel);padding:1px 5px;border-radius:4px}
 .tip{position:fixed;z-index:10;display:none;pointer-events:none;max-width:260px;padding:6px 10px;border-radius:6px;
 font-size:12px;line-height:1.4;background:var(--fg);color:var(--bg);box-shadow:0 2px 8px #00000030}
 [data-tip]{cursor:default}[data-tip]:focus-visible{outline:2px solid var(--fg);outline-offset:2px}
@@ -2694,7 +2699,7 @@ list-style:none}
 .r{background:var(--s1)}.s{background:var(--s2)}
 .caveat{margin:12px 0 0;font-size:13px}
 .chart{margin:12px 0 0}
-.row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.15fr) 6.5em;gap:6px 16px;align-items:start;
+.row{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1.15fr) 8.5em;gap:6px 16px;align-items:start;
 padding:12px 0;border-bottom:1px solid var(--line)}
 .row:first-child{padding-top:0}.row:last-child{border-bottom:0;padding-bottom:0}
 .who{min-width:0}
@@ -2748,6 +2753,12 @@ border-left:5px solid var(--fg2);border-right:0}
 .val{text-align:right}
 .val b{display:block;font-size:16px;font-weight:600}
 .val span{font-size:12px;color:var(--muted)}
+.val .cf{display:table;margin:6px 0 0 auto;padding:1px 7px;border-radius:10px;border:1px solid var(--line);
+font-size:11px;line-height:16px;white-space:nowrap;color:var(--muted)}
+.val .cf.high,.val .cf.exact{color:var(--rec-fg);background:var(--rec-bg);border-color:transparent}
+.val .cf.low{color:var(--s2);border-color:var(--s2)}
+.chart details.cp{margin-top:8px}.chart details.cp>summary{padding:6px 0}.chart details.cp .chart{margin:4px 0 0}
+.chart details.cp .row:first-child{padding-top:12px}
 .grid{display:grid;grid-template-columns:5.5em minmax(0,1fr) minmax(0,1fr);gap:8px;margin:12px 0 8px;
 align-items:stretch}
 .grid .ch,.grid .rh{font-size:13px;font-weight:500;color:var(--muted);margin:0;align-self:end}
@@ -2866,7 +2877,8 @@ def _phrase(m: Move | Json) -> str:
     """The move of one model in one scope, lower case: 'route over A and B', 'change to A' or 'route'."""
     pool, switch = _pool_switch(m)
     if len(pool) > 1:
-        return "route over " + " and ".join(_short(p) for p in pool)
+        names = [_short(p) for p in pool]
+        return "route over " + ", ".join(names[:-1]) + " and " + names[-1]
     return f"change to {_short(switch)}" if switch else "route"
 
 
@@ -2993,8 +3005,8 @@ def _today_amounts(f: Json) -> dict[str, float]:
 
 
 def _hard_models(ro: Json) -> dict[str, float]:
-    """Models where at least half of the sampled calls are hard asks, with that share."""
-    return {u["model"]: u["share_hard"] for u in ro.get("underpowered") or [] if (u.get("share_hard") or 0) >= 0.5}
+    """Models where at least HARD_SHARE of the sampled calls are hard asks, with that share."""
+    return {u["model"]: u["share_hard"] for u in ro.get("underpowered") or [] if (u.get("share_hard") or 0) >= HARD_SHARE}
 
 
 @dataclass
@@ -3080,9 +3092,19 @@ def _move(info: Json | None) -> Move | None:
     return None if info is None else Move(pool=info.get("pool"), switch=info.get("switch"))
 
 
+def _confidence(lever: str, n: int) -> Literal["high", "medium", "low", "exact"]:
+    """How far to trust one row's saving. Change model is priced from the model's token totals over the whole window,
+    not from a sample, so it is exact. A Smart Router saving rests on the model's n sampled calls: 30 or more is high,
+    15 or more medium, fewer low."""
+    if lever == "switch":
+        return "exact"
+    return "high" if n >= CONFIDENCE_HIGH_MIN else "medium" if n >= CONFIDENCE_MEDIUM_MIN else "low"
+
+
 def _rec_rows(report: Json, per_month: float, lever: str, keys: dict[str, str]) -> list[Recommendation]:
     """One recommendation per sampled model under one lever: its monthly saving split into today (enabled models)
-    and after enabling. `share_hard` is set on the flagged row with the largest saving only."""
+    and after enabling. `share_hard` is set on every row that saves money and whose model is mostly hard asks;
+    `confidence` on every row that saves money (see _confidence)."""
     ro = report.get("routing") or {}
     f = _plan_figures(report, per_month, lever)
     today = _today_amounts(f)
@@ -3104,12 +3126,9 @@ def _rec_rows(report: Json, per_month: float, lever: str, keys: dict[str, str]) 
             model=m, action=act, router_key=keys.get(m) if act == "router" else None, move=_move(head),
             today_move=_move(today_move), targets=fl.targets, enable=fl.enable, spend_per_month=spend,
             saved_per_month=saved, pct_of_model_spend=_of(saved, spend), saved_today_per_month=now,
-            saved_after_enabling_per_month=saved - now, sampled_calls=n, small_sample=0 < n < MIN_SAMPLE,
-            share_hard=None))
-    flagged = [r for r in out if r.model in hard and r.saved_per_month > 0]
-    if flagged:
-        top = max(flagged, key=lambda r: r.saved_per_month)
-        top.share_hard = hard[top.model]
+            saved_after_enabling_per_month=saved - now, sampled_calls=n,
+            confidence=_confidence(lever, n) if saved > 0 else None,
+            share_hard=hard.get(m) if saved > 0 else None))
     return out
 
 
@@ -3237,40 +3256,77 @@ def _tip(what: str, v: float, spend: float | None, of: str = "this model's spend
     return f"{what}: {_usd0(v)}/mo{share}"
 
 
+def _plural(n: int, word: str) -> str:
+    return f"{n} {word}" + ("" if n == 1 else "s")
+
+
+def _confidence_tip(r: Recommendation) -> str:
+    """The badge tooltip: what the tier rests on and what the next tier needs."""
+    if r.confidence == "exact":
+        return ("Exact: priced from this model's token totals over the whole window, not from a sample, "
+                "so there is no sampling error.")
+    calls = _plural(r.sampled_calls, "sampled call")
+    base = f"based on {calls} of this model, each compared with the candidate."
+    need = {"high": f"High needs {CONFIDENCE_HIGH_MIN} or more.",
+            "medium": f"High needs {CONFIDENCE_HIGH_MIN} or more.",
+            "low": f"Medium needs {CONFIDENCE_MEDIUM_MIN} or more, high needs {CONFIDENCE_HIGH_MIN} or more."}
+    return f"{(r.confidence or '').capitalize()}: {base} {need.get(r.confidence or '', '')}"
+
+
+def _action_row(r: Recommendation) -> str:
+    """One What-to-do row."""
+    spend, saved = r.spend_per_month, r.saved_per_month
+    now, after = r.saved_today_per_month or 0.0, r.saved_after_enabling_per_month or 0.0
+    lever = _lever(r.move or {})
+    seg = [("sr", now), ("sr2", after), ("kept", max(0.0, spend - saved))]
+    how = "Smart Router" if lever == "router" else "Change model"
+    on = ", ".join(_short(x) for x in r.enable)
+    what = {"sr": f"Possible now with {how}", "sr2": f"Possible with {how} after enabling {on or 'models'}",
+            "kept": "Still spent"}
+    sp = spend or 1e-9
+    bars = "".join(f"<i class={c} style='flex:{v / sp:.4f} 1 0' tabindex=0 "
+                   f"data-tip='{html.escape(_tip(what[c], v, spend))}'></i>" for c, v in seg
+                   if v / sp > (0.02 if c == "kept" else 0))
+    split = [("sr", f"{_pc(_of(now, sp))} now", now), ("sr2", f"+{_pc(_of(after, sp))} after enabling", after)]
+    split_html = "".join(f"<li><span class='sw {c}'></span>{t} \u00b7 {_usd0(v)}</li>" for c, t, v in split
+                         if v > 0)
+    tip = (f"{_short(r.model)}: {_pc(_of(now, spend))} possible now, "
+           f"{_pc(_of(after, spend))} more after enabling, of {_usd0(spend)} a month")
+    note = _rec_note(r)
+    notes = f"<span>{html.escape(note)}</span>" if note else ""
+    if r.confidence in ("medium", "low"):  # below high the action is a trial, not a roll-out
+        notes += f"<span class=try>Try first: {html.escape(_phrase(r.move or {}))} on a slice of traffic.</span>"
+    if r.share_hard is not None:
+        notes += "<span class=hard>Mostly hard work: spot-check answers before moving it.</span>"
+    badge = ""
+    if r.confidence:
+        badge = (f"<span class='cf {r.confidence}' tabindex=0 data-tip='{html.escape(_confidence_tip(r))}'>"
+                 f"{r.confidence.capitalize()} confidence</span>")
+    row = (f"<div class=row><div class=who>{_flow_html(r.model, lever, r.targets, _rec_lines(r))}"
+           f"{notes}</div><div class=bx><div class=track role=img aria-label='{html.escape(tip)}'>{bars}</div>"
+           f"<ul class='legend mini'>{split_html}</ul></div>"
+           f"<div class=val><b>{_pc(_of(saved, spend))} saved</b>"
+           f"<span>{_usd0(saved)} of {_usd0(spend)}/mo</span>{badge}</div></div>")
+    return row
+
+
+def _is_minor(r: Recommendation) -> bool:
+    return r.saved_per_month < MINOR_SAVING_SHARE * r.spend_per_month
+
+
 def _actions_chart(recs: list[Recommendation], not_analysed: NotAnalysed) -> str:
     drawn = [r for r in recs if r.saved_per_month > 0]
     kept = [r for r in recs if r.saved_per_month <= 0]
     levers = {_lever(r.move or {}) for r in drawn}
-    rows = []
-    for r in drawn:
-        spend, saved = r.spend_per_month, r.saved_per_month
-        now, after = r.saved_today_per_month or 0.0, r.saved_after_enabling_per_month or 0.0
-        lever = _lever(r.move or {})
-        seg = [("sr", now), ("sr2", after), ("kept", max(0.0, spend - saved))]
-        how = "Smart Router" if lever == "router" else "Change model"
-        on = ", ".join(_short(x) for x in r.enable)
-        what = {"sr": f"Possible now with {how}", "sr2": f"Possible with {how} after enabling {on or 'models'}",
-                "kept": "Still spent"}
-        sp = spend or 1e-9
-        bars = "".join(f"<i class={c} style='flex:{v / sp:.4f} 1 0' tabindex=0 "
-                       f"data-tip='{html.escape(_tip(what[c], v, spend))}'></i>" for c, v in seg
-                       if v / sp > (0.02 if c == "kept" else 0))
-        split = [("sr", f"{_pc(_of(now, sp))} now", now), ("sr2", f"+{_pc(_of(after, sp))} after enabling", after)]
-        split_html = "".join(f"<li><span class='sw {c}'></span>{t} \u00b7 {_usd0(v)}</li>" for c, t, v in split
-                             if v > 0)
-        tip = (f"{_short(r.model)}: {_pc(_of(now, spend))} possible now, "
-               f"{_pc(_of(after, spend))} more after enabling, of {_usd0(spend)} a month")
-        note = _rec_note(r)
-        notes = f"<span>{html.escape(note)}</span>" if note else ""
-        if 0 < r.sampled_calls < MIN_SAMPLE:  # 0 means no recorded moves, not a small sample
-            notes += f"<span>Small sample: {r.sampled_calls} call{'s' if r.sampled_calls != 1 else ''}.</span>"
-        if r.share_hard is not None:
-            notes += "<span class=hard>Mostly hard work: spot-check answers before moving it.</span>"
-        rows.append(f"<div class=row><div class=who>{_flow_html(r.model, lever, r.targets, _rec_lines(r))}{notes}</div>"
-                    f"<div class=bx><div class=track role=img aria-label='{html.escape(tip)}'>{bars}</div>"
-                    f"<ul class='legend mini'>{split_html}</ul></div>"
-                    f"<div class=val><b>{_pc(_of(saved, spend))} saved</b>"
-                    f"<span>{_usd0(saved)} of {_usd0(spend)}/mo</span></div></div>")
+    main: list[Recommendation] = []
+    small: list[Recommendation] = []
+    for r in drawn:  # biggest saving first: the top MAX_ROWS rows that save a tenth of their spend stay open
+        (small if _is_minor(r) or len(main) >= MAX_ROWS else main).append(r)
+    rows = [_action_row(r) for r in main]
+    folded = ""
+    if small:
+        folded = (f"<details class=cp><summary>Small savings ({len(small)})</summary><div class=chart>"
+                  + "".join(_action_row(r) for r in small) + "</div></details>")
     legend = "<ul class=legend><li><span class='sw sr'></span>Possible now</li>"
     if any((r.saved_after_enabling_per_month or 0.0) > 0 for r in drawn):
         legend += "<li><span class='sw sr2'></span>After enabling</li>"
@@ -3292,7 +3348,7 @@ def _actions_chart(recs: list[Recommendation], not_analysed: NotAnalysed) -> str
     if not_analysed.multi_model_per_month > 0:
         foot += (f"<p class='m foot'>Not analysed: {_usd0(not_analysed.multi_model_per_month)}/mo of spend in "
                  "traces that used more than one model.</p>")
-    return legend + "</ul><div class=chart>" + "".join(rows) + "</div>" + foot
+    return legend + "</ul><div class=chart>" + "".join(rows) + "</div>" + folded + foot
 
 
 def _scope_cell(sc: SummaryScope | None, approx: bool, show_coverage: bool) -> str:
@@ -3535,8 +3591,17 @@ def _setup_prompt(plan: Json) -> str:
         swap = "its replacement"
     out += [(f"{step + 1}. Before changing anything that serves traffic, run a sample of real prompts through the old "
              f"and the new setup ({swap}) and compare the answers. Report any quality differences."),
-            (f"{step + 2}. Find every place this codebase uses one of the replaced models (model ids in code and "
-             f"config). Change each to {swap}. Leave other models alone. Show me the diff before committing."),
+            (f"{step + 2}. Search the whole repo (code, config, .env and .env.example, YAML, JSON and TOML, prompt and "
+             "agent files, test fixtures) for each replaced model id. Match whole ids only and replace the exact id, "
+             "never a prefix: `gpt-4o` must not match `gpt-4o-mini` or any other longer id that starts with it, and "
+             "those models stay as they are. Split the hits into three groups. Called via orq (a client on "
+             f"my.orq.ai, the orq SDK, or the provider/model form): change to {swap}. Called directly through a "
+             "provider SDK or API: do not change; list it" + (" (a Smart Router reference only works through orq)"
+                                                              if plan["lever"] == "router" else "") + ". "
+             "In docs, changelogs, comments or unrelated strings: leave alone. For a value read from the environment, "
+             "change its default or example value, not the variable name. Do not touch lockfiles, generated files, "
+             "vendored code or snapshots. Show me the diff before committing, and report the files changed, the "
+             "occurrences replaced, and every skipped hit as file:line with the reason."),
             (f"{step + 3}. List the orq.ai deployments and agents that use a replaced model, and change them to "
              f"{swap} only after I confirm.")]
     return "\n".join(out)
@@ -3810,6 +3875,115 @@ def render(report: Json, narrative: dict[str, str], redact: bool) -> str:
             f"<body class=auto><main>{body}</main><script>{PAGE_JS}</script></body></html>")
 
 
+def _inline(text: str) -> str:
+    """Escaped text with `code` spans."""
+    return re.sub(r"`([^`]+)`", r"<code>\1</code>", html.escape(text))
+
+
+def _n(nums: Json, key: str) -> str:
+    v = nums.get(key)
+    return f"{v:,.0f}" if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+
+
+def _of_n(nums: Json, key: str, total: str = "n") -> str:
+    return f"{_n(nums, key)} of {_n(nums, total)}"
+
+
+RERUN = "Rerun `analyze` afterwards."
+# What a stopped run says, per check: (what happened, what to do next), both from the check's own numbers.
+STOP_TEXT_BY_CHECK: dict[str, Callable[[Json], tuple[str, str]]] = {
+    "confirmation": lambda n: (
+        ("You declined the paid decision calls, so nothing was spent and no figure was produced." if n.get("next")
+         == "declined" else
+         f"The analysis is waiting for your approval before it spends: up to {_n(n, 'calls')} decision calls, about "
+         f"{_usd(n.get('estimated_usd'))} and {_n(n, 'minutes')} min. Each call sends one sampled prompt text to the "
+         "decision model, and the calls appear as traces in the workspace."),
+        "Rerun `analyze` with `--yes` once you agree. The traces it already read are kept, so they are not fetched "
+        "again." if n.get("next") != "declined" else "Rerun `analyze` and answer y at the prompt, or pass `--yes`."),
+    "decision model enabled": lambda n: (
+        f"The decision model {n.get('model')} is not enabled in this workspace, so no ask could be scored.",
+        "Enable it in the workspace's model garden. " + RERUN),
+    "decision calls allowed": lambda n: (
+        f"The decision calls were refused: {n.get('detail')}",
+        "Check that the key may call models in this workspace (`orq auth login`, or export `ORQ_API_KEY`). " + RERUN),
+    "decision rate limit": lambda n: (
+        f"The workspace's rate limit ({_n(n, 'rate_limit_per_minute')} requests a minute) stopped the decision calls "
+        f"after {_n(n, 'decisions_made')} of them.",
+        "Rerun `analyze` later, or with a smaller `--sample`. The decisions already made are kept, so they are not "
+        "paid for again."),
+    "filtered scan": lambda n: (
+        f"Too many traces match the filter to read them all: {n.get('detail')}.",
+        "Narrow `--filters` or `--window`. " + RERUN),
+    "filters": lambda n: (
+        f"The filter was rejected: {n.get('detail')}",
+        "Fix `--filters`: a JSON list of `{field, op, values}` as `orq traces search --filters` takes it. " + RERUN),
+    "token totals": lambda n: (
+        "No model in the window has token totals, so pools, switch targets and the change-model figure cannot be "
+        "priced.",
+        "Check that the traces carry token usage, or widen `--window`. " + RERUN),
+    "sample not empty": lambda n: (
+        f"No trace could be drawn: {_n(n, 'drawn')} traces in the window had a single model and a readable input.",
+        "Widen `--window` or drop `--filters`. " + RERUN),
+    "orq call failed": lambda n: (
+        f"The orq CLI failed: {n.get('detail')}",
+        "Check that you are logged in (`orq auth login`) and the key has `reporting.view`. " + RERUN),
+    "analyze failed": lambda n: (
+        f"The analysis hit an error it could not recover from: {n.get('detail')}",
+        "Rerun `analyze`; if it fails the same way, report the message above."),
+    "tier mix is not a single tier": lambda n: (
+        f"Every scored ask landed in one difficulty tier ({', '.join(n.get('tiers') or [])}), so the routing "
+        "decisions cannot tell easy asks from hard ones in this sample.",
+        "Rerun with a larger `--sample` or a wider `--window`."),
+    "fallbacks below 10%": lambda n: (
+        f"{_of_n(n, 'fallbacks')} sampled asks got no routing decision (10% is the most the analysis accepts).",
+        "Rerun `analyze`; if it repeats, the decision model is timing out or erroring, so try again later."),
+    "errors other than timeouts below 2%": lambda n: (
+        f"{_of_n(n, 'errors')} sampled asks got a decision error (2% is the most the analysis accepts).",
+        "Rerun `analyze`; if it repeats, report the errors with the run's `report.json`."),
+    "no system-reminder text in routing inputs": lambda n: (
+        f"{_n(n, 'inputs')} sampled routing inputs contain system-reminder text, which would skew the difficulty scores.",
+        "Rerun `analyze` after fixing how the app records its input, or scope the run with `--filters`."),
+    "system-prompt fallback below 10%": lambda n: (
+        f"{_of_n(n, 'system_fallback')} sampled asks had no user turn, so the system prompt stood in for the ask "
+        "(10% is the most the analysis accepts).",
+        "Scope the run with `--filters` to traffic that has user turns, then rerun `analyze`."),
+}
+
+
+def _stop_text(stop: Json) -> tuple[str, str, Json]:
+    """(what happened, what to do next, the numbers worth showing) for a stopped run's `stop`."""
+    check, nums = str(stop.get("check") or "unknown"), stop.get("numbers") or {}
+    known = STOP_TEXT_BY_CHECK.get(check)
+    what, nxt = known(nums) if known else (f"The analysis stopped at the check \u201c{check}\u201d.", RERUN)
+    shown = {k: v for k, v in nums.items() if k not in ("detail", "next", "model") and isinstance(v, (int, float, str, bool))}
+    return what, nxt, shown
+
+
+def render_stopped(report: Json) -> str:
+    """A short page for a run that stopped before it had a figure: the check in plain words, its numbers and the next
+    step. It needs no narrative."""
+    what, nxt, shown = _stop_text(report.get("stop") or {})
+    ws = str(report.get("workspace") or "your workspace")
+    win = report.get("window") or {}
+    when = f" \u00b7 {_day(win['from'])} to {_day(win['to'])} ({win['days']} days)" if win.get("from") and win.get("to") else ""
+    theme = f"<button type=button class=theme aria-label='Switch colour theme'>{SUN}{MOON}</button>"
+    head = (f"<header class=top><div><h1>Where you can save on LLM spend</h1>"
+            f"<p class=m>{html.escape(ws)}{html.escape(when)}</p></div>{theme}</header>")
+    nums = ("<dl class=gl>" + "".join(f"<dt>{html.escape(k.replace('_', ' ').capitalize())}</dt><dd>{html.escape(str(v))}</dd>"
+                                       for k, v in shown.items()) + "</dl>") if shown else ""
+    check = html.escape(str((report.get("stop") or {}).get("check") or "unknown"))
+    hero = (f"<section class=hero aria-label='Status'><p class=verdict>No saving figure yet: the analysis stopped "
+            f"at the check \u201c{check}\u201d.</p></section>")
+    body = (head + hero
+            + _card("What happened", f"<p>{_inline(what)}</p>{nums}")
+            + _card("What to do next", f"<p>{_inline(nxt)}</p>"))
+    title = f"Where you can save on LLM spend: {ws}, stopped"
+    return ("<!doctype html><html lang=en><head><meta charset=utf-8>"
+            "<meta name=viewport content='width=device-width, initial-scale=1'>"
+            f"<title>{html.escape(title)}</title><script>{THEME_BOOT}</script><style>{_font_css()}{CSS}</style></head>"
+            f"<body class=auto><main>{body}</main><script>{PAGE_JS}</script></body></html>")
+
+
 # --------------------------------------------------------------------------------------------- report.json contract
 # The models are the contract; resources/report.schema.json is generated from them (`schema` subcommand). Keys the
 # contract leaves untyped are Any, free objects dict[str, Any], and every object accepts extra keys. A non-null key
@@ -3937,7 +4111,7 @@ class Recommendation(_Obj):
     saved_today_per_month: float | None
     saved_after_enabling_per_month: float | None
     sampled_calls: int
-    small_sample: bool
+    confidence: Literal["high", "medium", "low", "exact"] | None
     share_hard: float | None
 
 
@@ -4266,7 +4440,7 @@ REPORT_RULES: JsonDict = {  # the JSON Schema form of Report._finished_run_parts
 
 class Report(_Obj):
     model_config = ConfigDict(extra="allow", title="orq-find-cost-savings report.json", json_schema_extra=REPORT_RULES)
-    schema_version: Literal["1.3"]
+    schema_version: Literal["1.4"]
     generated_at: str
     workspace: str | None
     status: Literal["ok", "stopped"]
@@ -4370,9 +4544,9 @@ def main(argv: list[str] | None = None) -> int:
     an.add_argument("--json", action="store_true",
                     help="print status and summary as JSON on stdout and skip the narrative slots; for callers "
                          "that use report.json without rendering the page")
-    rn = sub.add_parser("render", help="merge narrative.md into report.html")
+    rn = sub.add_parser("render", help="merge narrative.md into report.html; a stopped run gets a page that says why")
     rn.add_argument("--out", required=True)
-    rn.add_argument("--narrative", required=True)
+    rn.add_argument("--narrative", help="narrative.md; not needed for a stopped run, whose page has no narrative")
     rn.add_argument("--redact", action="store_true", help="hide thread ids in the caching table")
     sub.add_parser("schema", help="print the JSON Schema of report.json, generated from the Report model")
     a = ap.parse_args(argv)
@@ -4387,9 +4561,14 @@ def main(argv: list[str] | None = None) -> int:
         rep = Analyzer(a).run()
         return 0 if rep["status"] == "ok" else 2
     report = json.loads((Path(a.out) / "report.json").read_text())
-    if report.get("status") != "ok" or "routing" not in report:
+    if report.get("status") == "stopped":
+        page = render_stopped(report)
+    elif report.get("status") != "ok" or "routing" not in report:
         raise SystemExit("report.json has no finished analysis; rerun analyze")
-    page = render(report, parse_narrative(Path(a.narrative).read_text()), a.redact)
+    elif not a.narrative:
+        raise SystemExit("render needs --narrative for a finished analysis")
+    else:
+        page = render(report, parse_narrative(Path(a.narrative).read_text()), a.redact)
     (Path(a.out) / "report.html").write_text(page)
     print(Path(a.out) / "report.html")
     return 0
