@@ -13,6 +13,7 @@ import {
 } from "./links.js";
 import { isFactsMode } from "./mode.js";
 import { sendLogRecords } from "./otlp.js";
+import { flushTranscript, startTranscriptCursor } from "./replay.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const NEW_SESSION_SOURCES = new Set(["startup", "resume", "clear", "fork"]);
@@ -52,15 +53,35 @@ export async function handleSessionStart() {
 
   const cwd = payload.cwd || process.cwd();
   await refreshOpenSession(sessionId, cwd);
+  await startTranscriptCursor(sessionId, payload.transcript_path).catch((err) =>
+    warnFailure("starting the transcript cursor", err),
+  );
 
   if (!NEW_SESSION_SOURCES.has(payload.source)) return;
   await sendLogRecords([startFactRecord(sessionId, payload, cwd)]);
 }
 
+async function handleRefreshAndFlush(transcriptPathOf, agentIdOf = () => null) {
+  const payload = await readStdinJson();
+  if (!payload.session_id) return;
+  await refreshOpenSession(payload.session_id, payload.cwd || process.cwd());
+  if (isFactsMode()) return;
+  await flushTranscript(payload.session_id, transcriptPathOf(payload), {
+    agentId: agentIdOf(payload),
+    payload,
+  });
+}
+
+const mainTranscriptPath = (payload) => payload.transcript_path;
+
 export const handleUserPromptSubmit = handleRefresh;
-export const handleStop = handleRefresh;
-export const handlePreCompact = handleRefresh;
-export const handleSubagentStop = handleRefresh;
+export const handleStop = () => handleRefreshAndFlush(mainTranscriptPath);
+export const handlePreCompact = () => handleRefreshAndFlush(mainTranscriptPath);
+export const handleSubagentStop = () =>
+  handleRefreshAndFlush(
+    (payload) => payload.agent_transcript_path,
+    (payload) => payload.agent_id,
+  );
 
 function bashLinkRefs(command, toolResponse, cwd) {
   const refs = [];
