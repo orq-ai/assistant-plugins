@@ -1,0 +1,9 @@
+{
+  "name": "codex-trace",
+  "version": "0.1.0",
+  "description": "Capture Codex sessions as orq.ai threads",
+  "interface": {
+    "displayName": "orq.ai Trace",
+    "category": "observability"
+  }
+}
