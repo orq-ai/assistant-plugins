@@ -1,6 +1,6 @@
 # Experiments API (v3)
 
-Shared reference for `orq-run-experiment`, `orq-compare-agents` and `orq-build-benchmark`. Reference pages live under [reference/experiments](https://docs.orq.ai/reference/experiments/create-an-experiment).
+Shared reference for `orq-run-experiment` and `orq-build-benchmark`. Reference pages live under [reference/experiments](https://docs.orq.ai/reference/experiments/create-an-experiment).
 
 Use this when every candidate is an orq.ai prompt, model or agent and the evaluators are orq.ai evaluators. Use [evaluatorq](../../evaluatorq/SKILL.md) instead when a candidate is an external agent or a Python function, or scoring needs custom code; it reports to the same orq.ai Experiments page.
 
@@ -97,6 +97,13 @@ orq experiments cancel-run $EXP $RUN -o json -j status </dev/null
 ```
 
 `constraints.llm.timeout` (for example `"600s"`) is optional. If set, it must be at least the timeout of every agent in the run, or execute is rejected with `OPTIMIZATION_EXPERIMENTS_RUN_TIMEOUT_BELOW_AGENT_TIMEOUT`. Leave it out unless you need it.
+
+### Failed cells
+
+Retry failed cells once with `EXECUTE_SCOPE_PARTIAL`, then read `error_message` on what still fails (`query-run` shows `status` `CELL_STATUS_FAILED`):
+
+- **A whole column fails** (a deprecated model, a wrong agent key, a timeout below the agent's): a setup error. Fix the cause and re-run; do not read scores from that column.
+- **A few isolated cells fail** (a candidate errored on some rows): that is a result, not a setup error. Compare candidates only on the rows both completed (`row_id` pairs rows across columns), and report each candidate's scored and failed counts next to its score. Never compare averages taken over different row sets.
 
 ## 5. Read results
 

@@ -176,7 +176,7 @@ Claims the suite cannot reach — a rule you wrote into the markdown — can sti
 
 Read [`resources/writing-guide.md`](resources/writing-guide.md) first. Then structure the output following [`resources/template.md`](resources/template.md). Fill the skeleton with the verified inventory and gotchas from the scratchpad.
 
-**Naming**: use kebab-case. Prefix with the platform domain when the skill wraps a specific product (e.g. `orq-analyze-trace-failures`, `orq-compare-agents`). Cross-cutting skills use a descriptive name (e.g. `create-skill`).
+**Naming**: use kebab-case. Prefix with the platform domain when the skill wraps a specific product (e.g. `orq-analyze-trace-failures`, `orq-run-experiment`). Cross-cutting skills use a descriptive name (e.g. `create-skill`).
 
 **Grouping**: organize capability sections by user workflow (what the user is trying to do), not by HTTP method or CLI subcommand hierarchy. Each group should correspond to a task the agent would perform.
 

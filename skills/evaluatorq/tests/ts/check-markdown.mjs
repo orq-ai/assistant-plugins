@@ -7,7 +7,7 @@ import { spawnSync } from 'node:child_process';
 const fixture = dirname(fileURLToPath(import.meta.url));
 const root = resolve(fixture, '../../../..');
 const sources = [
-  'skills/orq-compare-agents/resources/job-patterns.md',
+  'skills/evaluatorq/resources/job-patterns.md',
   'skills/orq-invoke-deployment/SKILL.md',
   'skills/orq-setup-observability/resources/framework-integrations.md',
 ];

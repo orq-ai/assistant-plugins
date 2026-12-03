@@ -4,16 +4,25 @@ Quick reference for the evaluatorq library. Python package: [evaluatorq](https:/
 
 Probed 2026-09-20 against **Python `evaluatorq` 1.39.0**, **`@orq-ai/evaluatorq` 1.3.2** and **`orq-ai-sdk` / `@orq-ai/node` 4.15.6**; Python inference behavior re-probed 2026-09-29 against `evaluatorq` 1.47.1. The two language packages are **not** at parity — see [Python vs TypeScript](#python-vs-typescript).
 
-For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experiment replay and reasoning-effort tuning, see the **`evaluatorq` skill** and its resources; this file is the shared job/scorer surface `orq-compare-agents` needs.
+For judges and juries (`llm_jury`, `llm_jury_pairwise`), input shapes, experiment replay and reasoning-effort tuning, see the **`evaluatorq` skill** and its other resources; this file is the job/scorer surface.
 
 ---
+
+## Contents
+
+- [Installation](#installation)
+- [Core API](#core-api): jobs, scorers, invoking an orq.ai evaluator, running
+- [Function Signature](#function-signature)
+- [Built-in Evaluators (Python)](#built-in-evaluators-python)
+- [Framework Wrappers (TypeScript)](#framework-wrappers-typescript)
+- [Environment](#environment)
 
 ## Installation
 
 | Language | Package | Install |
 |----------|---------|---------|
 | Python | `evaluatorq` | `pip install evaluatorq orq-ai-sdk` (add the `eq` CLI with `pip install 'evaluatorq[redteam]'`) |
-| TypeScript | `@orq-ai/evaluatorq` | `npm install @orq-ai/evaluatorq @orq-ai/node` |
+| TypeScript | `@orq-ai/evaluatorq` | `npm install @orq-ai/evaluatorq @orq-ai/node`, plus `"overrides": { "@orq-ai/node": "latest" }` in `package.json` ([why](gotchas.md#installing-both-typescript-packages-downgrades-the-node-sdk)) |
 
 ---
 
@@ -60,7 +69,7 @@ async def my_scorer(params):
     output = params["output"]
     # Score the output
     return EvaluationResult(
-        value=0.85,
+        value=1.0,  # binary pass/fail (1.0 or 0.0), one scorer per failure mode
         explanation="Factually correct",
     )
 ```
@@ -68,7 +77,7 @@ async def my_scorer(params):
 **TypeScript:**
 ```typescript
 const myScorer = async ({ data, output }) => ({
-  value: 0.85,
+  value: 1,
   explanation: "Factually correct",
 });
 ```
@@ -123,7 +132,7 @@ const orqEvalScorer = async ({ data, output }) => {
     invokeEvaluatorRequest: {          // the request key is invokeEvaluatorRequest, not requestBody
       query: data.inputs.query,
       output: output.response,
-      reference: data.expected_output ?? "",
+      reference: String(data.expectedOutput ?? ""),
     },
   });
 
@@ -143,6 +152,7 @@ from evaluatorq import evaluatorq, DataPoint
 async def main():
     await evaluatorq(
         "experiment-name",
+        # For a comparison, load the dataset by ID (`DatasetIdInput`) instead of inline data
         data=[
             DataPoint(
                 inputs={"query": "What is 2+2?"},
@@ -151,7 +161,7 @@ async def main():
         ],
         jobs=[job_a, job_b],
         evaluators=[
-            {"name": "quality", "scorer": my_scorer},
+            {"name": "factually_correct", "scorer": my_scorer},
         ],
         datapoint_parallelism=5,  # default 10; `parallelism` is the deprecated alias
     )
@@ -170,9 +180,10 @@ async def main():
 import { evaluatorq } from "@orq-ai/evaluatorq";
 
 await evaluatorq("experiment-name", {
+  // For a comparison, load the dataset by ID (`{ datasetId }`) instead of inline data
   data: [{ inputs: { query: "What is 2+2?" } }],
   jobs: [jobA, jobB],
-  evaluators: [{ name: "quality", scorer: myScorer }],
+  evaluators: [{ name: "factually_correct", scorer: myScorer }],
 });
 ```
 
@@ -245,7 +256,7 @@ evaluators=[
 ]
 ```
 
-`llm_jury()` is the built-in LLM judge / jury — see the `evaluatorq` skill's [judges and juries](../../evaluatorq/resources/judges-and-juries.md) for panel configuration and how to read a verdict. It has no TypeScript equivalent.
+`llm_jury()` is the built-in LLM judge / jury — see the `evaluatorq` skill's [judges and juries](judges-and-juries.md) for panel configuration and how to read a verdict. It has no TypeScript equivalent.
 
 ---
 

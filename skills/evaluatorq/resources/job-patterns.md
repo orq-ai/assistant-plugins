@@ -2,7 +2,19 @@
 
 Framework-specific job patterns for use with evaluatorq. Each job wraps an agent invocation so evaluatorq can run it against a dataset.
 
-Pick the pattern matching each agent's framework, then assemble them into the comparison script.
+Pick the pattern matching each agent's framework, then assemble them into the comparison script. Replace every `<...>` placeholder (agent keys, endpoints, evaluator ID) with a real value before running.
+
+The TypeScript wrappers take the agent first and the name in an options object: `wrapLangGraphAgent(agent, { name: "LangGraph" })`. Jobs return `{agent, query, response}` for traceability, but a judge must only ever see `response`: never pass the `agent` label to it.
+
+## Contents
+
+- [orq.ai Agent](#orqai-agent)
+- [LangGraph](#langgraph)
+- [CrewAI](#crewai)
+- [OpenAI Agents SDK](#openai-agents-sdk)
+- [Vercel AI SDK](#vercel-ai-sdk)
+- [Generic Agent (any callable)](#generic-agent-any-callable)
+- [orq.ai vs orq.ai (multiple agent keys)](#orqai-vs-orqai-multiple-agent-keys)
 
 ---
 
@@ -127,7 +139,7 @@ async def langgraph_job(data: DataPoint, row: int):
 ```typescript
 import { wrapLangGraphAgent } from "@orq-ai/evaluatorq/langchain";
 
-const langGraphJob = wrapLangGraphAgent("LangGraph", agent);
+const langGraphJob = wrapLangGraphAgent(agent, { name: "LangGraph" });
 ```
 
 > `wrapLangGraphAgent` expects a LangChain-compatible agent instance.
@@ -236,7 +248,7 @@ async def vercel_agent_job(data: DataPoint, row: int):
 ```typescript
 import { wrapAISdkAgent } from "@orq-ai/evaluatorq/ai-sdk";
 
-const vercelJob = wrapAISdkAgent("VercelAgent", agent);
+const vercelJob = wrapAISdkAgent(agent, { name: "VercelAgent" });
 ```
 
 > `wrapAISdkAgent` works with any Vercel AI SDK agent instance.
@@ -274,28 +286,30 @@ const genericJob = job("MyAgent", async (data) => {
 
 ## orq.ai vs orq.ai (multiple agent keys)
 
+When every agent is an orq.ai agent, run them as agent columns in one Experiments API run instead (orq-run-experiment, platform path); use this only when the comparison also includes an external agent.
+
 When comparing two orq.ai agents, duplicate the orq.ai pattern with different keys:
 
 ### Python
 
 ```python
-@job("OrqAgent-GPT4o")
+@job("OrqAgent-A")
 async def orq_agent_a(data: DataPoint, row: int):
-    # ... model="agent/agent-gpt4o" ...
+    # ... model="agent/<AGENT_KEY_A>" ...
 
-@job("OrqAgent-Claude")
+@job("OrqAgent-B")
 async def orq_agent_b(data: DataPoint, row: int):
-    # ... model="agent/agent-claude" ...
+    # ... model="agent/<AGENT_KEY_B>" ...
 ```
 
 ### TypeScript
 
 ```typescript
-const orqGpt4o = job("OrqAgent-GPT4o", async (data) => {
-  // ... model: "agent/agent-gpt4o" ...
+const orqAgentA = job("OrqAgent-A", async (data) => {
+  // ... model: "agent/<AGENT_KEY_A>" ...
 });
 
-const orqClaude = job("OrqAgent-Claude", async (data) => {
-  // ... model: "agent/agent-claude" ...
+const orqAgentB = job("OrqAgent-B", async (data) => {
+  // ... model: "agent/<AGENT_KEY_B>" ...
 });
 ```

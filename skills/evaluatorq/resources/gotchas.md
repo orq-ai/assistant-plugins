@@ -4,6 +4,14 @@ Prefer the orq SDK for new code and when it is already imported. If orq is not i
 
 Common pitfalls when running cross-framework agent comparisons with evaluatorq.
 
+## Contents
+
+- [orq.ai SDK](#orqai-sdk) and [evaluator invocation](#orqai-sdk--evaluator-invocation), including the [TypeScript node SDK downgrade](#installing-both-typescript-packages-downgrades-the-node-sdk)
+- [Evaluator Design](#evaluator-design): wording bias, same model for a fair comparison
+- [Dataset Design](#dataset-design): mock data bias
+- [TypeScript-specific](#typescript-specific)
+- [Staging Environment](#staging-environment)
+
 ---
 
 ## orq.ai SDK
@@ -68,7 +76,7 @@ Also available: `categories`, `confidence`, `evaluator_id`, `trace_id`, `span_id
 
 `@orq-ai/evaluatorq` 1.3.2 declares an **optional peer** on `@orq-ai/node` `^3.9.26`, so `npm install @orq-ai/evaluatorq @orq-ai/node` resolves the node SDK to 3.x — and `evals.invoke()` does not exist there. A scorer calling a platform evaluator then fails to compile with `Property 'invoke' does not exist on type 'Evals'`, even though the docs are right about 4.x.
 
-Force the newer SDK (this is what `skills/orq-compare-agents/tests/ts/package.json` does, and how that fixture type-checks at all):
+Force the newer SDK (this is what `skills/evaluatorq/tests/ts/package.json` does, and how that fixture type-checks at all):
 
 ```json
 { "overrides": { "@orq-ai/node": "latest" } }
@@ -101,7 +109,7 @@ Different wording is acceptable as long as the facts match."
 
 ### Same model for fair comparison
 
-When comparing frameworks, ensure all agents use the same underlying model (e.g., `openai/gpt-5-mini`). Otherwise you're measuring model differences, not framework differences.
+When comparing frameworks, ensure all agents use the same underlying model (the same `provider/model-id`). Otherwise you're measuring model differences, not framework differences.
 
 ---
 
