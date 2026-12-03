@@ -7,6 +7,7 @@ import {
   bashOutput,
   commandMatchesKind,
   commitShortShas,
+  gitCommandFailed,
   isLinearTool,
   linearTicketIds,
   pullRequestUrl,
@@ -97,7 +98,7 @@ function bashLinkRefs(command, toolResponse, cwd) {
       if (sha) refs.push({ kind: "commit", ref: sha });
     }
   }
-  if (commandMatchesKind("push", command)) {
+  if (commandMatchesKind("push", command) && !gitCommandFailed(bashOutput(toolResponse))) {
     const branch = getCheckedOutBranch(cwd);
     if (branch) refs.push({ kind: "push", ref: branch });
   }

@@ -3,6 +3,9 @@ const PUSH_COMMAND = /\bgit\b[^|;&\n]*?\bpush\b/;
 const PULL_REQUEST_COMMAND = /\bgh\s+pr\s+create\b/;
 const COMMIT_SUMMARY_LINE = /^\[[^\]\n]* ([0-9a-f]{7,64})\]/gm;
 const PULL_REQUEST_URL = /https?:\/\/[^\s/"'<>]+\/[\w.-]+\/[\w.-]+\/pull\/\d+/;
+// Codex hands PostToolUse only the command's output, with no exit code, so a
+// failed push is recognised by git's own failure lines.
+const GIT_FAILURE_LINE = /^(?:fatal|error): /m;
 const TICKET_IDENTIFIER = /^[A-Z][A-Z0-9]+-\d+$/;
 const LINEAR_TOOL = /^mcp__.*linear/i;
 const MAX_TICKETS_PER_CALL = 5;
@@ -34,6 +37,10 @@ export function commitShortShas(output) {
     if (!found.includes(match[1])) found.push(match[1]);
   }
   return found.slice(0, MAX_COMMITS_PER_CALL);
+}
+
+export function gitCommandFailed(output) {
+  return GIT_FAILURE_LINE.test(output);
 }
 
 export function pullRequestUrl(output) {
