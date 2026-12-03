@@ -23,7 +23,9 @@ export function isLinearTool(toolName) {
 export function bashOutput(toolResponse) {
   if (typeof toolResponse === "string") return toolResponse;
   if (!toolResponse || typeof toolResponse !== "object") return "";
-  return [toolResponse.stdout, toolResponse.stderr].filter((part) => typeof part === "string").join("\n");
+  return [toolResponse.stdout, toolResponse.stderr, toolResponse.output]
+    .filter((part) => typeof part === "string")
+    .join("\n");
 }
 
 export function commitShortShas(output) {

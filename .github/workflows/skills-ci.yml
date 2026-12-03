@@ -206,9 +206,12 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
+          echo "::group::sync-shared --check"
+          node scripts/sync-shared.mjs --check || { rc=1; echo "::error::shared copies drifted, run node scripts/sync-shared.mjs"; }
+          echo "::endgroup::"
           for t in plugins/trace-hooks/src/validate-runtime.js tests/trace-hooks/test-queue-destination.mjs \
                    tests/trace-hooks/test-trace-switch.mjs tests/trace-hooks/test-post-tool-use.mjs tests/trace-hooks/test-transcript-spans.mjs \
-                   tests/trace-hooks/test-resolution.mjs; do
+                   tests/trace-hooks/test-resolution.mjs tests/shared/test-sync-check.mjs tests/shared/test-bash-output.mjs; do
             echo "::group::$t"
             node "$t" || { rc=1; echo "::error::$t failed"; }
             echo "::endgroup::"

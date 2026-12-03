@@ -1,5 +1,3 @@
-import fs from "node:fs";
-
 import { attr, boolEnv, compact, doubleAttr } from "./common.js";
 import { getCheckedOutBranch, getGitCommit, getRemoteUrl } from "./git.js";
 import { createLogRecord } from "./otlp.js";
@@ -8,7 +6,6 @@ import { deepRedact } from "./redact.js";
 const SESSION_FACT_EVENT = "orq.conversation.session_fact";
 const LINK_EVENT = "orq.conversation.link";
 const END_REASONS = new Set(["clear", "resume", "logout", "prompt_input_exit", "other"]);
-const THREAD_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
 
 export function vcsAttributes(cwd, { withRevision = false } = {}) {
   if (!cwd) return [];
@@ -86,14 +83,4 @@ export function linkRecord(sessionId, { kind, ref, toolUseId, cwd }) {
       attr("gen_ai.tool.call.id", toolUseId),
     ]),
   });
-}
-
-export function exportThreadId(sessionId) {
-  const envFile = process.env.CLAUDE_ENV_FILE;
-  if (!envFile || !THREAD_ID_PATTERN.test(sessionId)) return;
-  try {
-    fs.appendFileSync(envFile, `export ORQ_THREAD_ID=${sessionId}\n`, "utf8");
-  } catch (err) {
-    process.stderr.write(`[orq-trace] WARN: could not write CLAUDE_ENV_FILE: ${err?.message}\n`);
-  }
 }

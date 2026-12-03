@@ -1,3 +1,5 @@
+import { appendFileSync } from "node:fs";
+
 import { getApiKey } from "./config.js";
 import {
   attr,
@@ -16,7 +18,6 @@ import { addActiveThread, moveActiveThread, removeActiveThread } from "./active-
 import {
   cwdFactRecord,
   endFactRecord,
-  exportThreadId,
   linkRecord,
   startFactRecord,
 } from "./facts.js";
@@ -51,6 +52,18 @@ import {
   withSessionLock,
 } from "./state.js";
 import { countCompleteLines, parseTranscript } from "./transcript.js";
+
+const THREAD_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
+
+function exportThreadId(sessionId) {
+  const envFile = process.env.CLAUDE_ENV_FILE;
+  if (!envFile || !THREAD_ID_PATTERN.test(sessionId)) return;
+  try {
+    appendFileSync(envFile, `export ORQ_THREAD_ID=${sessionId}\n`, "utf8");
+  } catch (err) {
+    process.stderr.write(`[orq-trace] WARN: could not write CLAUDE_ENV_FILE: ${err?.message}\n`);
+  }
+}
 
 function getSessionId(payload) {
   return (

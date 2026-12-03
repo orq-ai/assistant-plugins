@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
 import { attr, compact, debugLog, nowUnixNano } from "./common.js";
+import { client } from "./client.js";
 import { getApiKey, getBaseUrl, getOtlpEndpoint } from "./config.js";
 import {
   deleteQueuedFile,
@@ -12,7 +13,6 @@ import {
 } from "./state.js";
 import { PLUGIN_VERSION } from "./version.js";
 
-const SCOPE_NAME = "orq-claude-code";
 const SDK_VERSION = "0.1.0";
 
 // Hard ceiling for a single request. orq ingest accepts spans well past this;
@@ -57,6 +57,11 @@ function getSignalEndpoint(signal) {
   const fromProfile = getOtlpEndpoint();
   if (fromProfile) {
     return withSignalPath(fromProfile, signal);
+  }
+
+  const fromClient = client.endpoint();
+  if (fromClient) {
+    return withSignalPath(fromClient, signal);
   }
 
   const baseUrl = getBaseUrl();
@@ -142,7 +147,7 @@ function buildBatchPayload(spans) {
         resource: {
           attributes: compact([
             attr("service.name", "claude-code"),
-            attr("telemetry.sdk.name", SCOPE_NAME),
+            attr("telemetry.sdk.name", client.sdkName),
             attr("telemetry.sdk.version", SDK_VERSION),
             attr("telemetry.sdk.language", "nodejs"),
           ]),
@@ -150,7 +155,7 @@ function buildBatchPayload(spans) {
         scopeSpans: [
           {
             scope: {
-              name: SCOPE_NAME,
+              name: client.sdkName,
               version: SDK_VERSION,
             },
             spans,
@@ -180,7 +185,7 @@ function buildLogsPayload(records) {
         scopeLogs: [
           {
             scope: {
-              name: SCOPE_NAME,
+              name: client.sdkName,
               version: SDK_VERSION,
             },
             logRecords: records,
@@ -191,7 +196,7 @@ function buildLogsPayload(records) {
   };
 }
 
-async function postPayload(payload, endpoint = getEndpoint()) {
+async function postPayload(payload, endpoint = getEndpoint(), timeoutMs = SEND_TIMEOUT_MS) {
   if (payload?.resourceLogs) {
     await debugLog(`[otlp] PRE-POST ${endpoint} logs=${logRecordsOf(payload).length}\n`);
   } else {
@@ -214,7 +219,7 @@ async function postPayload(payload, endpoint = getEndpoint()) {
     // Without this, an endpoint that accepts the connection and never answers
     // holds the request for undici's 300 s default while Claude Code kills the
     // hook at 30 s, taking the spans with it, since nothing gets queued.
-    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
+    signal: AbortSignal.timeout(timeoutMs),
   });
 
   const responseBody = await response.text().catch(() => "");
@@ -396,7 +401,7 @@ export async function sendSpans(spans) {
   }
 }
 
-export async function sendLogRecords(records, { drain = true } = {}) {
+export async function sendLogRecords(records, { drain = true, timeoutMs = SEND_TIMEOUT_MS } = {}) {
   if (records.length === 0) {
     return;
   }
@@ -407,7 +412,7 @@ export async function sendLogRecords(records, { drain = true } = {}) {
 
   const payload = buildLogsPayload(records);
   try {
-    await postPayload(payload, getLogsEndpoint());
+    await postPayload(payload, getLogsEndpoint(), timeoutMs);
   } catch (err) {
     if (err instanceof PermanentSendError) {
       process.stderr.write(`[orq-trace] WARN: dropping ${records.length} log record(s): ${err.message}\n`);

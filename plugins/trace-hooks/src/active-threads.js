@@ -1,6 +1,7 @@
 import fs from "node:fs/promises";
 import path from "node:path";
 
+import { client } from "./client.js";
 import { getActiveProfile } from "./config.js";
 import { withFileLock } from "./state.js";
 
@@ -55,7 +56,7 @@ async function updateActiveThreads(gitDir, update) {
 
 function activeEntry(previous, now) {
   return {
-    agent: "claude-code",
+    agent: client.agent,
     started_at: previous?.started_at || now,
     updated_at: now,
     profile: getActiveProfile(),

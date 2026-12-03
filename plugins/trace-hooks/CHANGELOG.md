@@ -2,6 +2,11 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-03
+
+### Changed
+- Shares its client-neutral code with codex-trace and opencode-session. No behaviour change.
+
 ## [0.7.0] - 2026-11-27
 
 ### Changed

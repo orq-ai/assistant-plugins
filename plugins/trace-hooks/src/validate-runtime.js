@@ -11,6 +11,7 @@ const required = [
   "hooks/stop.js",
   "hooks/subagent-stop.js",
   "src/handlers.js",
+  "src/client.js",
   "src/common.js",
   "src/config.js",
   "src/otlp.js",
