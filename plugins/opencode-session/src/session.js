@@ -6,6 +6,7 @@ import { endFactRecord, linkRecord, startFactRecord } from "./facts.js";
 import { getCheckedOutBranch, getGitDirectory, resolveCommitSha } from "./git.js";
 import { bashOutput, commandMatchesKind, commitShortShas, pullRequestUrl } from "./links.js";
 import { sendLogRecords } from "./otlp.js";
+import { pruneStaleFiles } from "./state.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const CLEANUP_LOOP_WAIT_MS = 1500;
@@ -82,6 +83,7 @@ function sleepUnlessAborted(ms, signal) {
 export async function setup(ctx) {
   client.setOptions(ctx.options);
   if (boolEnv("ORQ_TRACE_DISABLED") || !getApiKey()) return () => {};
+  pruneStaleFiles().catch(() => {});
   try {
     return await startSession(ctx);
   } catch (err) {
@@ -124,7 +126,11 @@ async function startSession(ctx) {
 
   async function onRefresh(event) {
     const sessionId = event.data.sessionID;
-    await register(sessionId, sessions.get(sessionId)?.cwd || directoryOf(event));
+    const known = sessions.has(sessionId);
+    const cwd = sessions.get(sessionId)?.cwd || directoryOf(event);
+    await register(sessionId, cwd);
+    if (known || abort.signal.aborted) return;
+    await sendLogRecords([startFactRecord(sessionId, { source: "resume" }, cwd)]);
   }
 
   async function onDeleted(event) {

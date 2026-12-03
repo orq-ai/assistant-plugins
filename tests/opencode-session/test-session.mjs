@@ -245,6 +245,38 @@ await test("a user inbox item refreshes the entry; a synthetic item does not", a
   await cleanup();
 });
 
+await test("a refresh for an unseen session registers it and sends one resume start fact", async () => {
+  const repo = makeRepo();
+  const { ctx, push } = fakeContext(repo, [
+    { type: "session.execution.succeeded", data: { sessionID: "ses_resumed" } },
+  ]);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => logRecords().length >= 1);
+
+  assert.equal(openThreads(repo).ses_resumed.agent, "opencode");
+  push({ type: "session.inbox.enqueued", data: { sessionID: "ses_resumed", item: { type: "user" } } });
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  const starts = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "start");
+  assert.equal(starts.length, 1);
+  assert.equal(attrValue(starts[0], "gen_ai.conversation.id"), "ses_resumed");
+  assert.equal(attrValue(starts[0], "orq.session.source"), "resume");
+  assert.equal(attrValue(starts[0], "vcs.ref.head.name"), "main");
+  await cleanup();
+});
+
+await test("OTEL_EXPORTER_OTLP_ENDPOINT in the shell does not redirect capture", async () => {
+  const repo = makeRepo();
+  process.env.OTEL_EXPORTER_OTLP_ENDPOINT = "http://127.0.0.1:9";
+  try {
+    const { ctx } = fakeContext(repo, [created("ses_otel")]);
+    const cleanup = await plugin.setup(ctx);
+    await until(() => logRecords().length >= 1);
+    await cleanup();
+  } finally {
+    delete process.env.OTEL_EXPORTER_OTLP_ENDPOINT;
+  }
+});
+
 await test("cleanup during a slow register leaves no stale entry", async () => {
   const repo = makeRepo();
   const file = path.join(repo.dir, ".git", "orq-open-threads.json");
