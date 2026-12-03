@@ -209,8 +209,8 @@ jobs:
           echo "::group::sync-shared --check"
           node scripts/sync-shared.mjs --check || { rc=1; echo "::error::shared copies drifted, run node scripts/sync-shared.mjs"; }
           echo "::endgroup::"
-          for t in plugins/trace-hooks/src/validate-runtime.js plugins/codex-trace/src/validate-runtime.js \
-                   tests/codex-trace/test-session-layer.mjs tests/codex-trace/test-rollout.mjs tests/trace-hooks/test-queue-destination.mjs \
+          for t in plugins/trace-hooks/src/validate-runtime.js plugins/codex-trace/src/validate-runtime.js plugins/opencode-session/src/validate-runtime.js \
+                   tests/codex-trace/test-session-layer.mjs tests/codex-trace/test-rollout.mjs tests/opencode-session/test-session.mjs tests/trace-hooks/test-queue-destination.mjs \
                    tests/trace-hooks/test-trace-switch.mjs tests/trace-hooks/test-post-tool-use.mjs tests/trace-hooks/test-transcript-spans.mjs \
                    tests/trace-hooks/test-resolution.mjs tests/shared/test-sync-check.mjs tests/shared/test-bash-output.mjs; do
             echo "::group::$t"
