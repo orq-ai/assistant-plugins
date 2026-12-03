@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [5.7.0] - 2026-12-03
+
+### Added
+
+- `orq-find-cost-savings` skill (RES-1917): estimates what a workspace would save from Smart Router routing (`jev-general-v1`), switching off dominated models, and prompt caching, from a sample of its own traces, with a 90% CI and coverage. `scripts/cost_savings_report.py` runs `analyze` (sampling, pricing, decision calls after a cost confirmation, estimator, caching scan) and `render` (merges the agent's narrative into HTML); `resources/report.schema.json` is the output contract and `resources/design.md` the spec. `analyze --filters` scopes the analysis to a cross-section of traces (project, agent, metadata) by passing an orq filter list to every trace search. Decision calls, telemetry queries and span reads go through `orq-ai-sdk` with the CLI login; decision calls follow the server's `Retry-After`, paced to 30% of the workspace's rate limit, and sampling stops once the range is tight or the approved call count is reached.
+
+### Changed
+
+- `orq-find-cost-savings` requires `evaluatorq>=1.107` and prices every model, pool and dominance check with evaluatorq's `price`, the cache-aware agentic blend (7 cache-read : 2 fresh input : 1 output parts), instead of the 3:1 input/output blend. It reads workspace cards with `workspace_garden_from_cards`, and takes the tier ratio from evaluatorq's `MIN_TIER_RATIO`.
+- `orq-find-cost-savings` report page: each recommendation row carries a confidence badge (`exact` for change model, which is priced from token totals; `high`, `medium` or `low` for Smart Router by sampled calls, 30 and 15), a row below high says to try it first, rows saving under 10% of their model's spend or beyond the top 10 fold under "Small savings", and "Mostly hard work" shows on every row it applies to. `report.json` is schema 1.4: `recommendations[].confidence` replaces `small_sample`. `render` now writes a short page for a stopped run, with the check, its numbers and the next step, and needs no narrative. The setup prompt tells the coding agent to replace exact model ids only and to split hits into called via orq, called directly and docs or comments.
+
 ## [5.6.0] - 2026-12-02
 
 ### Added
@@ -31,12 +42,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `orq-red-team` skill: remote dashboard viewing now uses `--no-browser` plus an `ssh -L` tunnel instead of `--host 0.0.0.0` (the dashboard has no authentication), notes that the port moves past 8080 when taken, and gives the run-store paths as `.evaluatorq/sim-runs/` and `.evaluatorq/pairwise-runs/`.
-- `orq-find-cost-savings` skill (RES-1917): estimates what a workspace would save from Smart Router routing (`jev-general-v1`), switching off dominated models, and prompt caching, from a sample of its own traces, with a 90% CI and coverage. `scripts/cost_savings_report.py` runs `analyze` (sampling, pricing, decision calls after a cost confirmation, estimator, caching scan) and `render` (merges the agent's narrative into HTML); `resources/report.schema.json` is the output contract and `resources/design.md` the spec. `analyze --filters` scopes the analysis to a cross-section of traces (project, agent, metadata) by passing an orq filter list to every trace search. Decision calls, telemetry queries and span reads go through `orq-ai-sdk` with the CLI login; decision calls follow the server's `Retry-After`, paced to 30% of the workspace's rate limit, and sampling stops once the range is tight or the approved call count is reached.
-
-### Changed
-
-- `orq-find-cost-savings` requires `evaluatorq>=1.107` and prices every model, pool and dominance check with evaluatorq's `price`, the cache-aware agentic blend (7 cache-read : 2 fresh input : 1 output parts), instead of the 3:1 input/output blend. It reads workspace cards with `workspace_garden_from_cards`, and takes the tier ratio from evaluatorq's `MIN_TIER_RATIO`.
-- `orq-find-cost-savings` report page: each recommendation row carries a confidence badge (`exact` for change model, which is priced from token totals; `high`, `medium` or `low` for Smart Router by sampled calls, 30 and 15), a row below high says to try it first, rows saving under 10% of their model's spend or beyond the top 10 fold under "Small savings", and "Mostly hard work" shows on every row it applies to. `report.json` is schema 1.4: `recommendations[].confidence` replaces `small_sample`. `render` now writes a short page for a stopped run, with the check, its numbers and the next step, and needs no narrative. The setup prompt tells the coding agent to replace exact model ids only and to split hits into called via orq, called directly and docs or comments.
 
 ## [5.4.0] - 2026-11-25
 
@@ -92,9 +97,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - 14 trace-touching skills gain an **ALWAYS** constraint to link traces and spans rather than print bare ids, pointing at `orq-trace-format`. Their existing "Building app URLs" links now point there too.
 - `/orq:traces` lists traces in a Markdown table with each trace linked in Studio, instead of an ASCII table of full 32-character trace ids.
-## [5.2.0] - 2026-11-20
-- `orq-cost-savings-report` skill (draft, RES-1917): the spec for estimating what a workspace would save from Smart Router routing and prompt caching, from a sample of its own traces. SKILL.md holds the workflow and quick reference; DESIGN.md holds the routing counterfactual (`jev-general-v1`), pricing function, sample-to-total estimator with CI, caching rule, field map and test plan. The script is not built yet, and the skill says not to produce a report by hand.
-- `orq-cost-savings-report` skill (RES-1917): estimates what a workspace would save from Smart Router routing (`jev-general-v1`) and prompt caching, from a sample of its own traces, with a 90% CI and coverage. `scripts/cost_savings_report.py` runs `analyze` (sampling, pricing, decision calls after a cost confirmation, estimator, caching scan) and `render` (merges the agent's narrative into HTML); `resources/report.schema.json` is the output contract and `resources/design.md` the spec.
 
 ## [5.1.0] - 2026-11-17
 
