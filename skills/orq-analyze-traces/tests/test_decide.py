@@ -35,6 +35,7 @@ def run(tmp_path):
         budget_usd=1,
         agent_labels=tmp_path / "coded.json",
         read_ids=None,
+        random_ids=None,
         question=None,
         seed=0,
         flagged=30,
@@ -477,39 +478,46 @@ def test_upper_bound_known_values(count, n, bound):
     assert d.upper_bound(0, 0) is None
 
 
-def test_read_rates_count_random_picks_only(run, capsys, tmp_path):
-    # Two failure-driven picks are both failures; counting them would double the rate.
+def test_read_rates_count_random_picks_only(run, capsys):
     run.agent_labels.write_text(json.dumps({
         "r1": "persona", "r2": "none", "r3": "none", "r4": "none",
         "f1": "persona", "f2": "cutoff",
     }))
-    run.random_ids = tmp_path / "random_ids.txt"
-    run.random_ids.write_text("r1\nr2\nr3\nr4\nr5\n")
+    picks = run.run_dir / "picks"
+    picks.mkdir()
+    (picks / "random_ids.txt").write_text("r1\nr2\nr3\nr4\n")
     d.cmd_read_rates(run)
     report = json.loads(capsys.readouterr().out)
     assert (report["read"], report["random"], report["failed"], report["random_failed"]) == (6, 4, 3, 1)
-    assert report["random_not_read"] == ["r5"]
+    assert report["rates_from"] == "random_picks"
     persona, cutoff = report["modes"]["persona"], report["modes"]["cutoff"]
     assert (persona["read_count"], persona["random_count"], persona["read_rate"]) == (2, 1, 0.25)
-    assert persona["upper_bound"] == pytest.approx(d.upper_bound(1, 4))
-    # Seen only in a failure-driven pick: found, but its rate is 0 of 4 with a wide bound, never a bare 0%.
+    assert persona["read_rate_upper"] == d.upper_bound(1, 4)
     assert (cutoff["read_count"], cutoff["random_count"], cutoff["read_rate"]) == (1, 0, 0.0)
-    assert cutoff["upper_bound"] == pytest.approx(0.5271, abs=5e-4)
+    assert cutoff["read_rate_upper"] == pytest.approx(0.5271, abs=5e-4)
 
 
-def test_read_rates_without_random_picks_has_no_rate(run, capsys, tmp_path):
-    run.agent_labels.write_text(json.dumps({"f1": "persona"}))
-    run.random_ids = tmp_path / "random_ids.txt"
-    run.random_ids.write_text("")
-    d.cmd_read_rates(run)
-    report = json.loads(capsys.readouterr().out)
-    assert report["modes"]["persona"]["read_rate"] is None
-    assert "warning" in report
-
-
-def test_read_rates_rejects_non_string_labels(run, tmp_path):
-    run.agent_labels.write_text(json.dumps({"r1": 1}))
-    run.random_ids = tmp_path / "random_ids.txt"
-    run.random_ids.write_text("r1\n")
-    with pytest.raises(SystemExit):
+@pytest.mark.parametrize(
+    ("labels", "random_ids", "message"),
+    [
+        ({"r1": "none"}, "r1\nr2\n", "1 random picks have no label"),
+        ({"f1": "persona"}, "", "no random picks"),
+        ({"r1": 1}, "r1\n", "mode slug"),
+    ],
+)
+def test_read_rates_refuses_incomplete_input(run, labels, random_ids, message):
+    run.agent_labels.write_text(json.dumps(labels))
+    run.random_ids = run.run_dir / "random_ids.txt"
+    run.random_ids.write_text(random_ids)
+    with pytest.raises(SystemExit, match=message):
         d.cmd_read_rates(run)
+
+
+def test_pick_draws_random_from_whole_window(run, capsys):
+    save(run, [label("a"), label("b"), label("c")])
+    run.random, run.flagged = 2, 3
+    d.cmd_pick(run)
+    picks = json.loads(capsys.readouterr().out)["picks"]
+    assert len(picks["random"]) == 2
+    assert set(picks["random"]) | set(picks["flagged"]) == {"a", "b", "c"}
+    assert not set(picks["random"]) & set(picks["flagged"])
