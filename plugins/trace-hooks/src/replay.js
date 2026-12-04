@@ -1,52 +1,24 @@
 // Replays a parsed transcript into ordered steps.
 //
-// This is the whole session, always, from the first line. Deciding which steps
-// become spans belongs to the caller. Keeping that decision out of here is what
-// makes "replay everything, emit some of it" visible in the code.
+// This is the whole line (the main session, or one subagent), always, from the
+// first transcript entry. Deciding which steps become spans belongs to the
+// caller. Keeping that decision out of here is what makes "replay everything,
+// emit some of it" visible in the code.
 //
-// Each step reports:
-//   kind         "user" | "tool" | "llm" | "compact"
+// Every step reports:
+//   kind         "tool" | "llm"
 //   lineIndex    position in the transcript, the emit cursor's unit
 //   emittable    whether this step can become a span at all
 //   alwaysNew    emit regardless of the cursor (an unfinished tool call)
-//   conversation for llm steps, the thread as it stood before the response
+//
+// An llm step also reports where it sits in the line's message index space:
+//   segment, branch, branchParent, messageFrom, inputCount, messageTo,
+//   delta (the input messages added since the previous span on its branch),
+//   abandonsStep (on the first span of a branch) and compacted.
 
 import { isoToUnixNano, toStringValue } from "./common.js";
 import { sanitizeContent } from "./redact.js";
-import {
-  textPartsMessage,
-  toolCallPartsMessage,
-  toolResponsePartsMessage,
-} from "./messages.js";
-
-// Order everything by its position in the transcript. That single key gets the
-// call/result order right for free: a message keeps the index of its first
-// streamed chunk while a tool takes the index of its result line, so a call
-// always precedes the result it produced. Sorting by timestamp inverted them,
-// because merging a streamed message advances its timestamp to the final chunk
-// while the tool's start timestamp came from the first.
-function orderedTimeline(parsed) {
-  return [
-    ...parsed.userPrompts.map((data) => ({ kind: "user", data })),
-    ...parsed.messages.map((data) => ({ kind: "llm", data })),
-    ...parsed.toolCalls.map((data) => ({ kind: "tool", data })),
-    ...(parsed.compactBoundaries ?? []).map((data) => ({ kind: "compact", data })),
-  ].sort((a, b) => (a.data.lineIndex ?? 0) - (b.data.lineIndex ?? 0));
-}
-
-// PostToolUse records the payload into the session state, where it is capped.
-// That copy has the better shape, since the hook hands over structured input and
-// response where the transcript flattens a tool_result to text, so it stays the
-// default while it is whole. Once the cap has cut it the transcript holds the
-// only complete copy, and a state-file limit is no reason for a trace to show
-// less than the tool produced. It cut 3.2% of results across 280 transcripts.
-function pickWholest(recordedValue, recordedSizeBytes, fromTranscript) {
-  if (recordedValue === undefined || recordedValue === null) return fromTranscript;
-  const kept = Buffer.byteLength(toStringValue(recordedValue), "utf8");
-  const wasCut = typeof recordedSizeBytes === "number" && recordedSizeBytes > kept;
-  if (!wasCut) return recordedValue;
-  return fromTranscript === undefined || fromTranscript === null ? recordedValue : fromTranscript;
-}
+import { textPartsMessage, toolResponsePartsMessage } from "./messages.js";
 
 function sanitizeParts(parts) {
   return (parts || []).map((part) =>
@@ -61,128 +33,197 @@ function sanitizeParts(parts) {
   );
 }
 
-export function replay(parsed, { startNs = null, recordedByToolUseId = new Map() } = {}) {
-  // Carries the clock across entries so an llm step, which has only one
-  // timestamp, gets a start time instead of a zero duration. Seeded from the
-  // session start for the very first entry only.
-  let previousEndNs = startNs;
-  const conversation = [];
+function itemsByLineIndex(parsed) {
+  const byLine = new Map();
+  const add = (kind, data) => {
+    const items = byLine.get(data.lineIndex) ?? [];
+    items.push({ kind, data });
+    byLine.set(data.lineIndex, items);
+  };
+  parsed.userPrompts.forEach((data) => add("user", data));
+  parsed.messages.forEach((data) => add("llm", data));
+  parsed.toolCalls.filter((call) => !call.incomplete).forEach((data) => add("tool", data));
+  return byLine;
+}
+
+function freshSegment() {
+  return {
+    branch: 0,
+    branchCount: 1,
+    branchParent: null,
+    count: 0,
+    prevEnd: 0,
+    pending: [],
+    seen: new Map(),
+    leaf: null,
+    currentMessageId: null,
+    lastLlmStep: null,
+    abandonsStep: null,
+  };
+}
+
+function rewindTarget(segment, entry, startsAssistantMessage) {
+  const target = entry.parentUuid ? segment.seen.get(entry.parentUuid) : null;
+  if (!target || entry.parentUuid === segment.leaf) {
+    return null;
+  }
+  const startsTurn =
+    entry.kind === "prompt" ||
+    (entry.kind === "assistant" && startsAssistantMessage && entry.messageId !== segment.currentMessageId);
+  return startsTurn ? target : null;
+}
+
+function branchFrom(segment, target) {
+  segment.branchParent = target.branch;
+  segment.branch = segment.branchCount;
+  segment.branchCount += 1;
+  segment.count = target.position;
+  segment.prevEnd = target.position;
+  segment.pending = [];
+  segment.currentMessageId = null;
+  segment.abandonsStep = segment.lastLlmStep;
+}
+
+function recordEntry(segment, entry) {
+  if (entry.uuid) {
+    segment.seen.set(entry.uuid, { position: segment.count, branch: segment.branch });
+    segment.leaf = entry.uuid;
+  }
+  if (entry.kind === "assistant") {
+    segment.currentMessageId = entry.messageId;
+  }
+}
+
+export function replay(parsed, { startNs = null } = {}) {
+  const itemsByLine = itemsByLineIndex(parsed);
   const steps = [];
+  let previousEndNs = startNs;
+  let segmentNumber = 0;
+  let segment = freshSegment();
+  let compacted = false;
 
-  for (const entry of orderedTimeline(parsed)) {
-    const lineIndex = entry.data.lineIndex ?? 0;
-
-    if (entry.kind === "compact") {
-      // Everything before this point left the model's context. The summary
-      // that replaced it is injected right after as a user message, so the
-      // replay picks the conversation back up from there on its own.
-      conversation.length = 0;
-      steps.push({ kind: "compact", lineIndex, emittable: false });
+  for (const entry of parsed.entries) {
+    if (entry.kind === "boundary") {
+      segmentNumber += 1;
+      segment = freshSegment();
+      compacted = true;
+      recordEntry(segment, entry);
       continue;
     }
 
-    if (entry.kind === "user") {
-      const message = textPartsMessage("user", sanitizeContent(entry.data.text));
-      if (message) conversation.push(message);
-      // Advance the clock to the prompt, so the response step measures the
-      // model's latency rather than however long the user spent typing.
-      if (entry.data.timestamp) previousEndNs = isoToUnixNano(entry.data.timestamp);
-      steps.push({ kind: "user", lineIndex, emittable: false });
-      continue;
+    const items = itemsByLine.get(entry.lineIndex) ?? [];
+    const target = rewindTarget(segment, entry, items.some((item) => item.kind === "llm"));
+    if (target) {
+      branchFrom(segment, target);
     }
 
-    if (entry.kind === "tool") {
-      const tool = entry.data;
-      const recorded = tool.id && tool.name !== "Skill" ? recordedByToolUseId.get(tool.id) : null;
-      const input = sanitizeContent(pickWholest(recorded?.tool_input, recorded?.tool_input_size_bytes, tool.input));
-      const output = sanitizeContent(
-        pickWholest(recorded?.tool_response, recorded?.tool_response_size_bytes, tool.output),
-      );
-      const startTimeUnixNano = tool.startTimestamp ? isoToUnixNano(tool.startTimestamp) : undefined;
-      const endTimeUnixNano = tool.endTimestamp ? isoToUnixNano(tool.endTimestamp) : undefined;
+    for (const item of items) {
+      const lineIndex = item.data.lineIndex ?? 0;
 
-      steps.push({
-        kind: "tool",
+      if (item.kind === "user") {
+        const message = textPartsMessage("user", sanitizeContent(item.data.text), {
+          injected: item.data.injected,
+        });
+        if (message) {
+          segment.count += 1;
+          segment.pending.push(message);
+        }
+        if (item.data.timestamp) previousEndNs = isoToUnixNano(item.data.timestamp);
+        continue;
+      }
+
+      if (item.kind === "tool") {
+        const tool = item.data;
+        const input = sanitizeContent(tool.input);
+        const output = sanitizeContent(tool.output);
+        const startTimeUnixNano = tool.startTimestamp ? isoToUnixNano(tool.startTimestamp) : undefined;
+        const endTimeUnixNano = tool.endTimestamp ? isoToUnixNano(tool.endTimestamp) : undefined;
+
+        steps.push({
+          kind: "tool",
+          lineIndex,
+          emittable: true,
+          alwaysNew: false,
+          tool,
+          input,
+          output,
+          startTimeUnixNano,
+          endTimeUnixNano,
+        });
+
+        previousEndNs = endTimeUnixNano || startTimeUnixNano || previousEndNs;
+        segment.count += 1;
+        segment.pending.push(toolResponsePartsMessage(tool.id, output));
+        continue;
+      }
+
+      const message = item.data;
+      const rawOutput = sanitizeContent(message.output || "");
+      const parts = sanitizeParts(message.parts);
+      const fallbackText = toStringValue(rawOutput);
+      const outputParts = parts.length > 0
+        ? parts
+        : fallbackText
+          ? [{ type: "text", content: fallbackText }]
+          : [];
+
+      const endTimeUnixNano = message.timestamp ? isoToUnixNano(message.timestamp) : undefined;
+      let startTimeUnixNano = previousEndNs || endTimeUnixNano;
+      if (startTimeUnixNano && endTimeUnixNano && BigInt(startTimeUnixNano) > BigInt(endTimeUnixNano)) {
+        startTimeUnixNano = endTimeUnixNano;
+      }
+
+      const messageFrom = segment.prevEnd;
+      const inputCount = messageFrom + segment.pending.length;
+      const step = {
+        kind: "llm",
         lineIndex,
         emittable: true,
-        // An incomplete call has no result line, so its lineIndex is the call's
-        // own position, which usually predates the cursor. It is only parsed at
-        // all on the final read, and has never been sent, so the cursor must
-        // not exclude it.
-        alwaysNew: Boolean(tool.incomplete),
-        tool,
-        recorded,
-        input,
-        output,
+        message,
+        outputMessages: [{
+          role: "assistant",
+          parts: outputParts,
+          finish_reason: message.stopReason || "stop",
+        }],
+        delta: segment.pending,
+        segment: segmentNumber,
+        branch: segment.branch,
+        branchParent: segment.branch > 0 ? segment.branchParent : null,
+        messageFrom,
+        inputCount,
+        messageTo: inputCount + 1,
+        abandonsStep: segment.abandonsStep,
+        compacted,
         startTimeUnixNano,
         endTimeUnixNano,
-      });
+      };
+      steps.push(step);
 
-      previousEndNs = endTimeUnixNano || startTimeUnixNano || previousEndNs;
-      // Append the result as a tool_call_response part carrying the tool_use_id
-      // so the UI can pair it with the tool_call part that requested it.
-      conversation.push(toolResponsePartsMessage(tool.id, output));
-      continue;
+      segment.count = step.messageTo;
+      segment.prevEnd = step.messageTo;
+      segment.pending = [];
+      segment.abandonsStep = null;
+      segment.lastLlmStep = step;
+      compacted = false;
+      previousEndNs = endTimeUnixNano || previousEndNs;
     }
 
-    const message = entry.data;
-    const rawOutput = sanitizeContent(message.output || "");
-    const parts = sanitizeParts(message.parts);
-
-    // A tool-only turn produces no text, but its tool_call parts are what the
-    // UI renders, so an empty parts array is only backfilled from the raw
-    // output text when the transcript gave us nothing structured.
-    const fallbackText = toStringValue(rawOutput);
-    const outputParts = parts.length > 0
-      ? parts
-      : fallbackText
-        ? [{ type: "text", content: fallbackText }]
-        : [];
-
-    const endTimeUnixNano = message.timestamp ? isoToUnixNano(message.timestamp) : undefined;
-    // Never let start exceed end; that would produce a negative duration.
-    let startTimeUnixNano = previousEndNs || endTimeUnixNano;
-    if (startTimeUnixNano && endTimeUnixNano && BigInt(startTimeUnixNano) > BigInt(endTimeUnixNano)) {
-      startTimeUnixNano = endTimeUnixNano;
-    }
-
-    steps.push({
-      kind: "llm",
-      lineIndex,
-      emittable: true,
-      message,
-      outputMessages: [{
-        role: "assistant",
-        parts: outputParts,
-        finish_reason: message.stopReason || "stop",
-      }],
-      // The thread that led to this response: everything received so far,
-      // before this assistant message. Copied so a caller holding onto it does
-      // not see the rest of the replay mutate it.
-      conversation: [...conversation],
-      startTimeUnixNano,
-      endTimeUnixNano,
-    });
-
-    // Push the response into the history as the model would have seen it:
-    // reasoning and prose in one assistant message, then the tool calls as a
-    // second one whose tool_call parts carry the ids the results pair back to.
-    // Reasoning is the first thing to drop if payloads get tight: the thinking
-    // is often longer than the answer, and it is replayed into every later step.
-    const contentParts = parts.filter((part) => part.type === "reasoning" || part.type === "text");
-    const toolCallParts = parts.filter((part) => part.type === "tool_call");
-    if (contentParts.length > 0) {
-      conversation.push({ role: "assistant", parts: contentParts });
-    }
-    if (toolCallParts.length > 0) {
-      conversation.push(toolCallPartsMessage(toolCallParts));
-    }
-    if (contentParts.length === 0 && toolCallParts.length === 0) {
-      const fallback = textPartsMessage("assistant", rawOutput);
-      if (fallback) conversation.push(fallback);
-    }
-    previousEndNs = endTimeUnixNano || previousEndNs;
+    recordEntry(segment, entry);
   }
 
-  return { steps, conversation };
+  for (const tool of parsed.toolCalls.filter((call) => call.incomplete)) {
+    steps.push({
+      kind: "tool",
+      lineIndex: tool.lineIndex ?? 0,
+      emittable: true,
+      alwaysNew: true,
+      tool,
+      input: sanitizeContent(tool.input),
+      output: sanitizeContent(tool.output),
+      startTimeUnixNano: tool.startTimestamp ? isoToUnixNano(tool.startTimestamp) : undefined,
+      endTimeUnixNano: undefined,
+    });
+  }
+
+  return { steps };
 }

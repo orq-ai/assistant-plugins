@@ -15,6 +15,17 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity"
+    },
+    {
+      "name": "codex-trace",
+      "source": {
+        "source": "local",
+        "path": "./plugins/codex-trace"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "observability"
     }
   ]
 }

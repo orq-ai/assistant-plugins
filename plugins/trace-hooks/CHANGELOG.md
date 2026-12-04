@@ -2,6 +2,43 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
+## [0.7.1] - 2026-12-03
+
+### Changed
+- Shares its client-neutral code with codex-trace and opencode-session. No behaviour change.
+
+## [0.7.0] - 2026-11-27
+
+### Changed
+- Chat spans carry the provider message id (`msg_…`) as `gen_ai.response.id`, the same id the orq AI Router records, so a session launched with both the gateway and tracing pairs each plugin span with the router's copy of the call exactly instead of by token counts.
+- `gen_ai.operation.name` is `chat` (the model stays in `gen_ai.request.model` and the span name).
+- `gen_ai.response.finish_reasons` uses semconv values: `tool_use` becomes `tool_call`, `end_turn`, `stop_sequence` and `pause_turn` become `stop`, `max_tokens` becomes `length`, `refusal` becomes `content_filter`.
+- `gen_ai.usage.input_tokens`, `gen_ai.usage.prompt_tokens` and `gen_ai.usage.total_tokens` include cached tokens, as semconv requires, and the span sets `orq.usage.input_includes_cache = true` so the backend does not add them again. Cache counts are also sent as `gen_ai.usage.cache_read.input_tokens` and `gen_ai.usage.cache_write.input_tokens`; the `cache_read_input_tokens` / `cache_creation_input_tokens` keys stay.
+- Chat spans carry only the messages added since the previous chat span of the same line (the main session, or one subagent keyed by `gen_ai.agent.id`) and branch, plus `orq.conversation.segment`, `branch`, `branch_parent`, `message_from`, `message_to`, `input_count`, `orq.conversation.abandons_span_id` on the first span of a branch and `gen_ai.conversation.compacted` on the first span after a compaction, and `orq.coding_assistant.call` (`main` or `subagent`). Segments and branches come from the transcript: a segment ends at a `compact_boundary` entry, a branch starts when a prompt's `parentUuid` is not the current tip (a rewind). The 256 KB conversation snapshot on each chat span is gone, and the `orq.claude_code.session` root no longer carries the conversation, only session facts and totals.
+- Tool spans are built from the transcript's tool call and result pairs. `PostToolUse` no longer records tool payloads in session state.
+- `SubagentStop` reads the subagent's own transcript and starts its wrapper span at the transcript's first entry; `SubagentStart` is no longer used.
+- `PreCompact` flushes the transcript. Compaction boundaries come from the transcript's `compact_boundary` entries, so no `PostCompact` hook is registered.
+- Hooks are async and silent. `Stop`, `PreCompact` and `SubagentStop` run only in full mode and start no process in facts mode.
+- Chat and tool spans carry `orq.conversation.event_id`, the transcript entry's `uuid` (the first chunk's for a streamed assistant message), so each event keeps a stable id across re-sends.
+- A `/rename` in Claude Code (the transcript's `custom-title` entries) or the title of a resumed session is sent as `orq.session.title` on the next chat span, or on the session root when the session ends first, so the thread takes Claude's own title.
+- `SessionEnd` sends the root from the totals the last `Stop` recorded and replays the transcript only when lines after it are still unsent, so the hook stays inside Claude Code's 1.5 s budget.
+- The root's `metadata.cwd` is the directory relative to the repository root, and `metadata.git.repo` is the origin URL without credentials; neither is an absolute path any more.
+- Chat spans carry `vcs.repository.url.full`, the origin URL without credentials, so the thread records its repository while the session runs.
+- Claude Code's own notes in the transcript (`isMeta` entries, such as the reminder a `/rename` adds) are sent with `orq.injected` on their text part and do not count as turns, so the thread view folds them with the other injected context.
+
+### Added
+- Facts mode (`ORQ_TRACE_MODE=facts`), an opt-out from event capture that sends only facts and links. Sessions that go through the orq AI Router stay in full mode: the plugin's events are the thread, and the router's calls attach to them.
+- Session facts and links as OTLP log records to `/v1/logs`, in both modes: `orq.conversation.session_fact` (`start`, `cwd`, `end`) from `SessionStart`, `CwdChanged` and `SessionEnd`, and `orq.conversation.link` (commit, push, pull request, ticket) from `PostToolUse` hooks filtered with `if` for `git commit`, `git push`, `gh pr create` and Linear MCP tools. No absolute paths, transcript paths, prompt or commit text are sent.
+- `SessionStart` and `CwdChanged` export `ORQ_THREAD_ID` through `CLAUDE_ENV_FILE`, and the plugin keeps `$(git rev-parse --git-dir)/orq-open-threads.json` current (`SessionStart`, `CwdChanged`, `SessionEnd`) so the orq CLI's git hooks can link commits to the open thread. The file names the session's orq CLI profile, never a key or an endpoint.
+- `UserPromptSubmit` and `Stop` refresh the session's `updated_at` in `orq-open-threads.json`, so the git hooks can tell an active session from an idle or crashed one. `UserPromptSubmit` no longer records turns; they come from the transcript.
+
+### Removed
+- `PostToolUse` on every tool, `PostToolUseFailure`, `SubagentStart` and `StopFailure` hooks. Turns, tool failures and tool results come from the transcript. The `claude_code.error.*` event spans are gone with `StopFailure`.
+
+### Upgrade note
+- Needs an orq backend that honours `orq.usage.input_includes_cache`; an older backend adds the cache to the input count a second time.
+- Needs an orq backend that reads the `orq.conversation.*` attributes and the `/v1/logs` facts; an older backend shows each chat span with only its new messages.
+
 ## [0.6.1] - 2026-10-24
 
 ### Changed
