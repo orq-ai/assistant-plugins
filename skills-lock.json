@@ -14,7 +14,7 @@
     "orq-analyze-traces": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "12ce492daf2c8fd4183dd04e5db16f1e120999402401bc04333b60496c078ebb"
+      "computedHash": "291dafce0fefd8751bc41132fb52a822062582abc8f6b9e8b1b90f729cfd2f61"
     },
     "orq-build-agent": {
       "source": "orq-ai/assistant-plugins",
@@ -59,7 +59,7 @@
     "orq-improve-agent": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "ab128508af98e429418677a5f4db1fad02d99588c3a9fc87f5d2fe90e3421894"
+      "computedHash": "31e618ef5812be2b92c6b36b6af4f45fb54dc8a1f7f04369ff65278bb86355de"
     },
     "orq-instrumentation-health": {
       "source": "orq-ai/assistant-plugins",
@@ -94,7 +94,7 @@
     "orq-recommend-evaluators": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "f29c54211575e799bbc9daad3f8df773387790ae4c1fb7a2795f19d81b304c99"
+      "computedHash": "bca4b55f5f58b4fe9c8e739074fdadcff8663d7ca04108605c7e345851a2eb0c"
     },
     "orq-red-team": {
       "source": "orq-ai/assistant-plugins",

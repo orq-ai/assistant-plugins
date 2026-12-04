@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.0] - 2026-12-04
+
+### Changed
+
+- `orq-analyze-traces`: `decide.py pick` draws the random picks first, uniformly from the whole window, then the flagged picks from the rest. It drew random picks from the window minus the flagged picks, which biased the only sample rates are counted from.
+- `orq-analyze-traces`: `decide.py read-rates` refuses when the random-picks file is missing or empty, or when any random pick has no label, so skipped picks (often the longest or broken traces) cannot leave the denominator. It reads `decide-runs/picks/random_ids.txt` by default, emits `read_rate_upper` and `rates_from: random_picks` in the shape the artifact uses, and shares its label loader with `agreement`.
+- `orq-analyze-traces`: the artifact marks its rate denominator with `rates_from: random_picks`. `orq-improve-agent` and `orq-recommend-evaluators` check that field to spot older files whose read rates divided by every trace read.
+- `orq-analyze-traces`: Phase 1 sizes the random picks from the smallest failure rate the user needs to see (about 3 ÷ that rate, default 50, which resolves about 6%) and adds failure-driven and outlier picks on top, instead of a fixed 50/30/20 split of 100. The artifact records `random_sized_for`.
+- `orq-analyze-traces`: the Phase 4 re-read runs in a subagent given only the final modes and trace ids. If it changes a mode, the user confirms again; the artifact body records what the user changed.
+- `orq-analyze-traces`: the window flag rate's interval is documented as two-sided (Wilson) and the read rate's bound as one-sided (exact), so a report names which one it quotes.
+
 ## [6.1.0] - 2026-12-04
 
 ### Added
