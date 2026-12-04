@@ -466,3 +466,50 @@ def test_flagged_reading_list_follows_current_window_order(run, capsys):
     d.cmd_rates(run)
     mode = json.loads(capsys.readouterr().out)["modes"]["bad"]
     assert mode["flagged_not_read"] == ["now_first", "old_first"]
+
+
+@pytest.mark.parametrize(
+    ("count", "n", "bound"),
+    [(0, 50, 0.0582), (1, 50, 0.0914), (2, 50, 0.1206), (0, 100, 0.0295), (50, 50, 1.0)],
+)
+def test_upper_bound_known_values(count, n, bound):
+    assert d.upper_bound(count, n) == pytest.approx(bound, abs=5e-4)
+    assert d.upper_bound(0, 0) is None
+
+
+def test_read_rates_count_random_picks_only(run, capsys, tmp_path):
+    # Two failure-driven picks are both failures; counting them would double the rate.
+    run.agent_labels.write_text(json.dumps({
+        "r1": "persona", "r2": "none", "r3": "none", "r4": "none",
+        "f1": "persona", "f2": "cutoff",
+    }))
+    run.random_ids = tmp_path / "random_ids.txt"
+    run.random_ids.write_text("r1\nr2\nr3\nr4\nr5\n")
+    d.cmd_read_rates(run)
+    report = json.loads(capsys.readouterr().out)
+    assert (report["read"], report["random"], report["failed"], report["random_failed"]) == (6, 4, 3, 1)
+    assert report["random_not_read"] == ["r5"]
+    persona, cutoff = report["modes"]["persona"], report["modes"]["cutoff"]
+    assert (persona["read_count"], persona["random_count"], persona["read_rate"]) == (2, 1, 0.25)
+    assert persona["upper_bound"] == pytest.approx(d.upper_bound(1, 4))
+    # Seen only in a failure-driven pick: found, but its rate is 0 of 4 with a wide bound, never a bare 0%.
+    assert (cutoff["read_count"], cutoff["random_count"], cutoff["read_rate"]) == (1, 0, 0.0)
+    assert cutoff["upper_bound"] == pytest.approx(0.5271, abs=5e-4)
+
+
+def test_read_rates_without_random_picks_has_no_rate(run, capsys, tmp_path):
+    run.agent_labels.write_text(json.dumps({"f1": "persona"}))
+    run.random_ids = tmp_path / "random_ids.txt"
+    run.random_ids.write_text("")
+    d.cmd_read_rates(run)
+    report = json.loads(capsys.readouterr().out)
+    assert report["modes"]["persona"]["read_rate"] is None
+    assert "warning" in report
+
+
+def test_read_rates_rejects_non_string_labels(run, tmp_path):
+    run.agent_labels.write_text(json.dumps({"r1": 1}))
+    run.random_ids = tmp_path / "random_ids.txt"
+    run.random_ids.write_text("r1\n")
+    with pytest.raises(SystemExit):
+        d.cmd_read_rates(run)
