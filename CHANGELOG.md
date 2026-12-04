@@ -9,13 +9,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `orq-analyze-traces`: `decide.py read-rates`, an offline subcommand that computes each mode's `read_rate` from the random picks only, with its exact 95% one-sided upper bound (`upper_bound`). It needs no API key and runs with or without window decisions.
-- `orq-analyze-traces`: Phase 3 asks the user to confirm the failure modes (merge, split, rename or drop; where unplaced traces belong) before counting. The artifact records `taxonomy_confirmed`; `false` means only the agent checked the modes.
+- `orq-analyze-traces`: `decide.py read-rates`, an offline subcommand that computes each mode's `read_rate` from the random picks only, with its exact 95% one-sided upper bound (`read_rate_upper`), in the shape the artifact uses. It needs no API key, runs with or without window decisions, and refuses when any random pick has no label.
+- `orq-analyze-traces`: Phase 3 asks the user to confirm the failure modes (merge, split, rename or drop; where unplaced traces belong) before counting, and again if the Phase 4 re-read changes a mode. The artifact records `taxonomy_confirmed` and what the user changed; `false` means only the agent checked the modes.
 
 ### Changed
 
 - `orq-analyze-traces`: `read_rate` is now over the random picks (`traces.random`), not over every trace read. Half of the reads are failure-driven or outlier picks, so the old denominator overstated every mode. Each mode now carries `read_count`, `random_count` and `read_rate_upper`, and every count is reported with its upper bound instead of as a bare rate. Phase 1 keeps the random picks in `random_ids.txt` and gives the rule of three (about 3/p random reads to see a mode at rate p) for sizing them.
-- `orq-analyze-traces`: Phase 4 step 16 re-reads each trace against the final taxonomy instead of relabelling from Phase 2 notes, which were written before later modes existed.
+- `orq-analyze-traces`: Phase 4 step 16 re-reads each trace against the final taxonomy instead of relabelling from Phase 2 notes, in a subagent that gets only the final modes and the trace ids.
+- `orq-analyze-traces`: `decide.py pick` draws the random picks first, uniformly from the whole window, then the flagged picks from the rest. It used to draw random picks from the window minus the flagged picks, which biased the only sample rates are counted from.
 - `orq-improve-agent` and `orq-recommend-evaluators`: warn when an artifact's `taxonomy_confirmed` is `false` or absent, and quote a read-based rate as a share of the random picks with its upper bound. Older artifacts without `read_rate_upper` are flagged as using the inflated denominator.
 
 ## [6.0.0] - 2026-12-02

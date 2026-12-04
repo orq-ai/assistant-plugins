@@ -53,7 +53,7 @@ What this skill leans on each for:
 - **NEVER** call `get-span` or `list-spans` without a `-j` projection. One trace's spans measured 115,868 bytes unprojected.
 - **ALWAYS** aim for 4–8 non-overlapping, actionable, observable failure modes.
 - **ALWAYS** mix trace sampling strategies: random (50%), failure-driven (30%), outlier (20%). With window decisions available, the failure-driven share comes from the selection pass (Phase 1); the random half stays random.
-- **ALWAYS** compute `read_rate` from the random picks only, and report every count with its 95% upper bound, never a bare rate. Failure-driven and outlier picks were chosen because they looked like trouble: they find modes, they do not count them.
+- **ALWAYS** compute `read_rate` from the random picks only, and report every count with its 95% upper bound, never a bare rate. Failure-driven and outlier picks find modes; they do not count them.
 - **ALWAYS** confirm the failure modes with the user before counting (Phase 3), or write `taxonomy_confirmed: false` when you cannot ask.
 - **NEVER** report a window flag rate for a mode that did not clear Phase 4 (10+ agent positives, recall 0.7+). A decision model that misses what you found on the traces you read misses it at scale too.
 - **ALWAYS** resolve trace field names at runtime from `list-fields` / `list-facets`, and fail loudly on a name that no longer resolves.
@@ -79,8 +79,8 @@ Agent Analysis Progress:
 - Every item in the Phase 0 relay list is either a measured value or named in `unobservable` with a reason
 - 50+ traces read with freeform annotations; 20+ bad traces annotated with specific failure descriptions
 - 4–8 non-overlapping, actionable failure modes defined with Pass/Fail criteria
-- The user confirmed the failure modes (`taxonomy_confirmed: true`), or the artifact says `false` because no one could be asked
-- Every `read_rate` comes from `read-rates` over the random picks, with its `read_rate_upper`
+- The user confirmed the final failure modes (`taxonomy_confirmed: true`, and the body says what they changed or "no changes"), or the artifact says `false` because no one could be asked
+- Every random pick was read and labelled, and every `read_rate` comes from `read-rates`
 - Taxonomy stable across 2+ coding rounds (no new categories emerging)
 - With decisions available: `agreement` and `rates` both ran (or `decisions` says which step was skipped and that the user agreed), every mode's agreement was shown to the user, every cleared mode has `rate_basis: window_flags`, every mode the window pass ran on has its `flagged` list, and the flag-rate caveat was stated; otherwise `decisions` says why not
 - `error-analysis-<key>-<timestamp>.md` written, its front matter parses, and its lead table alone is enough to decide what to do first
@@ -157,7 +157,7 @@ Reading finds the failure modes. It cannot look at every trace in a window of th
 | `label --search-body body.json --questions q.json --budget-usd <approved>` | one call per trace; stops starting calls at the budget; resumable (re-run the same command). `--trace-ids <file>` (one full id per line) labels a list instead | Phase 1, Phase 4 |
 | `pick --questions sel.json` | flagged traces plus a random slice to read; writes `decide-runs/picks/{flagged,random}_ids.txt` | Phase 1 |
 | `agreement --questions q.json --agent-labels coded.json` | per mode: recall, precision, kappa, by route and for the random picks; `clears: yes` or why not | Phase 4 |
-| `read-rates --agent-labels coded.json --random-ids random_ids.txt` | offline, no API call: per mode, the count over all traces read and over the random picks, `read_rate` from the random picks, and its 95% one-sided upper bound | Phase 4, with or without decisions |
+| `read-rates --agent-labels coded.json [--random-ids random_ids.txt]` | offline, no API call: per mode `read_count`, `random_count`, `read_rate` and `read_rate_upper`, ready to copy into the artifact. Reads `decide-runs/picks/random_ids.txt` unless `--random-ids` is given; refuses when a random pick has no label | Phase 4, with or without decisions |
 | `rates --questions q.json --read-ids read_ids.txt` | per mode: count, flag rate with a 95% interval, by route, and the newest 50 flagged traces nobody read; what could not be labelled, and why | Phase 4 |
 
 `--search-body` is the `traces search` body you build for Phase 1 (`trace-queries.md` §1): RFC3339 `from`/`to` and the target in `filters`. Pass the same `--short-model` / `--long-model` to every command of a pass, or none.
@@ -212,7 +212,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
    **Mix:** random (50%), failure-driven (30%), outlier (20%).
 
-   **Keep the random picks in `random_ids.txt`**, one full trace id per line. They are the only picks Phase 4 counts rates from; `pick` writes them to `decide-runs/picks/random_ids.txt`, otherwise write the file yourself as you draw them. Size the random share for the rarest mode you need a rate for: seeing a mode with true rate *p* at least once, with 95% probability, takes about 3/*p* random reads (the rule of three), so about 150 for a 2% mode. Below that, a zero count says little, which is why every count carries its upper bound.
+   **Keep the random picks in `random_ids.txt`**, one full trace id per line. They are the only picks Phase 4 counts rates from, so read and label every one of them: `read-rates` refuses to run otherwise, because the picks that get skipped (the longest, the broken) are the likeliest failures. `pick` draws them first, uniformly from the whole window, and writes `decide-runs/picks/random_ids.txt`; without decisions, draw them uniformly from the `traces search` results and write the file yourself. A pick you truly cannot read leaves the file, and the artifact body says which one and why. Size the random share for the rarest mode you need a rate for: seeing a mode with true rate *p* at least once, with 95% probability, takes about 3/*p* random reads (the rule of three), so about 150 for a 2% mode. Below that, a zero count says little, which is why every count carries its upper bound.
 
    **With decisions available, the failure-driven share comes from a selection pass over the whole window**, not from status filters alone. Status filters find loud failures; a wrong answer with `status=ok` needs someone to read the conversation, and a selection pass reads all of them.
 
@@ -269,15 +269,15 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     - merge, split, rename or drop any mode?
     - where do the unplaced traces belong?
 
-    Apply the answers before Phase 4 and before writing `modes.json`, then set `taxonomy_confirmed: true`. When you cannot ask (a non-interactive run, or the user skips the question), keep your taxonomy and write `taxonomy_confirmed: false`; `orq-recommend-evaluators` and `orq-improve-agent` warn on it.
+    Apply the answers before Phase 4 and before writing `modes.json`, then set `taxonomy_confirmed: true` and note in the artifact body what the user changed (or "no changes"). If the step 16 re-read later changes any mode, ask again before writing the artifact: the flag describes the modes the user saw. When you cannot ask (a non-interactive run, or the user skips the question), keep your taxonomy and write `taxonomy_confirmed: false`; `orq-recommend-evaluators` and `orq-improve-agent` warn on it.
 
     **With decisions available, turn the taxonomy into a questions file (`modes.json`).** Because the modes are non-overlapping, the natural form is one `choice` question whose `criteria` are the modes plus `none`, each described by its Fail definition. Use one `noul` question per mode instead when a mode is easier to ask on its own, and expect `rates` to report traces flagged for more than one mode. Keys and labels are the mode slugs you will use in the artifact.
 
 ### Phase 4: Quantify, Locate, and Classify
 
-16. **Re-read every trace you read and label it against the final taxonomy**, from the trace itself, not from your Phase 2 notes. Notes written before a mode existed cannot show it, so relabelling from them misses exactly the criteria drift this step is for. Write the labels as `coded.json`, `{trace_id: mode slug or "none"}`, full trace ids.
+16. **Re-read every trace you read and label it against the final taxonomy**, from the trace itself, not from your Phase 2 notes: notes written before a mode existed cannot show it. Hand the re-read to a subagent (`Task`) given only the final mode definitions and the trace ids, never your notes, and have it return `coded.json`, `{trace_id: mode slug or "none"}` with full trace ids. Without `Task`, re-open each trace before labelling it.
 
-    **Then compute rates from the random picks only:** `uv run <this skill's directory>/scripts/decide.py read-rates --agent-labels coded.json --random-ids random_ids.txt`. Per mode it gives `read_count` (all traces read: what you found), `random_count` and `read_rate` (random picks only: how common it is), and `upper_bound`, the 95% one-sided upper bound on the rate. Report every count with it: "0 of 40 random, up to 7.2%", "1 of 40 random (2.5%), up to 11.3%". Because modes are non-overlapping, the `read_count`s sum to `failed` and the `random_count`s to `random_failed`. A mode found only in failure-driven or outlier picks has a `read_rate` of 0 and a wide bound: it is real, its prevalence is unmeasured.
+    **Then compute rates from the random picks only:** `uv run <this skill's directory>/scripts/decide.py read-rates --agent-labels coded.json` (add `--random-ids random_ids.txt` when `pick` did not write it). Per mode it gives `read_count` (all traces read: what you found), `random_count` and `read_rate` (random picks only: how common it is), and `read_rate_upper`, the 95% one-sided upper bound on the rate. Report every count with it: "0 of 40 random, up to 7.2%", "1 of 40 random (2.5%), up to 11.3%". Because modes are non-overlapping, the `read_count`s sum to `failed` and the `random_count`s to `random_failed`. A mode found only in failure-driven or outlier picks has a `read_rate` of 0 and a wide bound: it is real, its prevalence is unmeasured.
 
     **Then, with decisions available, find each mode across the whole window.**
 
@@ -398,7 +398,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     - **`fix` is the only routing field.** Seven values, one taxonomy.
     - **`knob` + `current` + `suggest`** appear only on a `fix: config` mode, and only because you judged it.
     - **`caused_by` names the Phase 0 fact; `knob` names the fix.** Both are your judgement. Absent is the normal case.
-    - **`read_rate` is over the random picks (`traces.random`), never over `read`.** Half of `read` was chosen because it looked like trouble, so dividing by it overstates every mode. `read_count` is over all traces read and says what was found; `random_count` ÷ `traces.random` is the rate. Because modes are non-overlapping, `read_count`s sum to `failed` (here 10 + 6 + 4 = 20) and `random_count`s to `random_failed` (4 + 3 + 1 = 8). Quote a read-based rate with its `read_rate_upper`.
+    - **`read_rate` is over the random picks (`traces.random`), never over `read`.** `read_count` is over all traces read and says what was found; `random_count` ÷ `traces.random` is the rate. Because modes are non-overlapping, `read_count`s sum to `failed` (here 10 + 6 + 4 = 20) and `random_count`s to `random_failed` (4 + 3 + 1 = 8). Quote a read-based rate with its `read_rate_upper`.
     - **`taxonomy_confirmed`** is `true` only when the user answered the Phase 3 confirmation. `false` means only the agent checked the modes; consumers say so before acting on them.
     - **`rate` is the best available number, and `rate_basis` says which.** On a mode that cleared Phase 4 it is the window flag rate (`rate_basis: window_flags`): the share of labelled traces the model flagged, not a corrected failure rate, with `window_flags.agreement` as the evidence it rests on. Otherwise it equals `read_rate` (`rate_basis: read`: random picks only). Quote `rate` with its basis; window flag rates do not obey the sum rule. With `decisions: unavailable` or `declined`, every mode is `read` and `traces.labelled` is absent.
     - **`flagged` is a reading list, not evidence.** It holds full ids of traces the model flagged and nobody read. Never move them into `evidence` or `passing` unread; those stay what a person confirmed.
@@ -435,7 +435,6 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 | Coding six symptoms of one config cause | Attribute the cluster to the knob — that is what Phase 0 is for |
 | Using Likert scales for annotation | Binary pass/fail per specific failure mode |
 | Freezing the taxonomy too early | Keep iterating until a round adds nothing |
-| Dividing mode counts by every trace read | Rates come from the random picks only; failure-driven picks inflate them |
 | Relabelling from early notes in Phase 4 | Re-read each trace against the final modes |
 | Excluding domain experts from analysis | The person who knows "good output" best should do the analysis |
 | Unrepresentative trace sample | Sample across time, features, user types, difficulty |
