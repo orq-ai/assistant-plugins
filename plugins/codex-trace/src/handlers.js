@@ -7,7 +7,6 @@ import {
   bashOutput,
   commandMatchesKind,
   commitShortShas,
-  gitCommandFailed,
   isLinearTool,
   linearTicketIds,
   pullRequestUrl,
@@ -19,6 +18,13 @@ import { pruneStaleFiles } from "./state.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const NEW_SESSION_SOURCES = new Set(["startup", "resume", "clear", "fork"]);
+// Codex hands PostToolUse only the command's output, with no exit code, so a
+// failed push is recognised by git's own failure lines.
+const GIT_FAILURE_LINE = /^(?:fatal|error): /m;
+
+function gitCommandFailed(output) {
+  return GIT_FAILURE_LINE.test(output);
+}
 
 function warnFailure(action, err) {
   process.stderr.write(`[orq-trace] WARN: ${action} failed: ${err?.message || err}\n`);
