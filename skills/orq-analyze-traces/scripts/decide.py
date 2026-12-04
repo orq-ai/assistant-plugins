@@ -798,6 +798,55 @@ def cmd_rates(args: argparse.Namespace) -> None:
     print(json.dumps(report, indent=2))
 
 
+def upper_bound(count: int, n: int, alpha: float = 0.05) -> float | None:
+    """Exact (Clopper-Pearson) one-sided 95% upper bound of a share: the highest true rate that still gives `count`
+    or fewer of `n` at least 5% of the time. 0 of 50 gives 0.0582, 1 of 50 gives 0.0914."""
+    if not n:
+        return None
+    if count >= n:
+        return 1.0
+    lo, hi = count / n, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        tail = sum(math.comb(n, i) * mid**i * (1 - mid) ** (n - i) for i in range(count + 1))
+        lo, hi = (mid, hi) if tail > alpha else (lo, mid)
+    return round(hi, 4)
+
+
+def cmd_read_rates(args: argparse.Namespace) -> None:
+    """Per-mode rates over the random picks only. Failure-driven and outlier picks were chosen because they looked
+    like trouble, so counting them in the denominator overstates every mode; they find modes, they do not count them.
+    Offline: reads the analyst's labels, calls nothing."""
+    agent = json.loads(args.agent_labels.read_text(encoding='utf-8-sig'))
+    random_ids = set(read_ids(args.random_ids))
+    unknown = {k: v for k, v in agent.items() if not isinstance(v, str) or not v}
+    if unknown:
+        fail(f'agent labels must be a mode slug or "none": {json.dumps(unknown)[:200]}')
+    random_read = [trace_id for trace_id in agent if trace_id in random_ids]
+    n = len(random_read)
+    modes = sorted({mode for mode in agent.values() if mode != 'none'})
+    report: dict[str, Any] = {
+        'read': len(agent),
+        'random': n,
+        'failed': sum(mode != 'none' for mode in agent.values()),
+        'random_failed': sum(agent[trace_id] != 'none' for trace_id in random_read),
+        # Random picks with no label: they were drawn but not read, and are left out of the denominator.
+        'random_not_read': sorted(random_ids - set(agent)),
+        'modes': {},
+    }
+    if not n:
+        report['warning'] = 'no random picks among the traces read: no mode has a measured rate'
+    for mode in modes:
+        count = sum(agent[trace_id] == mode for trace_id in random_read)
+        report['modes'][mode] = {
+            'read_count': sum(label == mode for label in agent.values()),
+            'random_count': count,
+            'read_rate': round(count / n, 4) if n else None,
+            'upper_bound': upper_bound(count, n),
+        }
+    print(json.dumps(report, indent=2))
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -842,6 +891,9 @@ def main() -> None:
     p = sub.add_parser('rates')
     run(p)
     p.add_argument('--read-ids', type=Path, help='traces already read, left out of the flagged lists')
+    p = sub.add_parser('read-rates')
+    p.add_argument('--agent-labels', type=Path, required=True, help='{trace_id: mode slug or "none"}, traces read')
+    p.add_argument('--random-ids', type=Path, required=True, help='one id per line: the random picks')
 
     args = parser.parse_args()
     for key in ('concurrency', 'sample', 'max_traces'):
@@ -851,7 +903,9 @@ def main() -> None:
     if args.command in handlers:
         asyncio.run(handlers[args.command](args))
     else:
-        {'pick': cmd_pick, 'agreement': cmd_agreement, 'rates': cmd_rates}[args.command](args)
+        {'pick': cmd_pick, 'agreement': cmd_agreement, 'rates': cmd_rates, 'read-rates': cmd_read_rates}[
+            args.command
+        ](args)
 
 
 if __name__ == '__main__':
