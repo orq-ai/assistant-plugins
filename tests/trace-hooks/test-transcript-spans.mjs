@@ -229,6 +229,35 @@ await test("chat span: tool_call and tool_call_response pair on the tool_use id"
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
+// --- Secrets in a tool call and its result never reach a span ---
+await test("redaction: a key in tool input and tool output is [REDACTED] in every span", async () => {
+  // Built from parts so the literal never appears in the source.
+  const fakeKey = ["sk", "-abc123", "def456", "ghi789", "jkl012"].join("");
+  const dir = makeTempDir();
+  seedSession(dir, "sess-redact");
+  const lines = transcriptLines();
+  lines[1].message.content[1].input = {
+    command: `curl -H 'Authorization: Bearer ${fakeKey}' https://api.example.com`,
+  };
+  lines[3].message.content[0].content = [{ type: "text", text: `leaked: ${fakeKey}` }];
+  const transcript = writeTranscript(dir, lines);
+
+  const res = await runHook(stopHook, { session_id: "sess-redact", transcript_path: transcript }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const spans = sentSpans();
+  assert.ok(spans.some((span) => span.name.startsWith("chat ")), "expected chat spans");
+  assert.ok(
+    spans.some((span) => attrValue(span, "gen_ai.tool.call.arguments") !== undefined),
+    "expected a tool span",
+  );
+  const sent = JSON.stringify(captured);
+  assert.ok(!sent.includes(fakeKey), "the key must not appear in any sent payload");
+  assert.ok(sent.includes("[REDACTED]"), "the redaction marker should be sent instead");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
 // --- Test 2: the call is sent before the span that carries its result ---
 await test("chat span: the tool_call is sent before its tool_call_response", async () => {
   const dir = makeTempDir();
