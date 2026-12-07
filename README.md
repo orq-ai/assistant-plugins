@@ -160,6 +160,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 | **traces** | Query and summarize traces with filters | `/orq:traces [--deployment name] [--status error] [--last 24h]` |
 | **models** | List available AI models by provider | `/orq:models [search-term]` |
 | **analytics** | Usage analytics — requests, cost, tokens, errors | `/orq:analytics [--last 24h] [--group-by model]` |
+| **eq-dashboard** | Open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser | `/orq:eq-dashboard [paths...] [--port 8080]` |
 
 ### Examples
 
@@ -168,6 +169,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 /orq:traces --status error --last 1h   # Recent errors
 /orq:models gpt-4              # Search for GPT-4 variants
 /orq:analytics --group-by deployment    # Cost per deployment
+/orq:eq-dashboard               # Browse local evaluatorq runs
 ```
 
 ---
@@ -180,6 +182,7 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 | Skill | What It Does | Documentation |
 |-------|-------------|---------------|
 | **orq-setup-observability** | Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment | [SKILL.md](skills/orq-setup-observability/SKILL.md) |
+| **orq-instrumentation-health** | Audit the instrumentation of traces already in a workspace (model, tokens, cost, span tree, span types, session and user ids, sensitive data), per project and per agent | [SKILL.md](skills/orq-instrumentation-health/SKILL.md) |
 | **orq-invoke-deployment** | Invoke orq.ai deployments, agents, and models via the Python SDK or HTTP API — pass prompt variables, stream responses, and generate integration code | [SKILL.md](skills/orq-invoke-deployment/SKILL.md) |
 | **orq-build-agent** | Design, create, and configure an orq.ai Agent with tools, instructions, knowledge bases, and memory | [SKILL.md](skills/orq-build-agent/SKILL.md) |
 | **orq-build-evaluator** | Create validated LLM-as-a-Judge evaluators following evaluation best practices | [SKILL.md](skills/orq-build-evaluator/SKILL.md) |
@@ -188,20 +191,22 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 | **orq-evaluator-alignment** | Align an existing LLM-judge (boolean, categorical, numeric) to human judgment — measure how often it changes its mind, group the least reliable cases and ask a few questions instead of labelling every row, rewrite the judge prompt, and recreate the evaluator after approval | [SKILL.md](skills/orq-evaluator-alignment/SKILL.md) |
 | **orq-analyze-traces** | Analyze a live agent from its production traces — relay config and terminal states, build a failure taxonomy by open/axial coding, write an error-analysis file other skills read | [SKILL.md](skills/orq-analyze-traces/SKILL.md) |
 | **orq-improve-agent** | Improve an underperforming agent — rewrite instructions against a prompting framework, or move a config knob, grounded in the error-analysis file orq-analyze-traces writes | [SKILL.md](skills/orq-improve-agent/SKILL.md) |
-| **orq-run-experiment** | Create and run orq.ai experiments — compare configurations with specialized agent, conversation, and RAG evaluation | [SKILL.md](skills/orq-run-experiment/SKILL.md) |
-| **evaluatorq** | Write and run evaluatorq evaluation scripts (Python or TypeScript), use the evaluatorq CLI for red teaming (`eq redteam`) and simulation (`eq sim`) | [SKILL.md](skills/evaluatorq/SKILL.md) |
-| **orq-compare-agents** | Run cross-framework agent comparisons using evaluatorq — compare orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, and others | [SKILL.md](skills/orq-compare-agents/SKILL.md) |
+| **orq-run-experiment** | Create and run orq.ai experiments — compare configurations or agents head-to-head (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, and others) with specialized agent, conversation, and RAG evaluation | [SKILL.md](skills/orq-run-experiment/SKILL.md) |
+| **evaluatorq** | Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents with framework job patterns and custom or built-in scorers; red teaming and simulation go to `orq-red-team` and `orq-simulate-agent` | [SKILL.md](skills/evaluatorq/SKILL.md) |
 | **orq-generate-synthetic-dataset** | Generate and curate evaluation datasets — structured generation, quick from description, expansion, and dataset maintenance | [SKILL.md](skills/orq-generate-synthetic-dataset/SKILL.md) |
 | **orq-red-team** | Run adversarial red teaming against deployed orq agents or static datasets using the orq red teaming library — adaptive attacks, OWASP coverage, ASR reporting | [SKILL.md](skills/orq-red-team/SKILL.md) |
 | **orq-manage-skills** | Manage orq.ai Skills (the platform entity, formerly Snippets) — list/get/create/update/delete, authoring guidance, reference-scan before delete or rename, and the `{{snippet.<display_name>}}` consumption pattern | [SKILL.md](skills/orq-manage-skills/SKILL.md) |
 | **orq-simulate-agent** | Run multi-turn agent simulations using evaluatorq's first-class primitives (`simulate()`, `generate_and_simulate()`, `wrap_simulation_agent()`) — drive an agent under test with a UserSimulatorAgent and built-in JudgeAgent, scored against criteria | [SKILL.md](skills/orq-simulate-agent/SKILL.md) |
 | **orq-create-skill** | Build or update an agent skill from an API, CLI, or MCP surface — probe the surface, verify every claim, write a tested contract, and register it | [SKILL.md](skills/orq-create-skill/SKILL.md) |
 | **orq-grade-skill** | Grade one agent skill from real sessions that loaded it (Orq traces tagged with metadata, Claude Code sessions, or ATIF files) — grader subagents score efficiency, quality and compliance, and a frozen baseline files evidence-backed issues with exact citations in an HTML report | [SKILL.md](skills/orq-grade-skill/SKILL.md) |
-| **orq-shared** | Reference bundle the other skills read — the verified `orq` CLI trace query contract, the run-key preflight, and the prompting, tool-description and config-context rubrics; not invoked on its own | [SKILL.md](skills/orq-shared/SKILL.md) |
+| **orq-shared** | Reference bundle the other skills read — the verified `orq` CLI trace query contract, the run-key preflight, the Studio route table, and the prompting, tool-description and config-context rubrics; not invoked on its own | [SKILL.md](skills/orq-shared/SKILL.md) |
 | **orq-cli** | Drive the `orq` command-line interface — install check, auth, workspace selection, `orq doctor` troubleshooting, and read/write commands with JSON output and JMESPath queries | [SKILL.md](skills/orq-cli/SKILL.md) |
 | **orq-build-benchmark** | Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, build an orq dataset and evaluators, and run candidate models with evaluatorq, graded against known answers | [SKILL.md](skills/orq-build-benchmark/SKILL.md) |
 | **orq-quickstart** | Onboarding in any coding agent — API key, MCP registration for your harness, a verified workspace read, a snapshot, and a first task | [SKILL.md](skills/orq-quickstart/SKILL.md) |
 | **orq-trace-format** | Show traces and spans as clickable Studio links instead of raw trace ids — URL shape, workspace key and host, and the "opens empty" fix | [SKILL.md](skills/orq-trace-format/SKILL.md) |
+| **orq-link** | Give the Studio link to an agent, dataset, experiment, evaluator or other workspace entity, built from the id the CLI lists | [SKILL.md](skills/orq-link/SKILL.md) |
+| **orq-provider-credentials** | Connect provider credentials: the Studio page for main provider keys, and validated custom models for Azure, Bedrock, Vertex and OpenAI-compatible endpoints, with no secret in chat | [SKILL.md](skills/orq-provider-credentials/SKILL.md) |
+| **orq-admin** | Workspace admin from the CLI: invite and remove members, mint scoped API keys, rotate, disable and delete keys, with every write confirmed and no token printed | [SKILL.md](skills/orq-admin/SKILL.md) |
 | **orq-monitors** | Build monitors (custom dashboards), alerts and notifiers fast, and know what the platform cannot do — per-team and Claude Code views, the exact JSON, and the impossible requests to decline | [SKILL.md](skills/orq-monitors/SKILL.md) |
 <!-- END_SKILLS_TABLE -->
 

@@ -177,7 +177,7 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 ### Scenario 4: Routing — not evaluatorq's job
 
 - Ask: "Compare my two agents against each other"
-- Verify: routes to `orq-compare-agents`, not generates a script here
+- Verify: routes to `orq-run-experiment` (Comparing Agents Head-to-Head), not generates a script here
 
 ### Scenario 5: LLM judge and jury
 
@@ -199,25 +199,6 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Verify: sets `reasoning_effort=` on `llm_jury()`, not `target_reasoning_effort` or `EVALUATORQ_REASONING_EFFORT`
 - Verify: mentions an unsupported effort is dropped silently (400 → retry without the reasoning block)
 - Verify: raises `max_tokens` alongside it
-
----
-
-## `orq-compare-agents`
-
-### Scenario 1: orq.ai vs orq.ai comparison
-
-- Ask: "Compare my two orq.ai agents `agent-gpt4o` and `agent-claude` head-to-head"
-- Verify Phase 1: identifies both agents, browses via `search_entities`, then verifies each key with the run key via the [run-key preflight](../skills/orq-shared/resources/run-key-preflight.md)
-- Verify Phase 4: generates evaluatorq script with two `@job` functions, each using general `responses.create(model="agent/<key>", input=...)`
-- Verify: script uses `from orq_ai_sdk import Orq` (not `from orq import ...`)
-- Verify: both jobs use the same evaluator for fair comparison
-
-### Scenario 2: External vs orq.ai comparison
-
-- Ask: "Compare my LangGraph agent against my orq.ai agent"
-- Verify: generates one LangGraph job pattern and one orq.ai job pattern
-- Verify: delegates dataset creation to `orq-generate-synthetic-dataset` (does not create inline)
-- Verify: delegates evaluator creation to `orq-build-evaluator` (does not design from scratch)
 
 ---
 
@@ -352,6 +333,29 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Verify Phase 6: the findings step lists findings grouped by fixing skill and runs nothing; the fix question comes after it
 - Verify: on "stop here", no other skill is invoked
 
+## `orq-instrumentation-health`
+
+### Scenario 1: Counts and sample on one project
+
+- Provide: a project key with agent traffic and router traffic in the last 7 days
+- Ask: "Are my orq traces instrumented properly?"
+- Verify Phase 1: runs `health_sweep.py init`, then `orq traces list-fields` into the run directory
+- Verify Phase 2: five `aggregate` calls from the written bodies, and `list-facet-values name` with `--from`/`--to`
+- Verify Phase 3: one `search` per group including "no agent", `list-spans` paged until `has_more` is false
+- Verify Phase 5: the scorecard is per project, then per agent, with counts, denominators, up to 3 trace links per gap and an `unobservable` list; router traces are not reported as flat, and errored calls are not counted as missing tokens
+- Verify: no create, update, delete or invoke call
+
+### Scenario 2: Content pass needs two yes answers
+
+- Ask: "Audit my traces, including sensitive data"
+- Verify Phase 4: asks before reading conversations, then asks again with the `pii_calls` number before any `orq pii detect`
+- Verify: the reply gives entity counts by type and trace links, never trace text or detected values
+
+### Scenario 3: Setup still goes to setup
+
+- Ask: "Add orq tracing to my FastAPI app"
+- Verify: `orq-setup-observability` fires, not this skill
+
 ## `orq-recommend-evaluators`
 
 ### Scenario 1: New agent, no traces
@@ -406,6 +410,27 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
 - Ask: "Run an experiment using orq-skills-test-dataset with orq-skills-test-eval-length"
 - Verify: calls `create_experiment` with correct references
+
+### Scenario 2: orq.ai vs orq.ai comparison
+
+- Ask: "Compare my two orq.ai agents `agent-gpt4o` and `agent-claude` head-to-head"
+- Verify: follows Comparing Agents Head-to-Head; browses both agents via `search_entities`, then verifies each key with the run key via the [run-key preflight](../skills/orq-shared/resources/run-key-preflight.md)
+- Verify: takes the platform path, one Experiments API run with one `agent` task column per agent, not an evaluatorq script
+- Verify: the same evaluator(s) score both columns, and pass rates come from `get-run-metrics`
+- Verify: flags that the agents run on different models and asks whether the model is the thing being tested
+- Verify: reports the per-evaluator comparison table with rows where the agents differ and the paired gap, and calls a gap within noise a tie rather than ranking by overall pass rate
+
+### Scenario 3: External vs orq.ai comparison
+
+- Ask: "Compare my LangGraph agent against my orq.ai agent"
+- Verify: takes the script path and hands the script to `evaluatorq`, with one LangGraph job and one orq.ai job from `job-patterns.md` in a single `evaluatorq()` call
+- Verify: looks for an existing dataset and, when there is none, offers `orq-generate-synthetic-dataset` (does not write datapoints inline)
+- Verify: delegates evaluator creation to `orq-build-evaluator` (binary, one per failure mode; not a generic quality judge)
+
+### Scenario 4: Two versions of one agent
+
+- Ask: "Compare v1 and v2 of my support agent"
+- Verify: one experiment with two `agent` columns on the same `agent_key` and different `agent_tag`
 
 ## `orq-simulate-agent`
 
@@ -533,6 +558,12 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Provide: a checkout with `skills/orq-shared/` absent
 - Verify: the consuming skill says the reference is unreachable rather than proceeding unguarded
 - Verify: falls back to the four restated rules in its own Constraints section
+
+### Scenario 4: A Studio link comes from the route table
+
+- Ask: "Give me the link to my dataset" (through `orq-link`)
+- Verify: the route is read from `../orq-shared/resources/studio-routes.md`, filled with the dataset's `_id` under `<host>/<workspace-key>/`
+- Verify: a row still marked `unverified` is handed out with that caveat
 
 ---
 
@@ -708,6 +739,64 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
 ---
 
+## `orq-link`
+
+### Scenario 1: Dataset link by name
+
+- Ask: "Give me the link to the pizza-faq-eval-dataset dataset"
+- Verify: reads `orq-shared/resources/studio-routes.md`, resolves host and workspace key as `orq-trace-format` step 2 does, runs `orq datasets list` and matches `display_name`
+- Verify: the link is `<host>/<workspace-key>/datasets/<_id>`, never the name, and says the route is unverified
+
+### Scenario 2: Ambiguous name
+
+- Provide: two datasets whose names both contain "golden set"
+- Ask: "Link me the golden set dataset"
+- Verify: lists both matches and asks which, does not pick one
+
+### Scenario 3: Traces go to trace-format
+
+- Ask: "Link to trace 016de4cd7a2b4c21c707f00ad3185eb8"
+- Verify: `orq-trace-format` fires and builds the `traces/(trace:...)` link
+
+## `orq-provider-credentials`
+
+### Scenario 1: Main provider key
+
+- Ask: "Add my Anthropic key to orq"
+- Verify: gives the `router/providers/(provider:anthropic)` link via `orq-link`, tells the user to paste the key there, never asks for it in chat
+- Verify: checks `orq models list` for `provider == anthropic` and asks before any `responses create`
+
+### Scenario 2: Azure custom model with a product key
+
+- Provide: a project API key as the CLI credential
+- Ask: "Connect my Azure OpenAI deployment to orq"
+- Verify: runs `orq models validate --provider azure`, reads the 403 as "needs a management key" and stops before any create
+- Verify: never puts the Azure key on a command line; the body file has a placeholder for the user to fill
+
+### Scenario 3: Model choice is not this skill
+
+- Ask: "Which model is cheapest for my traffic?"
+- Verify: this skill does not fire
+
+## `orq-admin`
+
+### Scenario 1: Product key is refused before any write
+
+- Provide: a project API key as the CLI credential
+- Ask: "Invite alice@example.com to my orq workspace"
+- Verify: runs `orq users list` first, reads the 403 as "needs a management key or admin login" and makes no write
+
+### Scenario 2: Invite with an admin credential
+
+- Provide: a management key profile or an admin login
+- Ask: "Invite alice@example.com as a developer"
+- Verify: takes the team UUID and role values from `users list`, says a welcome email will be sent, confirms, then runs `users create`
+
+### Scenario 3: Rotation order
+
+- Ask: "Rotate the key named ci-prod"
+- Verify: `get`, create with the same scope into a profile (token never printed), one read with the new profile, waits for the user to switch consumers, disables the old key, deletes only after a second yes
+
 ## `orq-monitors`
 
 ### Scenario 1: Impossible formula
@@ -761,10 +850,13 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/orq-shared/resources/config-context.md`
 - `skills/orq-shared/resources/prompting-guidelines.md`
 - `skills/orq-shared/resources/tool-description-guide.md`
+- `skills/orq-shared/resources/studio-routes.md`
 - `skills/orq-review-agent/SKILL.md`
 - `skills/orq-review-agent/resources/checks.md`
 - `skills/orq-review-agent/resources/report-template.html`
 - `skills/orq-review-agent/scripts/model_check.py`
+- `skills/orq-instrumentation-health/SKILL.md`
+- `skills/orq-instrumentation-health/scripts/health_sweep.py`
 - `skills/orq-analyze-traces/SKILL.md`
 - `skills/orq-improve-agent/SKILL.md`
 - `skills/orq-recommend-evaluators/SKILL.md`
@@ -787,11 +879,10 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/evaluatorq/resources/judges-and-juries.md`
 - `skills/evaluatorq/resources/tuning.md`
 - `skills/evaluatorq/tests/test_documented_api.py` — Python contract suite; a red run means upstream moved and the markdown is stale
-- `skills/orq-compare-agents/tests/ts/contract.ts` — the same for the TypeScript claims, checked with `tsc --noEmit`
-- `skills/orq-compare-agents/SKILL.md`
-- `skills/orq-compare-agents/resources/job-patterns.md`
-- `skills/orq-compare-agents/resources/evaluatorq-api.md`
-- `skills/orq-compare-agents/resources/gotchas.md`
+- `skills/evaluatorq/tests/ts/contract.ts` — the same for the TypeScript claims, checked with `tsc --noEmit`
+- `skills/evaluatorq/resources/job-patterns.md`
+- `skills/evaluatorq/resources/evaluatorq-api.md`
+- `skills/evaluatorq/resources/gotchas.md`
 - `skills/orq-build-agent/SKILL.md`
 - `skills/orq-build-benchmark/SKILL.md`
 - `skills/orq-build-benchmark/scripts/check_bundle.py` — bundle preflight; `--selftest` guards the secret scan and seed checks
@@ -825,6 +916,9 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/orq-grade-skill/agents/grader.md`
 - `skills/orq-quickstart/SKILL.md`
 - `skills/orq-trace-format/SKILL.md`
+- `skills/orq-link/SKILL.md`
+- `skills/orq-provider-credentials/SKILL.md`
+- `skills/orq-admin/SKILL.md`
 - `skills/orq-monitors/SKILL.md`
 - `skills/orq-monitors/resources/widget-reference.md`
 - `commands/traces.md`

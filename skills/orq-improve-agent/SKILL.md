@@ -142,7 +142,9 @@ A contradiction found here is a **`fix: config` finding already**. Take it strai
 
    **Check `unobservable` before claiming anything about what the analysis covered.**
 
-   **Quote each mode's `rate` with its `rate_basis`.** `window_flags` means the share of every trace in the window that a decision model flagged ("9.4% flagged of 3,390"), not a corrected failure rate; `read` means the share of the traces the analyst read ("12.5% of 80 read"). A mode's `flagged` list holds traces the model flagged and nobody read: open a few to find more failing examples to write the fix against, but never put them in the regression set unread.
+   **Check `taxonomy_confirmed`.** When it is `false` or absent, say before routing that no person confirmed these failure modes, only the agent that coded them, and offer to confirm them now. A wrong mode turns into a wrong fix.
+
+   **Quote each mode's `rate` with its `rate_basis`.** `window_flags` means the share of every trace in the window that a decision model flagged ("9.4% flagged of 3,390"), not a corrected failure rate; `read` means the share of the analyst's random picks ("4 of 40 random reads, up to 21%"); quote it with `read_rate_upper`. When `rates_from` is not `random_picks`, the file predates that change and divided by every trace read, which overstates the rate: say so. A mode's `flagged` list holds traces the model flagged and nobody read: open a few to find more failing examples to write the fix against, but never put them in the regression set unread.
 
 2. **No artifact, the user has traces** → recommend `orq-analyze-traces` first. **Do not silently re-run a mini error analysis inline.**
 
@@ -257,6 +259,8 @@ Always close here. A config change is at least as capable of regressing quality 
 orq datasets create  →  create-datapoint (batched, ≤100 per call)
                      →  create_experiment with task.type: agent + agent_key + evaluators[]
 ```
+
+For a regression check that will be re-run after each fix, the Experiments API in [experiments-api.md](../orq-shared/resources/experiments-api.md) does the last step instead, with no copy of the agent: every applied change publishes a new version (Phase 4 step 3), and an agent task column can pin one with `agent_tag`. Take the version `orq agents retrieve` reported before the write and the new version from step 4, and add two agent task columns with the same `agent_key`, one per version (for example `"agent_tag": "1.0.0"` and `"agent_tag": "1.0.1"`), in one run, since `baseline_run_id` deltas do not work across runs for agent columns. Create a new experiment for each check rather than a new run: a new run copies the agent to a suffixed key with no versions, so tagged columns fail there (experiments-api.md step 2).
 
 `orq-run-experiment` owns dataset selection and materialises this; this skill supplies the ids and does not build datasets.
 

@@ -50,7 +50,7 @@ You are an **orq.ai dataset engineer**. Your job is to generate high-quality, di
 
 - **Have real production traces?** → Use `orq-analyze-traces` to work with real data first
 - **Need to build an evaluator?** → Use `orq-build-evaluator`
-- **Want to run an experiment?** → Use `orq-run-experiment` (but create the dataset first)
+- **Want to run an experiment?** → Use `orq-run-experiment`, which offers this skill itself when no dataset exists (create the dataset first when you already know you need one)
 - **Need to optimize a prompt?** → Use `orq-improve-agent`
 
 ## Workflow Checklist

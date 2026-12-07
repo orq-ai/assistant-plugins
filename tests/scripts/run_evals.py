@@ -606,9 +606,12 @@ def _recover_max_turns(agent: AgentName, stdout: str) -> dict[str, Any] | None:
     """Tool calls from a run that stopped at its turn cap; None for any other failure."""
     events = coding_agent.parse_jsonl(stdout)
     if agent == "claude":
-        result = next((e for e in reversed(events) if e.get("type") == "result"), None)
-        if not result or result.get("subtype") != "error_max_turns":
+        # A background subagent can wake the session after the cap and append a second,
+        # successful result (RES-2005): find the cap anywhere and score only what came before it.
+        cap = next((i for i, e in enumerate(events) if e.get("type") == "result" and e.get("subtype") == "error_max_turns"), None)
+        if cap is None:
             return None
+        events = events[: cap + 1]
     elif not OPENCODE_STEP_CAP_REJECTED.search(_opencode_error(stdout) or ""):
         return None
     turn = coding_agent.parse_events(agent, events)
