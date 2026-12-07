@@ -53,9 +53,9 @@ export function stripUrlCredentials(raw) {
     try {
       const url = new URL(value);
       if (url.protocol === "file:") return null;
-      url.username = "";
-      url.password = "";
-      return url.toString().replace(/\/$/, "");
+      // Rebuilt from the parts that name the repository: user info, query and
+      // fragment can all carry a token.
+      return `${url.protocol}//${url.host}${url.pathname}`.replace(/\/$/, "");
     } catch {
       return null;
     }
