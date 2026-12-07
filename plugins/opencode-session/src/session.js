@@ -104,13 +104,16 @@ async function startSession(ctx) {
     const previous = sessions.get(sessionId);
     const gitDir = getGitDirectory(cwd);
     sessions.set(sessionId, { cwd, gitDir });
-    if (previous?.gitDir && previous.gitDir !== gitDir) {
-      await removeActiveThread(previous.gitDir, sessionId);
-    }
-    if (gitDir) await addActiveThread(gitDir, sessionId);
+    // A file we cannot update must not stop the session's facts from going out.
+    await safely("registering the open session", async () => {
+      if (previous?.gitDir && previous.gitDir !== gitDir) {
+        await removeActiveThread(previous.gitDir, sessionId);
+      }
+      if (gitDir) await addActiveThread(gitDir, sessionId);
+    });
     if (abort.signal.aborted && gitDir) {
       sessions.delete(sessionId);
-      await removeActiveThread(gitDir, sessionId);
+      await safely("removing the open session", () => removeActiveThread(gitDir, sessionId));
     }
   }
 

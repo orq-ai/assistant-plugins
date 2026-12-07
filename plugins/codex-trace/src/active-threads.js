@@ -12,16 +12,27 @@ function activeFilePath(gitDir) {
   return path.join(gitDir, ACTIVE_FILE_NAME);
 }
 
+// Only a missing or empty file reads as no threads. Anything else we cannot
+// read is left alone: rewriting it would drop other sessions or a newer schema.
 async function readActiveThreads(file) {
+  let raw;
   try {
-    const data = JSON.parse(await fs.readFile(file, "utf8"));
-    if (data?.version === 1 && data.threads && typeof data.threads === "object") {
-      return data.threads;
-    }
-  } catch {
-    return {};
+    raw = await fs.readFile(file, "utf8");
+  } catch (err) {
+    if (err?.code === "ENOENT") return {};
+    throw err;
   }
-  return {};
+  if (!raw.trim()) return {};
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error(`${ACTIVE_FILE_NAME} is not valid JSON; leaving it unchanged`);
+  }
+  if (data?.version !== 1 || !data.threads || typeof data.threads !== "object") {
+    throw new Error(`${ACTIVE_FILE_NAME} has an unsupported format; leaving it unchanged`);
+  }
+  return data.threads;
 }
 
 function pruneStaleThreads(threads, nowMs) {
