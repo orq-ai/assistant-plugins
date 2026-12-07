@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.2.1] - 2026-12-07
+## [6.2.2] - 2026-12-07
 
 ### Fixed
 
@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations, and says `orq traces create` and `orq traces delete` are their deprecated aliases.
 - `orq-create-skill`: the unknown-subcommand example says `orq` exited 0 only before 12.
 - `tests/factual`: a `cli_exit_code` check runs an `orq` invocation under an empty `HOME` and compares its exit code, with rows for an unknown subcommand, an unknown flag, a bad flag value, `--version -o json`, a delete refused without `--force`, the renamed `auth list-profiles` and a missing positional argument (exit 1). None of them sends a request.
+
+## [6.2.1] - 2026-12-07
+
+### Changed
+
+- `orq-cli`: documents session capture. The `otel` capability of `orq connect` replaces the `tracing` capability the skill still called unimplemented, and `resources/coding-agents.md` gains a section on the trace plugins per agent, `orq launch --capture` and `--no-link-commits`, and the `orq threads git` hooks that link commits to coding threads. The parts that arrive with orq-ai/orq-cli#183 say so.
 
 ## [6.2.0] - 2026-12-04
 

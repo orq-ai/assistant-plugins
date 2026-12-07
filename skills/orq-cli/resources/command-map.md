@@ -193,7 +193,9 @@ you are not logged in` when a valid key is exported. They exit **1** on 8.6.9
 | `orq setup` | Authenticate, mint a gateway key, and wire detected coding agents |
 | `orq connect [agent…] [capability…]` | Wire agents. `--status` and `--dry-run` change nothing |
 | `orq disconnect` | Remove what `connect` wrote |
-| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi` |
+| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi`. After orq-cli#183, `claude`, `codex` and `opencode` take `--capture workspace\|off` and `--no-link-commits` |
+| `orq threads git setup \| remove \| status \| notes` | After orq-cli#183: manage the per-repository git hooks that link commits and merges to coding threads (`setup --dry-run`, `setup --push-notes`, `--repo <path>`). See [coding-agents.md](coding-agents.md) |
+| `orq hook <git-hook>` | Run by those git hooks; not for direct use |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use *(read from `--help`, not run)* |
 | `orq request <method> <path>` | Raw API call using configured auth and server. `DELETE` needs `--force` off a TTY |
 | `orq server list \| current \| set \| use \| clear` | Inspect or persist server defaults |

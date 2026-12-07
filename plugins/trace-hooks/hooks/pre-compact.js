@@ -1,4 +1,4 @@
 #!/usr/bin/env node
 import { handlePreCompact, runSafely } from "../src/handlers.js";
 
-await runSafely(handlePreCompact);
+await runSafely(handlePreCompact, { fullModeOnly: true });
