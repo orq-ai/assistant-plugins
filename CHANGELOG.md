@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.3.0] - 2026-12-07
+## [6.4.0] - 2026-12-07
 
 ### Added
 
@@ -15,6 +15,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - `orq-find-cost-savings` requires `evaluatorq>=1.107` and prices every model, pool and dominance check with evaluatorq's `price`, the cache-aware agentic blend (7 cache-read : 2 fresh input : 1 output parts), instead of the 3:1 input/output blend. It reads workspace cards with `workspace_garden_from_cards`, and takes the tier ratio from evaluatorq's `MIN_TIER_RATIO`.
 - `orq-find-cost-savings` report page: each recommendation row carries a confidence badge (`exact` for change model, which is priced from token totals; `high`, `medium` or `low` for Smart Router by sampled calls, 30 and 15), a row below high says to try it first, rows saving under 10% of their model's spend or beyond the top 10 fold under "Small savings", and "Mostly hard work" shows on every row it applies to. `report.json` is schema 1.4: `recommendations[].confidence` replaces `small_sample`. `render` now writes a short page for a stopped run, with the check, its numbers and the next step, and needs no narrative. The setup prompt tells the coding agent to replace exact model ids only and to split hits into called via orq, called directly and docs or comments.
+
+## [6.3.0] - 2026-12-07
+
+### Added
+
+- `orq-monitors` skill: build orq monitors (custom dashboards), alerts and notifiers with the fastest recipe per task, the CLI-versus-MCP widget JSON differences, plan limits, and a table of what the platform cannot do (formulas across metrics, private monitors, grouped alerts, scheduled reports) with the alternative to offer.
 
 ## [6.2.1] - 2026-12-07
 

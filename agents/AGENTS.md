@@ -24,6 +24,7 @@ These skills are:
  - orq-invoke-deployment -> "skills/orq-invoke-deployment/SKILL.md"
  - orq-manage-skills -> "skills/orq-manage-skills/SKILL.md"
  - orq-recommend-evaluators -> "skills/orq-recommend-evaluators/SKILL.md"
+ - orq-monitors -> "skills/orq-monitors/SKILL.md"
  - orq-quickstart -> "skills/orq-quickstart/SKILL.md"
  - orq-red-team -> "skills/orq-red-team/SKILL.md"
  - orq-review-agent -> "skills/orq-review-agent/SKILL.md"
@@ -83,6 +84,8 @@ orq-cli: `Drive the orq command-line interface — verify the install, authentic
 orq-simulate-agent: `Run multi-turn agent simulations using evaluatorq's first-class simulation primitives (simulate(), generate_and_simulate(), wrap_simulation_agent()). Drive an agent under test with a UserSimulatorAgent and built-in JudgeAgent that terminates on goal achievement or rule violations. Use when generating realistic multi-turn data, stress-testing conversational agents, or producing seed transcripts. Do NOT use when real production conversations exist (use orq-analyze-traces) or for adversarial red-teaming sweeps (call evaluatorq.red_team() directly).`
 
 orq-shared: `Reference bundle shared by the other orq skills — the verified orq CLI trace query contract (trace-queries.md), the run-key preflight that resolves an agent or deployment key before any call (run-key-preflight.md), the Studio route table for linking to an entity (studio-routes.md), and the rubrics an agent is built, reviewed and improved against (config-context.md, prompting-guidelines.md, tool-description-guide.md). Read the file another skill points you at; do not invoke this skill on its own. Do NOT use to run CLI commands (use orq-cli), to analyze traces (use orq-analyze-traces), or to fix an agent (use orq-improve-agent).`
+
+orq-monitors: `Build and manage orq.ai monitors (custom observability dashboards), alerts and notifiers, and know what the platform cannot do. Use when a user asks for a dashboard, chart, widget, board, cost or latency view, per-team, per-user or per-project breakdown, Claude Code usage dashboard, spend or error alert, a Slack, email or webhook notification, or asks "can monitors do X". Gives the fastest recipe per task, the exact JSON, and the impossible requests to decline with an alternative. Do NOT use to analyze individual traces (use orq-analyze-traces), to set up tracing (use orq-setup-observability), or for AI Gateway spend limits (`orq budgets`).`
 
 orq-quickstart: `Onboarding for orq.ai in any coding agent — get an API key, register the orq.ai MCP server for the harness you are running in, prove the connection with a real workspace read, show a workspace snapshot, list the installed orq skills, and route the user to a first task. Use when the user is new to orq.ai, asks to set up or verify orq.ai, or another orq skill fails because the MCP server is missing or the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli) or to instrument an application with tracing (use orq-setup-observability).`
 
