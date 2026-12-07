@@ -1,26 +1,47 @@
 #!/usr/bin/env node
-// Verify the PostToolUse hook: payload shape, redaction, size cap, edge cases.
+// Verify the PostToolUse hook: it sends orq.conversation.link log records for
+// git commit, git push, gh pr create and Linear MCP tool calls, and nothing
+// else. It no longer records tool payloads in session state; tool spans come
+// from the transcript.
 //
 // Runs the hook entry script (hooks/post-tool-use.js) as a child process with
-// a synthetic CC PostToolUse payload on stdin and a temp ORQ_CLAUDE_STATE_DIR
-// so the on-disk session state is isolated from the user's real sessions.
+// a synthetic CC PostToolUse payload on stdin, a temp ORQ_CLAUDE_STATE_DIR so
+// on-disk state is isolated from the user's real sessions, and
+// OTEL_EXPORTER_OTLP_ENDPOINT pointed at a local capture server, so the
+// assertions run on the exact OTLP log payload the plugin would send to orq.
 //
 // Usage: node test-post-tool-use.mjs
 
-import { spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import assert from "node:assert/strict";
-
-// Built from fragments so no secret-shaped literal sits in the shipped source.
-const FAKE_KEY = ["sk", "-abc123", "def456", "ghi789", "jkl012"].join("");
 
 const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/trace-hooks");
 const hookScript = path.join(pluginRoot, "hooks/post-tool-use.js");
 
 let passed = 0;
 let failed = 0;
+let captured = [];
+
+const server = http.createServer((req, res) => {
+  const chunks = [];
+  req.on("data", (chunk) => chunks.push(chunk));
+  req.on("end", () => {
+    try {
+      captured.push({ url: req.url, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
+    } catch {
+      // A malformed body fails the assertions below, not the server.
+    }
+    res.writeHead(200, { "Content-Type": "application/json" });
+    res.end("{}");
+  });
+});
+
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const endpoint = `http://127.0.0.1:${server.address().port}`;
 
 function makeTempStateDir() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orq-trace-test-"));
@@ -28,43 +49,66 @@ function makeTempStateDir() {
   return dir;
 }
 
-function seedSession(stateDir, sessionId, overrides = {}) {
-  const state = {
-    session_id: sessionId,
-    trace_id: "a".repeat(32),
-    root_span_id: "a".repeat(16),
-    session_started_at_ns: "1700000000000000000",
-    turn_count: 1,
-    total_tool_calls: 0,
-    current_turn_span_id: "b".repeat(16),
-    current_turn_started_at_ns: "1700000001000000000",
-    current_turn_input: "test",
-    model: "claude",
-    subagents: {},
-    ...overrides,
+function hookEnv(stateDir) {
+  return {
+    ...process.env,
+    ORQ_CLAUDE_STATE_DIR: stateDir,
+    // Fake key so runSafely's enabledTracing() returns true and the handler runs.
+    ORQ_API_KEY: "test-key",
+    CLAUDE_PLUGIN_OPTION_ORQ_API_KEY: "",
+    OTEL_EXPORTER_OTLP_ENDPOINT: endpoint,
   };
-  const file = path.join(stateDir, "orq_sessions", `${sessionId}.json`);
-  fs.writeFileSync(file, JSON.stringify(state, null, 2));
-  return file;
 }
 
-function runHook(payload, stateDir, extraEnv = {}) {
-  const result = spawnSync("node", [hookScript], {
+function runHook(payload, stateDir) {
+  return spawnSync("node", [hookScript], {
     input: JSON.stringify(payload),
-    env: {
-      ...process.env,
-      ORQ_CLAUDE_STATE_DIR: stateDir,
-      // Fake key so runSafely's enabledTracing() returns true and the handler runs.
-      ORQ_API_KEY: "test-key",
-      ...extraEnv,
-    },
+    env: hookEnv(stateDir),
     encoding: "utf8",
   });
-  return result;
 }
 
-function loadState(stateFile) {
-  return JSON.parse(fs.readFileSync(stateFile, "utf8"));
+// Async on purpose: the capture server runs in this process, so a synchronous
+// spawn would block the event loop and deadlock against the hook's own POST.
+function runLinkHook(kind, payload, stateDir) {
+  return new Promise((resolve) => {
+    const child = spawn("node", [hookScript, kind], { env: hookEnv(stateDir) });
+    let stderr = "";
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk.toString("utf8");
+    });
+    child.on("close", (status) => resolve({ status, stderr }));
+    child.stdin.end(JSON.stringify(payload));
+  });
+}
+
+function sentLinks() {
+  return captured
+    .filter((request) => request.url.endsWith("/v1/logs"))
+    .flatMap((request) =>
+      (request.body.resourceLogs ?? []).flatMap((resourceLog) =>
+        (resourceLog.scopeLogs ?? []).flatMap((scopeLog) => scopeLog.logRecords ?? []),
+      ),
+    )
+    .filter((record) => attrValue(record, "event.name") === "orq.conversation.link");
+}
+
+function attrValue(record, key) {
+  const found = (record.attributes ?? []).find((attribute) => attribute.key === key);
+  return found?.value?.stringValue;
+}
+
+function makeTempRepo() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "orq-trace-repo-"));
+  const git = (...args) =>
+    execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], {
+      cwd: dir,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    }).trim();
+  git("init", "-q", "-b", "main");
+  git("commit", "-q", "--allow-empty", "-m", "first");
+  return { dir, sha: git("rev-parse", "HEAD") };
 }
 
 function test(name, fn) {
@@ -80,72 +124,21 @@ function test(name, fn) {
   }
 }
 
-// --- Test 1: basic record shape ---
-test("basic record: pushes entry with all expected fields", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess1");
-  const res = runHook({
-    session_id: "sess1",
-    tool_name: "Bash",
-    tool_use_id: "toolu_01",
-    tool_input: { command: "ls" },
-    tool_response: "README.md\nplugin.json\n",
-  }, dir);
-  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
-  const state = loadState(stateFile);
-  assert.equal(state.successful_tool_calls.length, 1);
-  const entry = state.successful_tool_calls[0];
-  assert.equal(entry.tool_use_id, "toolu_01");
-  assert.equal(entry.tool_name, "Bash");
-  assert.deepEqual(entry.tool_input, { command: "ls" });
-  assert.equal(entry.tool_response, "README.md\nplugin.json\n");
-  assert.equal(typeof entry.tool_input_size_bytes, "number");
-  assert.equal(typeof entry.tool_response_size_bytes, "number");
-  assert.ok(entry.tool_response_size_bytes > 0);
-  assert.equal(typeof entry.timestamp, "string");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+async function asyncTest(name, fn) {
+  captured = [];
+  try {
+    await fn();
+    console.log(`PASS: ${name}`);
+    passed++;
+  } catch (err) {
+    console.error(`FAIL: ${name}`);
+    console.error(`  ${err?.message || err}`);
+    if (err?.stack) console.error(err.stack.split("\n").slice(1, 4).join("\n"));
+    failed++;
+  }
+}
 
-// --- Test 2: large response is truncated, size_bytes preserves original ---
-test("size cap: tool_response truncated, size_bytes reflects original", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess2");
-  const big = "x".repeat(50_000);
-  const res = runHook({
-    session_id: "sess2",
-    tool_name: "Read",
-    tool_use_id: "toolu_02",
-    tool_input: { file_path: "/big" },
-    tool_response: big,
-  }, dir);
-  assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  assert.ok(entry.tool_response.length < big.length, "should be truncated");
-  assert.ok(entry.tool_response.endsWith("[truncated]"), "should have truncation marker");
-  assert.equal(entry.tool_response_size_bytes, 50_000, "size_bytes must reflect original");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-// --- Test 3: secrets in tool_response are redacted ---
-test("redaction: API key in tool_response is redacted", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess3");
-  const res = runHook({
-    session_id: "sess3",
-    tool_name: "Bash",
-    tool_use_id: "toolu_03",
-    tool_input: { command: "echo secret" },
-    tool_response: `leaked: ${FAKE_KEY}`,
-  }, dir);
-  assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  assert.ok(!entry.tool_response.includes(FAKE_KEY),
-    `raw key should not appear in stored response, got: ${entry.tool_response}`);
-  assert.ok(entry.tool_response.includes("[REDACTED]"), "should contain redaction marker");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-// --- Test 4: missing session state → noop (no crash) ---
+// --- Test 1: missing session state → noop (no crash) ---
 test("edge: nonexistent session exits cleanly without state", () => {
   const dir = makeTempStateDir();
   const res = runHook({
@@ -160,27 +153,7 @@ test("edge: nonexistent session exits cleanly without state", () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 5: a tool call before any prompt is still recorded ---
-// There is no longer an "open turn" to gate on: turn spans are gone and every
-// span parents to the root. In -p mode UserPromptSubmit may never fire, and
-// dropping those tool calls lost them from the trace entirely.
-test("edge: tool call with no prompt yet is recorded against the session", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess5", { current_turn_input: null, turn_count: 0 });
-  const res = runHook({
-    session_id: "sess5",
-    tool_name: "Bash",
-    tool_response: "x",
-  }, dir);
-  assert.equal(res.status, 0, res.stderr);
-  const after = loadState(stateFile);
-  assert.equal(after.successful_tool_calls?.length, 1,
-    "tool call should be recorded even before the first prompt");
-  assert.equal(after.successful_tool_calls[0].tool_name, "Bash");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
-// --- Test 5b: no session state at all → noop ---
+// --- Test 2: no session state at all → noop ---
 test("edge: unknown session id does not create state", () => {
   const dir = makeTempStateDir();
   const res = runHook({
@@ -197,7 +170,7 @@ test("edge: unknown session id does not create state", () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 6: missing session_id in payload → silent noop ---
+// --- Test 3: missing session_id in payload → silent noop ---
 test("edge: payload without session_id returns without error", () => {
   const dir = makeTempStateDir();
   const res = runHook({
@@ -208,101 +181,152 @@ test("edge: payload without session_id returns without error", () => {
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 7: multiple calls append in order ---
-test("append: two PostToolUse calls produce two entries in order", () => {
+// --- Test 4: a git commit sends the full sha of the commit it made ---
+await asyncTest("link: git commit sends the commit's full sha", async () => {
   const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess7");
-  runHook({
-    session_id: "sess7", tool_name: "Bash", tool_use_id: "t1", tool_response: "a",
-  }, dir);
-  runHook({
-    session_id: "sess7", tool_name: "Read", tool_use_id: "t2", tool_response: "b",
-  }, dir);
-  const calls = loadState(stateFile).successful_tool_calls;
-  assert.equal(calls.length, 2);
-  assert.equal(calls[0].tool_use_id, "t1");
-  assert.equal(calls[1].tool_use_id, "t2");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+  const repo = makeTempRepo();
 
-// --- Test 8: tool_input redaction ---
-test("redaction: API key in tool_input is redacted", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess8");
-  const res = runHook({
-    session_id: "sess8",
+  const res = await runLinkHook("commit", {
+    session_id: "sess-commit",
+    cwd: repo.dir,
     tool_name: "Bash",
-    tool_use_id: "toolu_08",
-    tool_input: { command: `curl -H 'Authorization: Bearer ${FAKE_KEY}' https://api.example.com` },
-    tool_response: "ok",
+    tool_use_id: "toolu_commit",
+    tool_input: { command: 'git commit -m "first"' },
+    tool_response: { stdout: `[main ${repo.sha.slice(0, 7)}] first\n`, stderr: "" },
+  }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const links = sentLinks();
+  assert.equal(links.length, 1, `expected 1 link record, got ${links.length}`);
+  assert.equal(attrValue(links[0], "orq.link.kind"), "commit");
+  assert.equal(attrValue(links[0], "orq.link.ref"), repo.sha, "the ref must be the full sha, not the short one");
+  assert.equal(attrValue(links[0], "gen_ai.conversation.id"), "sess-commit");
+  assert.equal(attrValue(links[0], "gen_ai.tool.call.id"), "toolu_commit");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(repo.dir, { recursive: true, force: true });
+});
+
+// --- Test 5: a git push sends the checked-out branch ---
+await asyncTest("link: git push sends the checked-out branch", async () => {
+  const dir = makeTempStateDir();
+  const repo = makeTempRepo();
+
+  const res = await runLinkHook("push", {
+    session_id: "sess-push",
+    cwd: repo.dir,
+    tool_name: "Bash",
+    tool_use_id: "toolu_push",
+    tool_input: { command: "git push origin main" },
+    tool_response: { stdout: "", stderr: "To origin\n   abc..def  main -> main\n" },
+  }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const links = sentLinks();
+  assert.equal(links.length, 1, `expected 1 link record, got ${links.length}`);
+  assert.equal(attrValue(links[0], "orq.link.kind"), "push");
+  assert.equal(attrValue(links[0], "orq.link.ref"), "main");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(repo.dir, { recursive: true, force: true });
+});
+
+// --- Test 6: gh pr create sends the pull request URL ---
+await asyncTest("link: gh pr create sends the pull request URL", async () => {
+  const dir = makeTempStateDir();
+  const repo = makeTempRepo();
+  const prUrl = "https://github.com/orq-ai/example/pull/42";
+
+  const res = await runLinkHook("pr", {
+    session_id: "sess-pr",
+    cwd: repo.dir,
+    tool_name: "Bash",
+    tool_use_id: "toolu_pr",
+    tool_input: { command: 'gh pr create --title "x" --body "y"' },
+    tool_response: { stdout: `${prUrl}\n`, stderr: "" },
+  }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const links = sentLinks();
+  assert.equal(links.length, 1, `expected 1 link record, got ${links.length}`);
+  assert.equal(attrValue(links[0], "orq.link.kind"), "pr");
+  assert.equal(attrValue(links[0], "orq.link.ref"), prUrl);
+
+  fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(repo.dir, { recursive: true, force: true });
+});
+
+// --- Test 7: a Linear MCP call sends the ticket id ---
+await asyncTest("link: a Linear MCP call sends the ticket identifier", async () => {
+  const dir = makeTempStateDir();
+
+  const res = await runLinkHook("ticket", {
+    session_id: "sess-ticket",
+    tool_name: "mcp__linear-server__get_issue",
+    tool_use_id: "toolu_ticket",
+    tool_input: { id: "ENG-123" },
+    tool_response: { identifier: "ENG-123", title: "Something" },
+  }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const links = sentLinks();
+  assert.equal(links.length, 1, `expected 1 link record, got ${links.length}`);
+  assert.equal(attrValue(links[0], "orq.link.kind"), "ticket");
+  assert.equal(attrValue(links[0], "orq.link.ref"), "ENG-123");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// --- Test 8: calls that match no link kind send nothing ---
+await asyncTest("link: a command that is not a commit, push or PR sends nothing", async () => {
+  const dir = makeTempStateDir();
+  const repo = makeTempRepo();
+
+  for (const [kind, command] of [["commit", "ls -la"], ["push", "git status"], ["pr", "gh pr list"]]) {
+    const res = await runLinkHook(kind, {
+      session_id: "sess-none",
+      cwd: repo.dir,
+      tool_name: "Bash",
+      tool_input: { command },
+      tool_response: { stdout: `[main ${repo.sha.slice(0, 7)}] first\nhttps://github.com/orq-ai/example/pull/42\n`, stderr: "" },
+    }, dir);
+    assert.equal(res.status, 0, `${kind}: hook exit ${res.status}: ${res.stderr}`);
+  }
+
+  const res = await runLinkHook("ticket", {
+    session_id: "sess-none",
+    tool_name: "mcp__other-server__get_issue",
+    tool_input: { id: "ENG-123" },
+    tool_response: { identifier: "ENG-123" },
   }, dir);
   assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  const inputStr = JSON.stringify(entry.tool_input);
-  assert.ok(!inputStr.includes(FAKE_KEY),
-    `raw key should not appear in stored input, got: ${inputStr}`);
-  assert.ok(inputStr.includes("[REDACTED]"), "tool_input should contain redaction marker");
+
+  assert.equal(sentLinks().length, 0, "no link record should be sent");
+
   fs.rmSync(dir, { recursive: true, force: true });
+  fs.rmSync(repo.dir, { recursive: true, force: true });
 });
 
-// --- Test 9: ORQ_TRACE_STATE_MAX_FIELD_CHARS env override ---
-test("env override: ORQ_TRACE_STATE_MAX_FIELD_CHARS caps at custom value", () => {
+// --- Test 9: PostToolUse no longer records tool payloads in session state ---
+test("state: a tool call leaves the session state file untouched", () => {
   const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess9");
-  const res = runHook({
-    session_id: "sess9",
-    tool_name: "Read",
-    tool_use_id: "toolu_09",
-    tool_input: { file_path: "/f" },
-    tool_response: "a".repeat(200),
-  }, dir, { ORQ_TRACE_STATE_MAX_FIELD_CHARS: "50" });
-  assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  assert.ok(entry.tool_response.length < 200, "response should be truncated by custom cap");
-  assert.ok(entry.tool_response.endsWith("[truncated]"), "should have truncation marker");
-  assert.equal(entry.tool_response_size_bytes, 200, "size_bytes must reflect original");
-  fs.rmSync(dir, { recursive: true, force: true });
-});
+  const stateFile = path.join(dir, "orq_sessions", "sess-state.json");
+  const original = JSON.stringify({ session_id: "sess-state", turn_count: 1 });
+  fs.writeFileSync(stateFile, original);
 
-// --- Test 10: camelCase payload aliases (toolUseId / toolInput / toolResponse) ---
-test("aliases: camelCase payload keys are accepted", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess10");
   const res = runHook({
-    session_id: "sess10",
-    toolName: "Bash",
-    toolUseId: "toolu_10",
-    toolInput: { command: "pwd" },
-    toolResponse: "/home/user",
+    session_id: "sess-state",
+    tool_name: "Bash",
+    tool_use_id: "toolu_state",
+    tool_input: { command: "ls" },
+    tool_response: "README.md\n",
   }, dir);
   assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  assert.equal(entry.tool_use_id, "toolu_10");
-  assert.deepEqual(entry.tool_input, { command: "pwd" });
-  assert.equal(entry.tool_response, "/home/user");
+  assert.equal(fs.readFileSync(stateFile, "utf8"), original, "PostToolUse must not write tool payloads into state");
+
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 11: object tool_response is serialized without crashing ---
-test("object tool_response: JSON-serializable object is stored correctly", () => {
-  const dir = makeTempStateDir();
-  const stateFile = seedSession(dir, "sess11");
-  const res = runHook({
-    session_id: "sess11",
-    tool_name: "mcp__orq-workspace__list_skills",
-    tool_use_id: "toolu_11",
-    tool_input: {},
-    tool_response: { data: [{ skill_id: "abc", display_name: "my-skill" }], has_more: false },
-  }, dir);
-  assert.equal(res.status, 0, res.stderr);
-  const entry = loadState(stateFile).successful_tool_calls[0];
-  // stored value may be the object itself or its JSON string, either is valid
-  const stored = typeof entry.tool_response === "string"
-    ? entry.tool_response
-    : JSON.stringify(entry.tool_response);
-  assert.ok(stored.includes("my-skill"), `object response should be stored; got: ${stored}`);
-  fs.rmSync(dir, { recursive: true, force: true });
-});
-
+server.close();
 console.log(`\n${passed} passed, ${failed} failed`);
 process.exit(failed === 0 ? 0 : 1);
