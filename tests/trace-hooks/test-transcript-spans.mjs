@@ -229,25 +229,73 @@ await test("chat span: tool_call and tool_call_response pair on the tool_use id"
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 2: the call precedes the result in the replayed conversation ---
-await test("chat span: the tool_call is replayed before its tool_call_response", async () => {
+// --- Secrets in a tool call and its result never reach a span ---
+await test("redaction: a key in tool input and tool output is [REDACTED] in every span", async () => {
+  // Built from parts so the literal never appears in the source.
+  const fakeKey = ["sk", "-abc123", "def456", "ghi789", "jkl012"].join("");
+  const dir = makeTempDir();
+  seedSession(dir, "sess-redact");
+  const lines = transcriptLines();
+  lines[1].message.content[1].input = {
+    command: `curl -H 'Authorization: Bearer ${fakeKey}' https://api.example.com`,
+  };
+  lines[3].message.content[0].content = [{ type: "text", text: `leaked: ${fakeKey}` }];
+  const transcript = writeTranscript(dir, lines);
+
+  const res = await runHook(stopHook, { session_id: "sess-redact", transcript_path: transcript }, dir);
+  assert.equal(res.status, 0, `hook exit ${res.status}: ${res.stderr}`);
+
+  const spans = sentSpans();
+  assert.ok(spans.some((span) => span.name.startsWith("chat ")), "expected chat spans");
+  assert.ok(
+    spans.some((span) => attrValue(span, "gen_ai.tool.call.arguments") !== undefined),
+    "expected a tool span",
+  );
+  const sent = JSON.stringify(captured);
+  assert.ok(!sent.includes(fakeKey), "the key must not appear in any sent payload");
+  assert.ok(sent.includes("[REDACTED]"), "the redaction marker should be sent instead");
+
+  fs.rmSync(dir, { recursive: true, force: true });
+});
+
+// --- Test 2: the call is sent before the span that carries its result ---
+await test("chat span: the tool_call is sent before its tool_call_response", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-order");
   const transcript = writeTranscript(dir, transcriptLines());
 
   await runHook(stopHook, { session_id: "sess-order", transcript_path: transcript }, dir);
 
+  // Each chat span carries only what is new, so the call lives in the output of
+  // the span that made it and the result in the input of the span after it.
   const chatSpans = sentSpans().filter((span) => span.name.startsWith("chat "));
-  const messages = jsonAttr(chatSpans[1], "gen_ai.input.messages");
-  const callIndex = messages.findIndex((message) =>
-    (message.parts ?? []).some((part) => part.type === "tool_call" && part.id === "toolu_01"),
+  const hasPart = (span, key, type) =>
+    jsonAttr(span, key).some((message) =>
+      (message.parts ?? []).some((part) => part.type === type && part.id === "toolu_01"),
+    );
+  const callIndex = chatSpans.findIndex((span) => hasPart(span, "gen_ai.output.messages", "tool_call"));
+  const responseIndex = chatSpans.findIndex((span) => hasPart(span, "gen_ai.input.messages", "tool_call_response"));
+  assert.notEqual(callIndex, -1, "no chat span carries the call");
+  assert.notEqual(responseIndex, -1, "no chat span carries the result");
+  assert.ok(callIndex < responseIndex, `call in span ${callIndex} must precede result in span ${responseIndex}`);
+  assert.ok(
+    BigInt(chatSpans[callIndex].startTimeUnixNano) <= BigInt(chatSpans[responseIndex].startTimeUnixNano),
+    "the span with the call must not start after the span with the result",
   );
-  const responseIndex = messages.findIndex((message) =>
-    (message.parts ?? []).some((part) => part.type === "tool_call_response" && part.id === "toolu_01"),
+  assert.ok(
+    !hasPart(chatSpans[responseIndex], "gen_ai.input.messages", "tool_call"),
+    "a delta must not repeat the call it follows",
   );
-  assert.notEqual(callIndex, -1, "call missing from the replayed conversation");
-  assert.notEqual(responseIndex, -1, "result missing from the replayed conversation");
-  assert.ok(callIndex < responseIndex, `call at ${callIndex} must precede result at ${responseIndex}`);
+
+  const first = chatSpans[callIndex];
+  const second = chatSpans[responseIndex];
+  assert.equal(attrValue(first, "orq.conversation.message_from"), "0");
+  assert.equal(attrValue(first, "orq.conversation.input_count"), "1");
+  assert.equal(attrValue(first, "orq.conversation.message_to"), "2");
+  assert.equal(attrValue(second, "orq.conversation.message_from"), attrValue(first, "orq.conversation.message_to"), "the second delta starts where the first ended");
+  assert.equal(attrValue(second, "orq.conversation.input_count"), "3");
+  assert.equal(attrValue(second, "orq.conversation.message_to"), "4");
+  assert.equal(attrValue(first, "orq.coding_assistant.call"), "main");
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -319,8 +367,8 @@ await test("cursor: a second parse window loses no assistant message", async () 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 5: the root session span reports the session's input and output ---
-await test("root span: carries first prompt and closing assistant text", async () => {
+// --- Test 5: the root span carries session facts and totals, not the conversation ---
+await test("root span: carries session facts, not the conversation", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-root");
   const transcript = writeTranscript(dir, transcriptLines());
@@ -335,11 +383,11 @@ await test("root span: carries first prompt and closing assistant text", async (
   const rootSpan = sentSpans().find((span) => span.name === "orq.claude_code.session");
   assert.ok(rootSpan, "root span not sent");
 
-  const input = jsonAttr(rootSpan, "gen_ai.input.messages");
-  assert.equal(input[0].parts[0].content, "list the plugin files");
-
-  const output = jsonAttr(rootSpan, "gen_ai.output.messages");
-  assert.equal(output[0].parts[0].content, "Two directories: src and hooks.");
+  for (const key of ["gen_ai.input.messages", "gen_ai.output.messages"]) {
+    assert.equal(attrValue(rootSpan, key), undefined, `${key} belongs on the chat spans, not the root`);
+  }
+  assert.equal(attrValue(rootSpan, "metadata.session_id"), "sess-root");
+  assert.equal(attrValue(rootSpan, "metadata.end_reason"), "clear");
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -391,14 +439,15 @@ await test("threads: every span carries orq.thread_id set to the session id", as
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 8: the root replays the whole session, not just the last turn ---
-await test("root span: conversation spans every turn, including later user prompts", async () => {
+// --- Test 8: SessionEnd sends only the lines Stop has not sent ---
+await test("session end: the deltas of Stop and SessionEnd together cover every turn once", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-full");
   const transcript = writeTranscript(dir, transcriptLines());
 
   // Turn 1 flushes through Stop, exactly as a live session would.
   await runHook(stopHook, { session_id: "sess-full", transcript_path: transcript }, dir);
+  const sentByStop = sentSpans().length;
 
   appendTranscript(transcript, [
     {
@@ -425,21 +474,31 @@ await test("root span: conversation spans every turn, including later user promp
     dir,
   );
 
-  const root = sentSpans().find((span) => span.name === "orq.claude_code.session");
-  const conversation = jsonAttr(root, "gen_ai.input.messages");
-  const roles = conversation.map((message) => message.role);
-
-  // Both user prompts, the tool call, its result, and the closing prose.
-  assert.deepEqual(roles, ["user", "assistant", "assistant", "tool", "assistant", "user", "assistant"], `got ${roles.join(",")}`);
-  assert.equal(conversation[0].parts[0].content, "list the plugin files");
-  assert.equal(conversation[5].parts[0].content, "now count them");
-  assert.ok(
-    conversation.some((m) => (m.parts ?? []).some((p) => p.type === "tool_call_response" && p.id === "toolu_01")),
-    "the tool result should survive into the root conversation",
+  const spans = sentSpans();
+  const sentAtEnd = spans.slice(sentByStop);
+  assert.deepEqual(
+    sentAtEnd.map((span) => span.name).sort(),
+    ["chat claude-opus-4-8", "orq.claude_code.session"],
+    "SessionEnd should send the root and only the one chat span Stop had not sent",
   );
 
-  const output = jsonAttr(root, "gen_ai.output.messages");
-  assert.equal(output[0].parts[0].content, "Two.", "root output should be the closing message");
+  const chatSpans = spans.filter((span) => span.name.startsWith("chat "));
+  const inputs = chatSpans.flatMap((span) => jsonAttr(span, "gen_ai.input.messages"));
+  assert.deepEqual(
+    inputs.map((message) => message.role),
+    ["user", "tool", "user"],
+    "each prompt and tool result is in exactly one delta",
+  );
+  assert.equal(inputs[0].parts[0].content, "list the plugin files");
+  assert.equal(inputs[2].parts[0].content, "now count them");
+  assert.ok(
+    inputs.some((m) => (m.parts ?? []).some((p) => p.type === "tool_call_response" && p.id === "toolu_01")),
+    "the tool result should be in one of the deltas",
+  );
+
+  const last = chatSpans[chatSpans.length - 1];
+  assert.equal(jsonAttr(last, "gen_ai.output.messages")[0].parts[0].content, "Two.");
+  assert.equal(attrValue(last, "orq.conversation.message_from"), "4", "turn 2 continues the index where turn 1 ended");
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -705,26 +764,24 @@ await test("timing: window 2 starts at window 1's end, not at session start", as
 });
 
 // --- Test 15: the prompt is not pushed twice ---
-await test("conversation: a user prompt appears exactly once per chat span", async () => {
+await test("conversation: a user prompt appears exactly once across the chat spans", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-dupe");
   const transcript = writeTranscript(dir, transcriptLines());
 
   await runHook(stopHook, { session_id: "sess-dupe", transcript_path: transcript }, dir);
 
-  for (const span of sentSpans().filter((s) => s.name.startsWith("chat "))) {
-    const messages = jsonAttr(span, "gen_ai.input.messages");
-    const prompts = messages.filter(
-      (m) => m.role === "user" && (m.parts ?? []).some((p) => p.content === "list the plugin files"),
-    );
-    assert.equal(prompts.length, 1, `prompt repeated ${prompts.length}x in ${span.name}`);
-  }
+  const prompts = sentSpans()
+    .filter((s) => s.name.startsWith("chat "))
+    .flatMap((span) => jsonAttr(span, "gen_ai.input.messages"))
+    .filter((m) => m.role === "user" && (m.parts ?? []).some((p) => p.content === "list the plugin files"));
+  assert.equal(prompts.length, 1, `prompt sent ${prompts.length}x across the chat spans`);
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 16: the last chat span carries the whole session (thread view) ---
-await test("thread: the final chat span's history covers every turn", async () => {
+// --- Test 16: the deltas of every Stop together cover the whole session ---
+await test("thread: the chat spans' deltas cover every turn without a gap", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-thread-full");
   const transcript = writeTranscript(dir, transcriptLines());
@@ -751,29 +808,40 @@ await test("thread: the final chat span's history covers every turn", async () =
   ]);
   await runHook(stopHook, { session_id: "sess-thread-full", transcript_path: transcript }, dir);
 
-  // The thread view renders exactly one span: the last LLM-content span.
+  // No span repeats history, so the thread is rebuilt from all of them: each
+  // span's input starts at the index where the previous one on its line ended.
   const chatSpans = sentSpans().filter((s) => s.name.startsWith("chat "));
-  const last = chatSpans[chatSpans.length - 1];
-  const messages = jsonAttr(last, "gen_ai.input.messages");
-  const prompts = messages
+  assert.equal(chatSpans.length, 3);
+
+  const prompts = chatSpans
+    .flatMap((span) => jsonAttr(span, "gen_ai.input.messages"))
     .filter((m) => m.role === "user")
     .flatMap((m) => (m.parts ?? []).map((p) => p.content));
+  assert.deepEqual(prompts, ["list the plugin files", "second question"], "both turns' prompts, once each, in order");
 
-  assert.deepEqual(
-    prompts,
-    ["list the plugin files", "second question"],
-    "the final span must carry both turns' prompts for the thread view to render them",
-  );
+  let end = 0;
+  for (const span of chatSpans) {
+    assert.equal(
+      attrValue(span, "orq.conversation.message_from"),
+      String(end),
+      `${span.name} must start where the previous span ended`,
+    );
+    const inputCount = Number(attrValue(span, "orq.conversation.input_count"));
+    assert.equal(Number(attrValue(span, "orq.conversation.message_to")), inputCount + 1);
+    end = inputCount + 1;
+  }
   assert.ok(
-    messages.some((m) => (m.parts ?? []).some((p) => p.type === "tool_call_response")),
-    "turn 1's tool result should still be present in the final span",
+    chatSpans.some((span) =>
+      jsonAttr(span, "gen_ai.input.messages").some((m) => (m.parts ?? []).some((p) => p.type === "tool_call_response")),
+    ),
+    "turn 1's tool result should be in one of the deltas",
   );
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 17: reasoning is replayed into later spans' history ---
-await test("conversation: an earlier turn's reasoning is replayed forward", async () => {
+// --- Test 17: reasoning stays on the span that produced it ---
+await test("conversation: reasoning stays on the span that produced it", async () => {
   const dir = makeTempDir();
   seedSession(dir, "sess-reason");
   const transcript = writeTranscript(dir, [
@@ -817,20 +885,18 @@ await test("conversation: an earlier turn's reasoning is replayed forward", asyn
   await runHook(stopHook, { session_id: "sess-reason", transcript_path: transcript }, dir);
 
   const chatSpans = sentSpans().filter((s) => s.name.startsWith("chat "));
-  const last = chatSpans[chatSpans.length - 1];
-  const messages = jsonAttr(last, "gen_ai.input.messages");
-  const reasoning = messages
-    .flatMap((m) => m.parts ?? [])
-    .filter((p) => p.type === "reasoning");
-
-  assert.equal(reasoning.length, 1, "the earlier turn's reasoning should be in the replayed history");
+  const firstOutput = jsonAttr(chatSpans[0], "gen_ai.output.messages");
+  const reasoning = firstOutput[0].parts.filter((p) => p.type === "reasoning");
+  assert.equal(reasoning.length, 1, "reasoning must be on the span that produced it");
   assert.equal(reasoning[0].content, "Weighing the options carefully.");
 
-  // And it is still on the span that produced it.
-  const firstOutput = jsonAttr(chatSpans[0], "gen_ai.output.messages");
-  assert.ok(
-    firstOutput[0].parts.some((p) => p.type === "reasoning"),
-    "reasoning must remain on the span that produced it",
+  // The next span's input is the new prompt alone: the earlier answer, and the
+  // reasoning in it, is already on the span that made it.
+  const lastInput = jsonAttr(chatSpans[chatSpans.length - 1], "gen_ai.input.messages");
+  assert.deepEqual(
+    lastInput.map((m) => m.parts.map((p) => p.content)),
+    [["and now?"]],
+    "the later span carries only the messages added since the previous one",
   );
 
   fs.rmSync(dir, { recursive: true, force: true });
@@ -1076,11 +1142,16 @@ await test("cursor: an unreadable transcript leaves the cursor where it was", as
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 22: an incomplete tool call is emitted even from before the cursor ---
+// --- Test 22: an incomplete tool call is emitted when the session ends ---
 await test("pending tools: an unfinished call still emits at session end", async () => {
   const dir = makeTempDir();
-  const transcript = writeTranscript(dir, [
-    { type: "user", timestamp: "2026-07-23T12:00:00.000Z", message: { role: "user", content: "run it" } },
+  const prompt = { type: "user", timestamp: "2026-07-23T12:00:00.000Z", message: { role: "user", content: "run it" } };
+  const transcript = writeTranscript(dir, [prompt]);
+  seedSession(dir, "sess-pending");
+
+  // Stop sent the prompt's window; the assistant's call arrives after it.
+  await runHook(stopHook, { session_id: "sess-pending", transcript_path: transcript }, dir);
+  appendTranscript(transcript, [
     {
       type: "assistant",
       timestamp: "2026-07-23T12:00:01.000Z",
@@ -1094,9 +1165,6 @@ await test("pending tools: an unfinished call still emits at session end", async
       },
     },
   ]);
-  // Cursor already past the call, which is where it lands once the assistant
-  // message has been emitted by an earlier Stop.
-  seedSession(dir, "sess-pending", { last_processed_line: 3 });
 
   await runHook(
     sessionEndHook,
@@ -1107,6 +1175,13 @@ await test("pending tools: an unfinished call still emits at session end", async
   const toolSpans = sentSpans().filter((span) => span.name.startsWith("execute_tool "));
   assert.equal(toolSpans.length, 1, "an incomplete call has never been sent, so it is always new");
   assert.equal(attrValue(toolSpans[0], "claude_code.tool.incomplete"), true);
+
+  const chatSpans = sentSpans().filter((span) => span.name.startsWith("chat "));
+  assert.equal(chatSpans.length, 1, "the message that made the call is sent with it");
+  assert.deepEqual(
+    jsonAttr(chatSpans[0], "gen_ai.input.messages").map((m) => m.parts[0].content),
+    ["run it"],
+  );
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
@@ -1164,9 +1239,9 @@ await test("streaming: a message split across two windows emits once", async () 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
-// --- Test 24: truncation must honour the cap and keep tool pairs intact ---
+// --- Test 24: shrinking an over-budget span input keeps tool pairs intact ---
 await test("truncation: the cap holds and a tool result keeps its call", async () => {
-  const { fitConversation, SPAN_CONVERSATION_MAX_BYTES: CAP } = await import(
+  const { boundMessages, SPAN_INPUT_MAX_BYTES: CAP } = await import(
     `file://${path.join(pluginRoot, "src/messages.js").replaceAll("\\", "/")}`
   );
   const sizeOf = (value) => Buffer.byteLength(JSON.stringify(value), "utf8");
@@ -1176,7 +1251,7 @@ await test("truncation: the cap holds and a tool result keeps its call", async (
   const single = [
     { role: "tool", parts: [{ type: "tool_call_response", id: "t1", response: "x".repeat(600 * 1024) }] },
   ];
-  const a = fitConversation(single, CAP);
+  const a = boundMessages(single, CAP);
   assert.ok(sizeOf(a.messages) <= CAP, `single oversized message left at ${sizeOf(a.messages)} bytes`);
   assert.equal(a.truncated, true);
 
@@ -1186,20 +1261,24 @@ await test("truncation: the cap holds and a tool result keeps its call", async (
   const paired = [
     { role: "user", parts: [{ type: "text", content: "go" }] },
     { role: "assistant", parts: [{ type: "tool_call", id: "toolu_1", name: "Bash", arguments: {} }] },
-    { role: "tool", parts: [{ type: "tool_call_response", id: "toolu_1", response: "y".repeat(300 * 1024) }] },
+    { role: "tool", parts: [{ type: "tool_call_response", id: "toolu_1", response: "y".repeat(600 * 1024) }] },
   ];
-  const b = fitConversation(paired, CAP);
+  const b = boundMessages(paired, CAP);
   assert.ok(sizeOf(b.messages) <= CAP, `paired conversation left at ${sizeOf(b.messages)} bytes`);
+  assert.equal(b.messages.length, paired.length, "shrinking must not drop a message");
 
   const parts = b.messages.flatMap((message) => message.parts ?? []);
   const calls = parts.filter((part) => part.type === "tool_call").map((part) => part.id);
   const responses = parts.filter((part) => part.type === "tool_call_response").map((part) => part.id);
   const orphans = responses.filter((id) => !calls.includes(id));
   assert.deepEqual(orphans, [], "a tool response outlived the call it answers");
+  assert.deepEqual(responses, ["toolu_1"], "the result must stay, shortened, beside its call");
 
   // A conversation already under the cap is returned untouched and unflagged.
   const small = [{ role: "user", parts: [{ type: "text", content: "hi" }] }];
-  assert.equal(fitConversation(small, CAP).truncated, false);
+  const c = boundMessages(small, CAP);
+  assert.equal(c.truncated, false);
+  assert.deepEqual(c.messages, small);
 });
 
 // --- Test 25: a partial drain must not re-send what already landed ---
@@ -1437,7 +1516,6 @@ await test("session end: does not re-send a span an earlier Stop already emitted
   const dir = makeTempDir();
   seedSession(dir, "sess-thread-cap");
 
-  // A conversation far past the 256 KB per-span budget.
   const entries = [
     { type: "user", timestamp: "2026-07-23T12:00:00.000Z", message: { role: "user", content: "start" } },
   ];
@@ -1457,9 +1535,8 @@ await test("session end: does not re-send a span an earlier Stop already emitted
   const transcript = writeTranscript(dir, entries);
 
   await runHook(stopHook, { session_id: "sess-thread-cap", transcript_path: transcript }, dir);
-  const chatSpans = sentSpans().filter((s) => s.name.startsWith("chat "));
-  const lastFromStop = chatSpans[chatSpans.length - 1];
-  const truncatedAtStop = jsonAttr(lastFromStop, "gen_ai.input.messages").length;
+  const sentByStop = sentSpans().filter((s) => s.name.startsWith("chat "));
+  assert.equal(sentByStop.length, 40, "Stop should have sent every assistant message");
 
   captured = [];
   await runHook(
@@ -1468,30 +1545,41 @@ await test("session end: does not re-send a span an earlier Stop already emitted
     dir,
   );
 
-  const reSent = sentSpans().filter((s) => s.spanId === lastFromStop.spanId);
-  assert.equal(reSent.length, 0, "a span already sent must not be sent again");
-  assert.ok(truncatedAtStop > 0, "the span Stop emitted should carry a conversation");
+  const sentAtEnd = sentSpans();
+  const stopIds = new Set(sentByStop.map((s) => s.spanId));
+  assert.deepEqual(
+    sentAtEnd.filter((s) => stopIds.has(s.spanId)),
+    [],
+    "a span already sent must not be sent again",
+  );
+  assert.deepEqual(
+    sentAtEnd.map((s) => s.name),
+    ["orq.claude_code.session"],
+    "with nothing unsent, SessionEnd sends the root alone",
+  );
 
   fs.rmSync(dir, { recursive: true, force: true });
 });
 
 // --- Test 31: an oversized tool_call must not strand its response ---
 await test("truncation: a huge tool_call argument keeps its pair", async () => {
-  const { fitConversation, SPAN_CONVERSATION_MAX_BYTES: CAP } = await import(
+  const { boundMessages, SPAN_INPUT_MAX_BYTES: CAP } = await import(
     `file://${path.join(pluginRoot, "src/messages.js").replaceAll("\\", "/")}`
   );
   const conversation = [
     { role: "user", parts: [{ type: "text", content: "write it" }] },
-    { role: "assistant", parts: [{ type: "tool_call", id: "tu_1", name: "Write", arguments: { content: "x".repeat(400 * 1024) } }] },
+    { role: "assistant", parts: [{ type: "tool_call", id: "tu_1", name: "Write", arguments: { content: "x".repeat(600 * 1024) } }] },
     { role: "tool", parts: [{ type: "tool_call_response", id: "tu_1", response: "File written" }] },
   ];
-  const { messages } = fitConversation(conversation, CAP);
+  const { messages, truncated } = boundMessages(conversation, CAP);
+  assert.equal(truncated, true);
   const size = Buffer.byteLength(JSON.stringify(messages), "utf8");
   assert.ok(size <= CAP, `left at ${size} bytes, over the ${CAP} cap`);
 
   const parts = messages.flatMap((m) => m.parts ?? []);
   const calls = parts.filter((p) => p.type === "tool_call").map((p) => p.id);
   const responses = parts.filter((p) => p.type === "tool_call_response").map((p) => p.id);
+  assert.deepEqual(calls, ["tu_1"], "the call must survive the shrink");
   assert.deepEqual(responses.filter((id) => !calls.includes(id)), [], "response outlived its call");
 });
 

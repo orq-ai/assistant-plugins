@@ -142,7 +142,9 @@ A contradiction found here is a **`fix: config` finding already**. Take it strai
 
    **Check `unobservable` before claiming anything about what the analysis covered.**
 
-   **Quote each mode's `rate` with its `rate_basis`.** `window_flags` means the share of every trace in the window that a decision model flagged ("9.4% flagged of 3,390"), not a corrected failure rate; `read` means the share of the traces the analyst read ("12.5% of 80 read"). A mode's `flagged` list holds traces the model flagged and nobody read: open a few to find more failing examples to write the fix against, but never put them in the regression set unread.
+   **Check `taxonomy_confirmed`.** When it is `false` or absent, say before routing that no person confirmed these failure modes, only the agent that coded them, and offer to confirm them now. A wrong mode turns into a wrong fix.
+
+   **Quote each mode's `rate` with its `rate_basis`.** `window_flags` means the share of every trace in the window that a decision model flagged ("9.4% flagged of 3,390"), not a corrected failure rate; `read` means the share of the analyst's random picks ("4 of 40 random reads, up to 21%"); quote it with `read_rate_upper`. When `rates_from` is not `random_picks`, the file predates that change and divided by every trace read, which overstates the rate: say so. A mode's `flagged` list holds traces the model flagged and nobody read: open a few to find more failing examples to write the fix against, but never put them in the regression set unread.
 
 2. **No artifact, the user has traces** → recommend `orq-analyze-traces` first. **Do not silently re-run a mini error analysis inline.**
 

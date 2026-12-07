@@ -146,7 +146,7 @@ jobs:
           fi
 
   ts-contract-tests:
-    # The TypeScript claims in orq-compare-agents/resources/evaluatorq-api.md have
+    # The TypeScript claims in evaluatorq/resources/evaluatorq-api.md have
     # no runtime test — `tsc` is the right oracle for them, because the risk is a
     # rename (`invokeEvaluatorRequest` was already renamed once under the docs).
     # The fixture installs the packages unpinned: a red run here means upstream
@@ -206,9 +206,13 @@ jobs:
         run: |
           set -uo pipefail
           rc=0
-          for t in plugins/trace-hooks/src/validate-runtime.js tests/trace-hooks/test-queue-destination.mjs \
+          echo "::group::sync-shared --check"
+          node scripts/sync-shared.mjs --check || { rc=1; echo "::error::shared copies drifted, run node scripts/sync-shared.mjs"; }
+          echo "::endgroup::"
+          for t in plugins/trace-hooks/src/validate-runtime.js plugins/orq-trace-codex/src/validate-runtime.js plugins/orq-trace-opencode/src/validate-runtime.js \
+                   tests/orq-trace-codex/test-session-layer.mjs tests/orq-trace-codex/test-rollout.mjs tests/orq-trace-opencode/test-session.mjs tests/trace-hooks/test-queue-destination.mjs \
                    tests/trace-hooks/test-trace-switch.mjs tests/trace-hooks/test-post-tool-use.mjs tests/trace-hooks/test-transcript-spans.mjs \
-                   tests/trace-hooks/test-resolution.mjs; do
+                   tests/trace-hooks/test-resolution.mjs tests/shared/test-sync-check.mjs tests/shared/test-bash-output.mjs; do
             echo "::group::$t"
             node "$t" || { rc=1; echo "::error::$t failed"; }
             echo "::endgroup::"
