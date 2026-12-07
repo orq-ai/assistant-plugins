@@ -16,6 +16,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-find-cost-savings` requires `evaluatorq>=1.107` and prices every model, pool and dominance check with evaluatorq's `price`, the cache-aware agentic blend (7 cache-read : 2 fresh input : 1 output parts), instead of the 3:1 input/output blend. It reads workspace cards with `workspace_garden_from_cards`, and takes the tier ratio from evaluatorq's `MIN_TIER_RATIO`.
 - `orq-find-cost-savings` report page: each recommendation row carries a confidence badge (`exact` for change model, which is priced from token totals; `high`, `medium` or `low` for Smart Router by sampled calls, 30 and 15), a row below high says to try it first, rows saving under 10% of their model's spend or beyond the top 10 fold under "Small savings", and "Mostly hard work" shows on every row it applies to. `report.json` is schema 1.4: `recommendations[].confidence` replaces `small_sample`. `render` now writes a short page for a stopped run, with the check, its numbers and the next step, and needs no narrative. The setup prompt tells the coding agent to replace exact model ids only and to split hits into called via orq, called directly and docs or comments.
 
+## [6.3.1] - 2026-12-07
+
+### Fixed
+
+- `orq-cli`: the exit codes match CLI 12.17.2, in one new Exit codes section that the rest of the skill links to. An unknown command or flag exits 2 with the error on stderr; the skill said it printed help and exited 0, which was 8.6.9 behaviour. A bad flag value, a delete refused without `--force` and `orq --version -o json` also exit 2, not 1. A missing positional argument exits 1. `orq doctor` exits 0 with no credentials and 1 when a check fails, such as an unreadable session file; the skill and the command map said it always exited 0. The renamed `auth list-profiles` / `auth add-profile` now fail as unknown commands; the skill said they printed help at exit 0.
+- `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations, and says `orq traces create` and `orq traces delete` are their deprecated aliases.
+- `orq-create-skill`: the unknown-subcommand example says `orq` exited 0 only before 12.
+- `tests/factual`: a `cli_exit_code` check runs an `orq` invocation under an empty `HOME` and compares its exit code, with rows for an unknown subcommand, an unknown flag, a bad flag value, `--version -o json`, a delete refused without `--force`, the renamed `auth list-profiles` and a missing positional argument (exit 1). None of them sends a request.
+
 ## [6.3.0] - 2026-12-07
 
 ### Added

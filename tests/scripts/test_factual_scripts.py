@@ -116,6 +116,20 @@ def test_valid_tool_args_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     assert run(monkeypatch, "mcp_tool_args", "list_skills", '{"limit": 10}').status == "passed"
 
 
+# --- cli_exit_code ---
+
+
+@pytest.mark.parametrize(("assertion", "status"), [("2", "passed"), ("0", "failed"), ("", "error"), ("two", "error")])
+def test_cli_exit_code_compares_the_exit_status(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, assertion: str, status: str
+) -> None:
+    fake = tmp_path / "orq"
+    fake.write_text(f"#!{sys.executable}\nimport sys\nsys.exit(2 if sys.argv[1:] == ['bogus'] else 0)\n")
+    fake.chmod(0o755)
+    monkeypatch.setattr(runner.FactualTestRunner, "_resolve", lambda self, name: str(fake))
+    assert run(monkeypatch, "cli_exit_code", "bogus", assertion).status == status
+
+
 # --- bootstrap --new ---
 
 
