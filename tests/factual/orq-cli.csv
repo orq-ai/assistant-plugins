@@ -149,3 +149,7 @@ cli_flag,traces conversation,--exclude,orq traces conversation accepts --exclude
 cli_subcommand,traces conv,,orq traces conv exists
 cli_flag,traces conversation,--tool-max-chars,orq traces conversation accepts --tool-max-chars
 cli_subcommand,experiments,,orq experiments exists
+cli_subcommand,traces annotate,,orq traces annotate exists (replaces traces create)
+cli_subcommand,traces remove-annotation,,orq traces remove-annotation exists (replaces traces delete)
+cli_exit_code,traces bogus,2,an unknown subcommand exits 2
+cli_exit_code,traces --bogusflag,2,an unknown flag exits 2

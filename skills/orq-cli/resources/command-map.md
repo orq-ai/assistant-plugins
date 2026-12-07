@@ -366,8 +366,8 @@ unified-annotation model (annotation review workflows); its subcommands were
 listed from `--help` and not called on either version.
 
 Note `orq evals all` (not `list`) is the evaluator listing command, and
-`orq traces create` / `orq traces delete` add and remove **span annotations**,
-not traces.
+`orq traces annotate` / `orq traces remove-annotation` add and remove **span
+annotations** (verified on 12.17.2; there is no `traces create` or `traces delete`).
 
 **Annotation definitions: project, not workspace.** A span annotation
 references a Human Review definition by `key`. The UI marks a definition

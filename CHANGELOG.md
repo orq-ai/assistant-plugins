@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.1] - 2026-12-07
+
+### Fixed
+
+- `orq-cli`: the exit codes match CLI 12.17.2. An unknown command or flag exits 2 with the error on stderr; the skill said it printed help and exited 0, which was true only before 12.1.0. A delete refused without `--force` and `orq --version -o json` also exit 2, not 1. `orq doctor` exits 1 when a check fails outright and 0 with no credentials; the skill said it always exited 0. The exit code line and the troubleshooting row now list `2` for a bad invocation.
+- `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations. `orq traces create` and `orq traces delete` do not exist.
+- `tests/factual`: a `cli_exit_code` check runs an `orq` invocation and compares its exit code, with rows for an unknown subcommand and an unknown flag.
+
 ## [6.2.0] - 2026-12-04
 
 ### Changed
