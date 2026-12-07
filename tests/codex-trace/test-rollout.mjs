@@ -93,8 +93,14 @@ await test("a trailing partial line stays out of nextLine", () => {
   assert.equal(partial.calls.length, 2);
 });
 
-await test("a complete line that is not JSON throws", () => {
-  assert.throws(() => parseRollout(`${fixture}not json\n`), /not JSON/);
+await test("a complete line that is not JSON is skipped and the cursor moves past it", () => {
+  const whole = parseRollout(fixture);
+  const lines = [...fixtureLines];
+  lines.splice(3, 0, "not json");
+  const parsed = parseRollout(withNewline(lines));
+  assert.deepEqual(parsed.badLines, [4]);
+  assert.equal(parsed.nextLine, whole.nextLine + 1);
+  assert.equal(parsed.calls.length, whole.calls.length);
 });
 
 await test("an unknown type is skipped", () => {
@@ -238,6 +244,49 @@ await test("Stop sends the root span and the calls once, and a second Stop sends
   const second = await runHook("stop", payload, dir);
   assert.equal(second.status, 0, second.stderr);
   assert.equal(sentSpans().length, 0);
+});
+
+await test("Stop redacts a key in tool arguments and tool output", async () => {
+  // Built from parts so the literal never appears in the source.
+  const fakeKey = ["sk", "-abc123", "def456", "ghi789", "jkl012"].join("");
+  const lines = fixtureLines.map((line) =>
+    line
+      .replace('\\"command\\":[\\"ls\\"]', `\\"command\\":[\\"curl -H 'Authorization: Bearer ${fakeKey}' x\\"]`)
+      .replace('"output":"a.txt\\nb.txt"', `"output":"leaked: ${fakeKey}"`),
+  );
+  assert.equal(lines.filter((line) => line.includes(fakeKey)).length, 2, "fixture rewrite hit both lines");
+  const dir = tempDir();
+  const transcript = path.join(dir, "rollout.jsonl");
+  fs.writeFileSync(transcript, withNewline(lines));
+
+  captured.length = 0;
+  const res = await runHook("stop", { session_id: "thread-redact", transcript_path: transcript, cwd: dir }, dir);
+  assert.equal(res.status, 0, res.stderr);
+  assert.equal(toolSpans(sentSpans()).length, 1);
+  const sent = JSON.stringify(captured);
+  assert.ok(!sent.includes(fakeKey), "the key must not appear in any sent payload");
+  assert.ok(sent.includes("[REDACTED]"), "the redaction marker should be sent instead");
+});
+
+await test("a line that is not JSON does not stop later Stops from sending", async () => {
+  const dir = tempDir();
+  const transcript = path.join(dir, "rollout.jsonl");
+  const [first, ...rest] = fixtureLines;
+  fs.writeFileSync(transcript, withNewline([first, "not json", ...rest.slice(0, 5)]));
+  const payload = { session_id: "thread-bad-line", transcript_path: transcript, cwd: dir };
+
+  captured.length = 0;
+  const one = await runHook("stop", payload, dir);
+  assert.equal(one.status, 0, one.stderr);
+  assert.match(one.stderr, /not JSON: 2/);
+  assert.equal(chatSpans(sentSpans()).length, 1);
+
+  fs.appendFileSync(transcript, withNewline(rest.slice(5)));
+  captured.length = 0;
+  const two = await runHook("stop", payload, dir);
+  assert.equal(two.status, 0, two.stderr);
+  assert.doesNotMatch(two.stderr, /not JSON/, "an already-passed bad line is not reported again");
+  assert.equal(chatSpans(sentSpans()).length, 1, "the second call is sent after the bad line");
 });
 
 await test("two concurrent flushes on one key send each span once", async () => {

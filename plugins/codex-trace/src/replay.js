@@ -219,6 +219,10 @@ export async function flushTranscript(sessionId, transcriptPath, { agentId = nul
     if (text === null) return;
     const state = (await loadSessionState(key)) ?? {};
     const parsed = parseRollout(text, { fromLine: state.last_processed_line ?? 0 });
+    const newBad = parsed.badLines.filter((line) => line > (state.last_processed_line ?? 0));
+    if (newBad.length > 0) {
+      process.stderr.write(`[orq-trace] WARN: skipped rollout line(s) that are not JSON: ${newBad.join(", ")}\n`);
+    }
     const spans = buildSpans(parsed, { sessionId, agentId });
     const { turns, lastTurnId } = countNewTurns(parsed.calls, state.last_turn_id ?? null);
     const next = {

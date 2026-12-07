@@ -9,6 +9,7 @@ All notable changes to the `codex-trace` plugin are documented here. Follows [Se
 
 ### Fixed
 - A `git push` that fails (for example inside the Codex sandbox, which has no network) no longer sends a push link. Codex runs PostToolUse for failed commands too and passes no exit code, so the plugin reads git's `fatal:` and `error:` lines.
+- A rollout line that is not JSON is skipped with a warning. It used to stop every later flush of that session, so no further spans were sent.
 
 ## [0.1.0] - 2026-12-03
 

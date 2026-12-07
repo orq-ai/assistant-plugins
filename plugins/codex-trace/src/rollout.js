@@ -127,11 +127,13 @@ function usageOf(record) {
   };
 }
 
-function parseLine(line, lineIndex) {
+// A complete line that is not JSON is skipped, not thrown: the cursor only
+// advances after a successful parse, so a throw would stall the session.
+function parseLine(line) {
   try {
     return JSON.parse(line);
-  } catch (err) {
-    throw new Error(`rollout line ${lineIndex + 1} is not JSON: ${err.message}`);
+  } catch {
+    return null;
   }
 }
 
@@ -142,6 +144,7 @@ export function parseRollout(text, { fromLine = 0 } = {}) {
   const toolsByCallId = new Map();
   const finishedTools = [];
 
+  const badLines = [];
   let model = null;
   let turnId = null;
   let segment = 0;
@@ -221,7 +224,12 @@ export function parseRollout(text, { fromLine = 0 } = {}) {
 
   lines.forEach((line, lineIndex) => {
     if (!line.trim()) return;
-    const { timestamp, type, payload } = parseLine(line, lineIndex);
+    const record = parseLine(line);
+    if (!record || typeof record !== "object") {
+      badLines.push(lineIndex + 1);
+      return;
+    }
+    const { timestamp, type, payload } = record;
     if (!payload || typeof payload !== "object") return;
 
     if (type === "session_meta") {
@@ -252,6 +260,7 @@ export function parseRollout(text, { fromLine = 0 } = {}) {
     calls: calls.filter((call) => call.lineIndex >= fromLine),
     tools,
     meta,
+    badLines,
     nextLine: lines.length,
   };
 }
