@@ -33,7 +33,7 @@ orq auth profile list                       # also: current, use, clear
 orq --profile ci agents list
 ```
 
-**Renamed since 5.1.0.** `orq auth add-profile apikey <name>` and `orq auth list-profiles` no longer exist: on 8.6.9 both print the `auth` group help instead of running. The commands are `orq auth profile add <name> [<api-key>]` and `orq auth profile list`. `orq auth sessions` lists saved logins, one per host. `orq status` (alias `orq whoami`) shows the active user, workspace, project and credential; `orq auth whoami` still exists separately.
+**Renamed since 5.1.0.** `orq auth add-profile apikey <name>` and `orq auth list-profiles` no longer exist: on 12.17.2 both fail with `unknown command` (a bad invocation, see [Exit codes](../SKILL.md#exit-codes)); on 8.6.9 they printed the `auth` group help instead. The commands are `orq auth profile add <name> [<api-key>]` and `orq auth profile list`. `orq auth sessions` lists saved logins, one per host. `orq status` (alias `orq whoami`) shows the active user, workspace, project and credential; `orq auth whoami` still exists separately.
 
 Prefer `--api-key-file` (or `-` for stdin) over passing the key as a positional argument: an argument is visible to every process on the machine through `ps`.
 
@@ -50,7 +50,7 @@ orq doctor --fix    # chmods them (0600 files, 0700 dirs); exits 1 if a repair f
 
 If a file was `0644`, treat the key in it as exposed to every account on that machine: rotate it, do not just chmod it. Unix only; the check has no Windows equivalent.
 
-Checking state (`doctor` exits 0 either way; `whoami` exits 1 without a session):
+Checking state (`whoami` exits 1 without a session; `doctor`'s codes are in [Exit codes](../SKILL.md#exit-codes)):
 
 ```sh
 orq auth whoami -o json -j authenticated --raw    # true | (error text, exit 1, if no session)

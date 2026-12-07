@@ -5,16 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.3.1] - 2026-12-07
+## [6.3.2] - 2026-12-07
 
 ### Changed
 
-- `orq-cli`: SKILL.md cut from 722 to about 190 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`.
+- `orq-cli`: SKILL.md cut from 722 to about 190 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`. The Exit codes section from 6.3.1 stays in SKILL.md; the moved resources link to it.
 - `orq-cli`: SKILL.md now names the `agents list` exception in the list-truncation rule and points create errors about `path` versus `project_id` to `auth-and-workspaces.md`. A 30-question Haiku 5.5 A/B (10 runs each) missed both before this change; with it the trimmed skill matched the old one at 300/300 and cost about 37% less per run.
 
 ### Removed
 
 - The root `mcp.json` symlink to `.mcp.json`. The orq platform's GitHub plugin import rejects any repo with a symlink, and Agent Plugins 1.0.0 clients already ignored the file because the config does not meet the spec's MCP schema. Codex and Cursor still read `.mcp.json`, and Claude Code still declares the server inline. `validate-plugin-manifests.sh` now fails on any tracked symlink, not only under `.claude-plugin/`.
+
+## [6.3.1] - 2026-12-07
+
+### Fixed
+
+- `orq-cli`: the exit codes match CLI 12.17.2, in one new Exit codes section that the rest of the skill links to. An unknown command or flag exits 2 with the error on stderr; the skill said it printed help and exited 0, which was 8.6.9 behaviour. A bad flag value, a delete refused without `--force` and `orq --version -o json` also exit 2, not 1. A missing positional argument exits 1. `orq doctor` exits 0 with no credentials and 1 when a check fails, such as an unreadable session file; the skill and the command map said it always exited 0. The renamed `auth list-profiles` / `auth add-profile` now fail as unknown commands; the skill said they printed help at exit 0.
+- `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations, and says `orq traces create` and `orq traces delete` are their deprecated aliases.
+- `orq-create-skill`: the unknown-subcommand example says `orq` exited 0 only before 12.
+- `tests/factual`: a `cli_exit_code` check runs an `orq` invocation under an empty `HOME` and compares its exit code, with rows for an unknown subcommand, an unknown flag, a bad flag value, `--version -o json`, a delete refused without `--force`, the renamed `auth list-profiles` and a missing positional argument (exit 1). None of them sends a request.
 
 ## [6.3.0] - 2026-12-07
 

@@ -43,8 +43,8 @@ Two traps worth knowing:
   would follow the user into every session started from home.
 
 `orq launch` propagates the launched agent's exit status verbatim, so it is the
-one command whose exit code is not the CLI's own contract (`0` success, `1` any
-failure, `130` SIGINT, `143` SIGTERM). Any value from `2` to `255` can come
+one command whose exit code is not the CLI's own contract (see
+[Exit codes](../SKILL.md#exit-codes)). Any value from `2` to `255` can come
 back: `127` when the agent binary does not start, `128+signum` when it is killed
 by a signal, and otherwise whatever the agent itself returned. Treat any
 non-zero as failure rather than matching specific values.

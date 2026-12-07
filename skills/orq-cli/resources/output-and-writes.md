@@ -111,7 +111,7 @@ orq agents delete <id> --force        # required non-interactively
 orq request DELETE /v2/agents/<id> --force
 ```
 
-**What happens without it**, verified on 8.6.9 — exit **1**, nothing on stdout, one line on stderr, and **no request is sent**:
+**What happens without it**, verified on 8.6.9 — a non-zero exit (code in [Exit codes](../SKILL.md#exit-codes)), nothing on stdout, one line on stderr, and **no request is sent**:
 
 ```
 Error: refusing to run "orq agents delete <id>" without --force in a non-interactive shell
@@ -119,7 +119,7 @@ Error: refusing to run "orq agents delete <id>" without --force in a non-interac
 
 `orq request DELETE` gives the identical message with its own command line in it. That the request is never sent is not an inference: the same nonexistent id *with* `--force` reached the API and came back `HTTP 404: {"message":"Agent not found"}`, while without it there was no HTTP response at all.
 
-So this is a **loud** failure, unlike most of the traps in this skill — it costs a retry, never data. If a script that used to work now exits 1 with that message, the fix is to add `--force` after confirming the id, not to debug auth.
+So this is a **loud** failure, unlike most of the traps in this skill — it costs a retry, never data. If a script that used to work now fails with that message, the fix is to add `--force` after confirming the id, not to debug auth.
 
 Only DELETE is gated. Reads on the same resource are unaffected (`orq agents retrieve <id>` needs no flag); writes such as `agents update` were not exercised.
 

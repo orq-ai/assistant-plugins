@@ -31,7 +31,8 @@ The evidence and version history behind each rule is in [resources/troubleshooti
 - **ALWAYS** pass `-o json` on anything you or a script will parse. Piped output is TOON, which is for humans; there is no `--json` flag.
 - **ALWAYS** project with the global `-j/--jmespath`, never `--query`. On search commands `--query` is a full-text body field and silently returns zero rows.
 - **ALWAYS** `set -o pipefail` when piping to `jq`: an API error leaves stdout empty and `jq` exits 0.
-- **NEVER** guess a flag or subcommand. Run `orq <group> --help` first. A typo'd subcommand prints help to stdout and exits **0**.
+- **NEVER** guess a flag or subcommand. Run `orq <group> --help` first.
+- **ALWAYS** read the exit code and stderr before retrying: a `2`, or a `1` with `Usage:` on stderr, means the command itself is wrong, so fix it rather than retry it. What each code means: [Exit codes](#exit-codes).
 - **NEVER** run `orq` with `--verbose` in output anyone else will see. It dumps every profile and host (and on old CLIs, every key).
 - **NEVER** run a `delete` (or `orq request DELETE`) non-interactively without `--force`, and confirm the id before adding it.
 - **NEVER** trust `orq doctor`'s exit code or `auth.status` as proof a credential works. Only a resource command returning data proves it.
@@ -42,7 +43,7 @@ The evidence and version history behind each rule is in [resources/troubleshooti
 - **NEVER** take `data[0]` from `traces search` as the latest trace unless you passed `--sort '[{"field":"end_time","order":"desc"}]'`.
 - **NEVER** print `$ORQ_API_KEY` or the contents of `~/.orq/sessions/*.json`, `~/.orq/credentials.json` or `~/.orq/config.json`. Test presence with `[ -n "${ORQ_API_KEY:-}" ]`.
 
-**Why these constraints:** the generated command surface is large and drifts between versions, and most failures are quiet: wrong-workspace reads succeed, typos exit 0, and one shadowed flag returns an empty list instead of an error.
+**Why these constraints:** the generated command surface is large and drifts between versions, and most failures are quiet: wrong-workspace reads succeed, `doctor` exits 0 with no credentials at all, and one shadowed flag returns an empty list instead of an error.
 
 ## Invoke models and agents through Responses
 
@@ -184,7 +185,21 @@ Load the resource that matches the task before running it:
 
 Session capture (the `otel` capability's trace plugins, `orq launch --capture`, and the `orq threads git` hooks that link commits to coding threads) is also in coding-agents.md. Those hooks write into the repository's `.git/hooks`, so run `orq threads git setup --dry-run` first, as with `connect`.
 
-**Exit codes** everywhere else: `0` success, `1` any failure, `130` SIGINT, `143` SIGTERM; a typo'd subcommand is also `0`.
+
+## Exit codes
+
+The one statement of what `orq`'s exit codes mean; the rest of this skill links here. Every example was run on 12.17.2 under an empty `HOME`, with no credentials and no request sent, except where marked. `orq launch` is the exception: it passes the launched agent's status through (see Wiring coding agents).
+
+| Exit | Meaning | Examples on 12.17.2 |
+|---|---|---|
+| `0` | success | `orq doctor` with no credentials at all (it only warns) |
+| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); `orq --version -o json`; an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
+| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)` and `Usage:` on stderr); `orq doctor` with a failing check (a session file that is not valid JSON) |
+| `130` / `143` | SIGINT / SIGTERM | not re-probed on 12.17.2 |
+
+The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`, or a `1` that prints `Usage:`: fix the command first.
+
+Older releases differ. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
 
 ---
 

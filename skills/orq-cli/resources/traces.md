@@ -79,7 +79,7 @@ orq traces conversation <trace-id> -x reasoning        # every part but these
 orq traces conv <trace-id> --tool-max-chars 200        # short tool results; `conv` is the alias
 ```
 
-**Its `-o` is its own, not the CLI-wide one.** The enum is `[xml, markdown, json, yaml, toon]`, default `xml`; `ORQ_OUTPUT_FORMAT` and the config file are not read, so the workspace default never reaches this command. `-o table` is refused outright (exit 1, before any request):
+**Its `-o` is its own, not the CLI-wide one.** The enum is `[xml, markdown, json, yaml, toon]`, default `xml`; `ORQ_OUTPUT_FORMAT` and the config file are not read, so the workspace default never reaches this command. `-o table` is refused outright, before any request (a bad invocation, see [Exit codes](../SKILL.md#exit-codes)):
 
 ```
 Error: --output-format: "table" is the CLI-wide default layout, and a conversation has no columns to lay out.
