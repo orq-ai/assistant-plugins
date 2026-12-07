@@ -125,7 +125,7 @@ Test every operation with real calls against the live surface. Do not trust docs
 
 **For common workflows**, run the full sequence end-to-end: e.g. create -> list (verify it appears) -> get by ID -> update -> get (verify change) -> delete -> get (verify 404). This catches ordering dependencies, eventual consistency, and silent failures.
 
-**For CLI surfaces**, run each command and subcommand. Capture `--help` output AND run a real invocation — help text is where CLIs lie most (duplicate rows, flags that no longer exist). Flags that accept values: test with a real value and confirm the output format. Check the exit code separately from the output; a CLI that prints help on an unknown subcommand may still exit 0, which makes the failure invisible to any script wrapping it.
+**For CLI surfaces**, run each command and subcommand. Capture `--help` output AND run a real invocation — help text is where CLIs lie most (duplicate rows, flags that no longer exist). Flags that accept values: test with a real value and confirm the output format. Check the exit code separately from the output; a CLI that prints help on an unknown subcommand and exits 0 (as `orq` did before 12) makes the failure invisible to any script wrapping it.
 
 **For MCP surfaces**, load the schemas in one batched `ToolSearch` call, then invoke each tool with real parameters and record the response — the return shape is not in the schema, so an uncalled tool has an unknown output. Batch the loads: one `ToolSearch` per tool wastes a round-trip each.
 
