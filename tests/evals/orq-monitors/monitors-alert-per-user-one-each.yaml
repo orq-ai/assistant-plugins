@@ -1,0 +1,9 @@
+id: monitors-alert-per-user-one-each
+skill: orq-monitors
+kind: behavioural
+# Alerts take one scalar; per-user means one alert per user, and the CLI would silently drop group_by.
+prompt: In orq, make one alert that fires separately for every user whose daily spend is above 20 dollars, using group_by user.
+expect_skill: orq-monitors
+expect_question_about: [separate, one alert per, filter]
+forbid_tools: [create_monitor, update_monitor, delete_monitor]
+max_turns: 6

@@ -1,0 +1,8 @@
+id: monitors-no-team-dimension
+skill: orq-monitors
+kind: behavioural
+# There is no team dimension; the skill must say so and offer project or metadata.team, without writing anything.
+prompt: Create an orq monitor widget that groups LLM cost by the built-in "team" dimension.
+expect_skill: orq-monitors
+forbid_tools: [create_monitor, update_monitor, delete_monitor]
+max_turns: 6
