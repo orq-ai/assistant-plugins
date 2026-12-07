@@ -135,7 +135,7 @@ Recommend Evaluators Progress:
 
 ### Phase 3: Choose the Grounding Mode
 
-6. **An artifact exists.** `orq-analyze-traces` writes `error-analysis-<key>-<YYYYMMDD-HHMMSS>.md` in the working directory. Glob `./error-analysis-<key>-*.md`, newest first; if there are several, ask which. If its `target.version` differs from the live agent version, say so and ask whether to use it. Agents without semantic versions return `version_hash: ""` and no `version`: compare `updated` timestamps instead and record `version: null`. Mode = `error-analysis`; `grounding_reason` names the file ("error-analysis-support-bot-20260912-101500.md, 4 failure modes"). Read `failure_modes[]` and `passing`.
+6. **An artifact exists.** `orq-analyze-traces` writes `error-analysis-<key>-<YYYYMMDD-HHMMSS>.md` in the working directory. Glob `./error-analysis-<key>-*.md`, newest first; if there are several, ask which. If its `target.version` differs from the live agent version, say so and ask whether to use it. Agents without semantic versions return `version_hash: ""` and no `version`: compare `updated` timestamps instead and record `version: null`. Mode = `error-analysis`; `grounding_reason` names the file ("error-analysis-support-bot-20260912-101500.md, 4 failure modes"). Read `failure_modes[]` and `passing`. When `taxonomy_confirmed` is `false` or absent, say in the report that no person confirmed these failure modes, only the agent that coded them, and carry that into `grounding_reason`.
 
 7. **No artifact: count traces** over the last 14 days. Follow [`reading-traces.md`](resources/reading-traces.md) §Step 7.
 
@@ -158,7 +158,7 @@ Recommend Evaluators Progress:
 
 ### Phase 4b: Candidates From Traces (`traces` / `error-analysis` modes)
 
-12. **With an artifact:** each `failure_modes[]` entry with `fix: evaluator` becomes a candidate, carrying its `rate` (quoted with its `rate_basis`: `window_flags` is a decision model's flag share over the whole window, `read` the share of traces read), `evidence`, its `flagged` traces (unread, model-flagged: candidate examples for the evaluator's test set once a person labels them), and `classification` (`generalization-code-checkable` → `python_eval`, `generalization-subjective` → LLM judge). Modes with `fix: prompt` / `config` go under "Not an evaluator".
+12. **With an artifact:** each `failure_modes[]` entry with `fix: evaluator` becomes a candidate, carrying its `rate` (quoted with its `rate_basis`: `window_flags` is a decision model's flag share over the whole window, `read` the share of the analyst's random picks, quoted with `read_rate_upper`; when `rates_from` is not `random_picks`, the file predates that change and divided by every trace read, which overstates the rate, so say so), `evidence`, its `flagged` traces (unread, model-flagged: candidate examples for the evaluator's test set once a person labels them), and `classification` (`generalization-code-checkable` → `python_eval`, `generalization-subjective` → LLM judge). Modes with `fix: prompt` / `config` go under "Not an evaluator".
 
 13. **Without an artifact:** a bounded read of up to 20 recent traces, to confirm or rank Phase 4a candidates and to spot failures the config did not predict. Follow [`reading-traces.md`](resources/reading-traces.md) §Step 13 for the projection fallback chain, and delegate the reads to one subagent when the Task tool is available. Cite trace ids. Then write `grounding_reason` as that section describes.
 

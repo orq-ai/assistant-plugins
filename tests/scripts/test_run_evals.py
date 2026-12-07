@@ -302,6 +302,19 @@ def test_recover_max_turns() -> None:
     assert r._recover_max_turns("claude", stdout.replace("error_max_turns", "error_during_execution")) is None
 
 
+def test_recover_max_turns_after_subagent_wakes_session() -> None:
+    """RES-2005: a background subagent finishing after the cap appends a success result and more calls."""
+    woken = [
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Bash", "input": {"command": "orq agents list"}}]}, "session_id": "s1"},
+        {"type": "result", "subtype": "success", "total_cost_usd": 0.30, "session_id": "s1"},
+    ]
+    stdout = "\n".join(json.dumps(e) for e in CLAUDE_MAX_TURNS + woken)
+    out = r._recover_max_turns("claude", stdout)
+    assert out is not None and out["stopped"] == "max_turns"
+    assert r.fired_skills("claude", out["tool_calls"]) == ["orq-build-evaluator"]
+    assert [c["name"] for c in out["tool_calls"]] == ["Skill", CLAUDE + "list_models"]  # nothing after the cap
+
+
 # -- job retries -----------------------------------------------------------------
 
 

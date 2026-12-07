@@ -15,6 +15,17 @@
         "authentication": "ON_INSTALL"
       },
       "category": "Productivity"
+    },
+    {
+      "name": "orq-trace-codex",
+      "source": {
+        "source": "local",
+        "path": "./plugins/orq-trace-codex"
+      },
+      "policy": {
+        "installation": "AVAILABLE"
+      },
+      "category": "observability"
     }
   ]
 }

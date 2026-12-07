@@ -160,6 +160,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 | **traces** | Query and summarize traces with filters | `/orq:traces [--deployment name] [--status error] [--last 24h]` |
 | **models** | List available AI models by provider | `/orq:models [search-term]` |
 | **analytics** | Usage analytics — requests, cost, tokens, errors | `/orq:analytics [--last 24h] [--group-by model]` |
+| **eq-dashboard** | Open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser | `/orq:eq-dashboard [paths...] [--port 8080]` |
 
 ### Examples
 
@@ -168,6 +169,7 @@ Quick-action slash commands. Use `/orq:<command>` in Claude Code.
 /orq:traces --status error --last 1h   # Recent errors
 /orq:models gpt-4              # Search for GPT-4 variants
 /orq:analytics --group-by deployment    # Cost per deployment
+/orq:eq-dashboard               # Browse local evaluatorq runs
 ```
 
 ---
@@ -189,9 +191,8 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 | **orq-evaluator-alignment** | Align an existing LLM-judge (boolean, categorical, numeric) to human judgment — measure how often it changes its mind, group the least reliable cases and ask a few questions instead of labelling every row, rewrite the judge prompt, and recreate the evaluator after approval | [SKILL.md](skills/orq-evaluator-alignment/SKILL.md) |
 | **orq-analyze-traces** | Analyze a live agent from its production traces — relay config and terminal states, build a failure taxonomy by open/axial coding, write an error-analysis file other skills read | [SKILL.md](skills/orq-analyze-traces/SKILL.md) |
 | **orq-improve-agent** | Improve an underperforming agent — rewrite instructions against a prompting framework, or move a config knob, grounded in the error-analysis file orq-analyze-traces writes | [SKILL.md](skills/orq-improve-agent/SKILL.md) |
-| **orq-run-experiment** | Create and run orq.ai experiments — compare configurations with specialized agent, conversation, and RAG evaluation | [SKILL.md](skills/orq-run-experiment/SKILL.md) |
-| **evaluatorq** | Write and run evaluatorq evaluation scripts (Python or TypeScript), use the evaluatorq CLI for red teaming (`eq redteam`) and simulation (`eq sim`) | [SKILL.md](skills/evaluatorq/SKILL.md) |
-| **orq-compare-agents** | Run cross-framework agent comparisons using evaluatorq — compare orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, and others | [SKILL.md](skills/orq-compare-agents/SKILL.md) |
+| **orq-run-experiment** | Create and run orq.ai experiments — compare configurations or agents head-to-head (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, and others) with specialized agent, conversation, and RAG evaluation | [SKILL.md](skills/orq-run-experiment/SKILL.md) |
+| **evaluatorq** | Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents with framework job patterns and custom or built-in scorers; red teaming and simulation go to `orq-red-team` and `orq-simulate-agent` | [SKILL.md](skills/evaluatorq/SKILL.md) |
 | **orq-generate-synthetic-dataset** | Generate and curate evaluation datasets — structured generation, quick from description, expansion, and dataset maintenance | [SKILL.md](skills/orq-generate-synthetic-dataset/SKILL.md) |
 | **orq-red-team** | Run adversarial red teaming against deployed orq agents or static datasets using the orq red teaming library — adaptive attacks, OWASP coverage, ASR reporting | [SKILL.md](skills/orq-red-team/SKILL.md) |
 | **orq-manage-skills** | Manage orq.ai Skills (the platform entity, formerly Snippets) — list/get/create/update/delete, authoring guidance, reference-scan before delete or rename, and the `{{snippet.<display_name>}}` consumption pattern | [SKILL.md](skills/orq-manage-skills/SKILL.md) |

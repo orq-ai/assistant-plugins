@@ -635,8 +635,9 @@ async def cmd_label(args: argparse.Namespace) -> None:
 
 
 def cmd_pick(args: argparse.Namespace) -> None:
-    """Flagged picks at random among the flagged traces; the random half uniformly from every other trace in the
-    window, including those the model could not label or never reached, so they can still be read."""
+    """Random picks first, uniformly from the whole window (including traces the model could not label or never
+    reached), then flagged picks from the flagged traces not already drawn. Drawing random first keeps it the only
+    unbiased sample, the one `read-rates` counts from."""
     questions = load_questions(args.questions)
     path, rows_by_id = existing_rows(args, questions)
     key = args.question or next(iter(questions.wire))
@@ -650,10 +651,10 @@ def cmd_pick(args: argparse.Namespace) -> None:
         if (flags := verdicts(row, questions)) is not None and key in flags
     ]
     rng = random.Random(args.seed)
-    picked_flagged = rng.sample(flagged, min(args.flagged, len(flagged)))
-    taken = set(picked_flagged)
-    pool = [trace_id for trace_id in window_ids if trace_id not in taken]
-    picked_random = rng.sample(pool, min(args.random, len(pool)))
+    picked_random = rng.sample(window_ids, min(args.random, len(window_ids)))
+    taken = set(picked_random)
+    pool = [trace_id for trace_id in flagged if trace_id not in taken]
+    picked_flagged = rng.sample(pool, min(args.flagged, len(pool)))
     picks = args.run_dir / 'picks'
     picks.mkdir(parents=True, exist_ok=True)
     (picks / 'flagged_ids.txt').write_text(''.join(f'{i}\n' for i in picked_flagged), encoding='utf-8')
@@ -668,6 +669,17 @@ def cmd_pick(args: argparse.Namespace) -> None:
     print(json.dumps(report, indent=2))
 
 
+def load_agent_labels(path: Path) -> dict[str, Any]:
+    labels = json.loads(path.read_text(encoding='utf-8-sig'))
+    if not isinstance(labels, dict):
+        fail(f'{path}: expected {{trace_id: mode slug or "none"}}')
+    return labels
+
+
+def random_ids_path(args: argparse.Namespace) -> Path:
+    return getattr(args, 'random_ids', None) or args.run_dir / 'picks' / 'random_ids.txt'
+
+
 def kappa(tp: int, fp: int, fn: int, tn: int) -> float | None:
     n = tp + fp + fn + tn
     expected = ((tp + fp) * (tp + fn) + (fn + tn) * (fp + tn)) / n**2 if n else 1
@@ -677,9 +689,9 @@ def kappa(tp: int, fp: int, fn: int, tn: int) -> float | None:
 def cmd_agreement(args: argparse.Namespace) -> None:
     questions = load_questions(args.questions)
     _, rows = existing_rows(args, questions)
-    agent = json.loads(args.agent_labels.read_text(encoding='utf-8-sig'))
+    agent = load_agent_labels(args.agent_labels)
     modes = mode_names(questions)
-    random_path = args.run_dir / 'picks' / 'random_ids.txt'
+    random_path = random_ids_path(args)
     random_ids = set(read_ids(random_path)) if random_path.exists() else set()
     report: dict[str, Any] = {'compared': 0, 'missing_or_unreadable': [], 'unknown_agent_labels': {}, 'modes': {}}
     cells: dict[tuple[str, str], Counter] = {}
@@ -798,6 +810,58 @@ def cmd_rates(args: argparse.Namespace) -> None:
     print(json.dumps(report, indent=2))
 
 
+def upper_bound(count: int, n: int, alpha: float = 0.05) -> float | None:
+    """Exact (Clopper-Pearson) one-sided upper bound of a share, by bisection on the binomial tail."""
+    if not n:
+        return None
+    if count >= n:
+        return 1.0
+    lo, hi = count / n, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2
+        tail = sum(math.comb(n, i) * mid**i * (1 - mid) ** (n - i) for i in range(count + 1))
+        lo, hi = (mid, hi) if tail > alpha else (lo, mid)
+    return round(hi, 4)
+
+
+def cmd_read_rates(args: argparse.Namespace) -> None:
+    """Per-mode rates over the random picks only; offline."""
+    agent = load_agent_labels(args.agent_labels)
+    path = random_ids_path(args)
+    if not path.exists():
+        fail(f'{path} not found: write the random picks there, one full trace id per line, or pass --random-ids')
+    random_ids = read_ids(path)
+    if not random_ids:
+        fail(f'{path} is empty: no random picks, so no mode has a measured rate')
+    malformed = {k: v for k, v in agent.items() if not isinstance(v, str) or not v}
+    if malformed:
+        fail(f'agent labels must be a mode slug or "none": {json.dumps(malformed)[:200]}')
+    unlabelled = [trace_id for trace_id in random_ids if trace_id not in agent]
+    if unlabelled:
+        fail(
+            f'{len(unlabelled)} random picks have no label (first: {", ".join(unlabelled[:5])}). Read and label every '
+            f'random pick, or remove a pick you cannot read from {path} and say so in the artifact.'
+        )
+    n = len(random_ids)
+    modes = sorted({mode for mode in agent.values() if mode != 'none'})
+    report: dict[str, Any] = {
+        'rates_from': 'random_picks',
+        'read': len(agent),
+        'random': n,
+        'failed': sum(mode != 'none' for mode in agent.values()),
+        'random_failed': sum(agent[trace_id] != 'none' for trace_id in random_ids),
+        'modes': {},
+    }
+    for mode in modes:
+        count = sum(agent[trace_id] == mode for trace_id in random_ids)
+        report['modes'][mode] = {
+            'read_count': sum(label == mode for label in agent.values()),
+            'random_count': count,
+            'read_rate': round(count / n, 4),
+            'read_rate_upper': upper_bound(count, n),
+        }
+    print(json.dumps(report, indent=2))
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     sub = parser.add_subparsers(dest='command', required=True)
@@ -842,6 +906,10 @@ def main() -> None:
     p = sub.add_parser('rates')
     run(p)
     p.add_argument('--read-ids', type=Path, help='traces already read, left out of the flagged lists')
+    p = sub.add_parser('read-rates')
+    p.add_argument('--agent-labels', type=Path, required=True, help='{trace_id: mode slug or "none"}, traces read')
+    p.add_argument('--run-dir', type=Path, default=Path('decide-runs'))
+    p.add_argument('--random-ids', type=Path, help='one id per line: the random picks (default: <run-dir>/picks/)')
 
     args = parser.parse_args()
     for key in ('concurrency', 'sample', 'max_traces'):
@@ -851,7 +919,9 @@ def main() -> None:
     if args.command in handlers:
         asyncio.run(handlers[args.command](args))
     else:
-        {'pick': cmd_pick, 'agreement': cmd_agreement, 'rates': cmd_rates}[args.command](args)
+        {'pick': cmd_pick, 'agreement': cmd_agreement, 'rates': cmd_rates, 'read-rates': cmd_read_rates}[
+            args.command
+        ](args)
 
 
 if __name__ == '__main__':

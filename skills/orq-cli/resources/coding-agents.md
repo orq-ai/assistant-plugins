@@ -26,8 +26,9 @@ platform. Treat them as changes to the user's machine, not as reads.
 Agents: `claude`, `codex`, `cursor`, `kilo`, `kimi`, `opencode`, `pi`. Capabilities:
 `gateway` (routes model calls, needs a credential), `skills` (installs the orq
 skills, offline, no credential), `mcp` (writes the MCP server URL only — the
-agent does its own OAuth), and `tracing`, which parses but **is not implemented
-yet**.
+agent does its own OAuth), and `otel`, which captures the agent's coding
+sessions as orq threads (see "Capturing sessions and linking commits" below).
+`--no-otel` leaves it out of a run.
 
 **Always start with `--status` or `--dry-run`.** These commands edit files the
 user's other tools depend on, so confirm before writing.
@@ -47,6 +48,60 @@ failure, `130` SIGINT, `143` SIGTERM). Any value from `2` to `255` can come
 back: `127` when the agent binary does not start, `128+signum` when it is killed
 by a signal, and otherwise whatever the agent itself returned. Treat any
 non-zero as failure rather than matching specific values.
+
+## Capturing sessions and linking commits
+
+> From orq-ai/orq-cli#183 (CLI after 12.17.3), read from the source and its
+> `--help`. On 12.17.3 and earlier, `otel` configures Claude Code's native
+> exporters only, and none of the commands below exist.
+
+`orq connect <agent> otel` (and the `otel` choice in `orq setup`) installs a
+trace plugin that records each session as an orq thread:
+
+| Agent | Plugin | Where the key goes |
+|---|---|---|
+| `claude` | `orq-trace`, from the orq marketplace, plus Claude Code's native metrics and logs export | passed to `claude plugin configure` on stdin |
+| `codex` | `orq-trace-codex`, from the orq marketplace; trust it once in Codex's `/hooks` | `CODEX_HOME/orq/orq-trace-codex.json`, mode 0600 |
+| `opencode` | `orq-trace-opencode`, copied to `~/.config/opencode/orq` and listed in `opencode.json` | none stored |
+
+`orq disconnect` removes only what `connect` added; a plugin the user installed
+by hand is left alone.
+
+`orq launch claude|codex|opencode` captures the session by default and installs
+nothing permanent for it: `--capture workspace` (default) or `--capture off`,
+with `--otel` / `--no-otel` as the same switch.
+
+**Linking commits to threads** is a separate, per-repository step, because it
+writes git hooks:
+
+```sh
+orq threads git setup --dry-run   # print the hook files and git config it would write
+orq threads git setup             # post-commit, pre-merge-commit, post-merge, pre-push
+orq threads git status            # which hooks are in place; whether notes are pushed
+orq threads git notes             # commits that carry an orq:<thread id> note
+orq threads git remove            # take the orq blocks out again
+```
+
+- A commit or local merge made while a session is open in the repository is
+  sent to orq as a link on that session's thread, and gets a local
+  `orq:<thread id>` note under `refs/notes/orq`. With no open session, the
+  hooks do nothing; they never block or fail a git command.
+- Notes stay local. `orq threads git setup --push-notes` (git config
+  `orq.pushNotes`) also pushes `refs/notes/orq` with each `git push`. The links
+  in orq do not depend on it.
+- An existing hook is kept: orq appends a marked block and re-running replaces
+  only that block. With `core.hooksPath` set, nothing is edited and the lines to
+  add are printed instead, as `.husky/<hook>` entries for Husky. A hook that
+  lefthook generated is not edited either; the output gives the `lefthook.yml`
+  commands to add.
+- `orq launch` with capture on installs the hooks in the repository it runs in,
+  but only when every hook file is missing or already orq's and `core.hooksPath`
+  is unset. Otherwise it prints the `orq threads git setup` hint.
+  `--no-link-commits` turns this off.
+- `orq connect <agent> otel` and `orq setup` ask "Link commits in <repo> to
+  coding threads?" when run inside a repository (default yes; `--yes` accepts,
+  `--no-input` prints the hint). `orq disconnect` offers to remove the hooks
+  again: default yes for a full disconnect, no when agents are named.
 
 ## Credentials these commands mint
 

@@ -94,7 +94,7 @@ This suite ships an MCP server, so you will often have both. They are not interc
 | Endpoint with no MCP tool — or no generated command either | **CLI** | the command surface is generated from the whole spec; `orq request <method> <path>` covers the rest |
 | Checking why auth or routing is broken | **CLI** | `orq doctor` has no MCP equivalent |
 | Acting as a specific profile or a self-hosted host | **CLI** | `--profile` and `--server` are CLI-only |
-| Running experiments (create/run/export) | **MCP or evaluatorq SDK** | the CLI has no `experiments` group |
+| Running experiments (create/run/compare/export) | **CLI (`orq experiments`)** | the group covers the whole `/v3/experiments` API: columns, partial re-runs, baseline deltas, cells and export; see [experiments-api.md](../orq-shared/resources/experiments-api.md) |
 | Finding an entity by name, browsing docs | **MCP** | `search_entities` / `search_docs` have no CLI equivalent |
 | Schedules, identities, projects, API keys, webhooks, KBs, memory stores, files | **CLI** | no MCP tools exist for these areas |
 | Alerts, notifiers, budgets, annotation queues, smart routers, MCP gateways, workspace security/settings, reporting | **CLI** | likewise — and several have no UI equivalent either |
@@ -161,7 +161,7 @@ orq help-input                   # request-body syntax
 orq help-config                  # env vars and config files
 ```
 
-Every generated group is one API tag; `orq request <method> <path>` covers endpoints with no generated command. There is no `experiments` group (use MCP or the evaluatorq SDK). Discover one group at a time; do not copy a full command inventory into generated guidance. Behaviour caveats and JMESPath recipes per group: [resources/command-map.md](resources/command-map.md).
+Every generated group is one API tag; `orq request <method> <path>` covers endpoints with no generated command. Experiments have their own group, `orq experiments` (under Optimization in `orq --help`); the flow is in [experiments-api.md](../orq-shared/resources/experiments-api.md). Discover one group at a time; do not copy a full command inventory into generated guidance. Behaviour caveats and JMESPath recipes per group: [resources/command-map.md](resources/command-map.md).
 
 ## Phase 5 — Run with machine-readable output
 
@@ -181,6 +181,8 @@ Load the resource that matches the task before running it:
 `connect`, `disconnect`, `setup`, `launch` and `update` write local config files instead of calling the platform. **Always start with `orq connect --status` or `--dry-run`.** Capability matrix and scoping: [resources/coding-agents.md](resources/coding-agents.md).
 
 `orq launch <agent>` is the non-persistent option and passes through the launched agent's exit status.
+
+Session capture (the `otel` capability's trace plugins, `orq launch --capture`, and the `orq threads git` hooks that link commits to coding threads) is also in coding-agents.md. Those hooks write into the repository's `.git/hooks`, so run `orq threads git setup --dry-run` first, as with `connect`.
 
 **Exit codes** everywhere else: `0` success, `1` any failure, `130` SIGINT, `143` SIGTERM; a typo'd subcommand is also `0`.
 

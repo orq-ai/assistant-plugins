@@ -192,7 +192,9 @@ you are not logged in` when a valid key is exported. They exit **1** on 8.6.9
 | `orq setup` | Authenticate, mint a gateway key, and wire detected coding agents |
 | `orq connect [agent…] [capability…]` | Wire agents. `--status` and `--dry-run` change nothing |
 | `orq disconnect` | Remove what `connect` wrote |
-| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi` |
+| `orq launch <agent>` | Run one coding agent through the AI Router; propagates the agent's exit status. `--help` lists `claude`, `codex`, `copilot`, `gemini`, `kilo`, `kimi`, `opencode`, `pi`. After orq-cli#183, `claude`, `codex` and `opencode` take `--capture workspace\|off` and `--no-link-commits` |
+| `orq threads git setup \| remove \| status \| notes` | After orq-cli#183: manage the per-repository git hooks that link commits and merges to coding threads (`setup --dry-run`, `setup --push-notes`, `--repo <path>`). See [coding-agents.md](coding-agents.md) |
+| `orq hook <git-hook>` | Run by those git hooks; not for direct use |
 | `orq orqi` | Run orqi, the orq.ai assistant, installing it on first use *(read from `--help`, not run)* |
 | `orq request <method> <path>` | Raw API call using configured auth and server. `DELETE` needs `--force` off a TTY |
 | `orq server list \| current \| set \| use \| clear` | Inspect or persist server defaults |
@@ -360,7 +362,7 @@ orq doctor -o json -j "checks[?status!='pass']"      # real problems ('info' row
 
 Use `orq <group> --help` and then `orq <group> <operation> --help` to discover the current surface. For model and agent inference, default to `orq responses create` on `/v3/router/responses`, with `openai/gpt-6-luna` for model examples or `agent/<key>` for managed agents.
 
-There is no `experiments` group — experiments are MCP/evaluatorq-only.
+`experiments` covers `/v3/experiments`: experiments, runs, task, eval and annotation columns, execute, metrics, cell queries and export. The flow is in [experiments-api.md](../../orq-shared/resources/experiments-api.md).
 `annotation-queues` is the CLI surface for the eval-corrections /
 unified-annotation model (annotation review workflows); its subcommands were
 listed from `--help` and not called on either version.

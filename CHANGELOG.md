@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [5.4.1] - 2026-12-02
+## [6.2.2] - 2026-12-07
 
 ### Changed
 
@@ -15,6 +15,79 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Removed
 
 - The root `mcp.json` symlink to `.mcp.json`. The orq platform's GitHub plugin import rejects any repo with a symlink, and Agent Plugins 1.0.0 clients already ignored the file because the config does not meet the spec's MCP schema. Codex and Cursor still read `.mcp.json`, and Claude Code still declares the server inline. `validate-plugin-manifests.sh` now fails on any tracked symlink, not only under `.claude-plugin/`.
+
+## [6.2.1] - 2026-12-07
+
+### Changed
+
+- `orq-cli`: documents session capture. The `otel` capability of `orq connect` replaces the `tracing` capability the skill still called unimplemented, and `resources/coding-agents.md` gains a section on the trace plugins per agent, `orq launch --capture` and `--no-link-commits`, and the `orq threads git` hooks that link commits to coding threads. The parts that arrive with orq-ai/orq-cli#183 say so.
+
+## [6.2.0] - 2026-12-04
+
+### Changed
+
+- `orq-analyze-traces`: `decide.py pick` draws the random picks first, uniformly from the whole window, then the flagged picks from the rest. It drew random picks from the window minus the flagged picks, which biased the only sample rates are counted from.
+- `orq-analyze-traces`: `decide.py read-rates` refuses when the random-picks file is missing or empty, or when any random pick has no label, so skipped picks (often the longest or broken traces) cannot leave the denominator. It reads `decide-runs/picks/random_ids.txt` by default, emits `read_rate_upper` and `rates_from: random_picks` in the shape the artifact uses, and shares its label loader with `agreement`.
+- `orq-analyze-traces`: the artifact marks its rate denominator with `rates_from: random_picks`. `orq-improve-agent` and `orq-recommend-evaluators` check that field to spot older files whose read rates divided by every trace read.
+- `orq-analyze-traces`: Phase 1 sizes the random picks from the smallest failure rate the user needs to see (about 3 ÷ that rate, default 50, which resolves about 6%) and adds failure-driven and outlier picks on top, instead of a fixed 50/30/20 split of 100. The artifact records `random_sized_for`.
+- `orq-analyze-traces`: the Phase 4 re-read runs in a subagent given only the final modes and trace ids. If it changes a mode, the user confirms again; the artifact body records what the user changed.
+- `orq-analyze-traces`: the window flag rate's interval is documented as two-sided (Wilson) and the read rate's bound as one-sided (exact), so a report names which one it quotes.
+
+## [6.1.0] - 2026-12-04
+
+### Added
+
+- `orq-analyze-traces`: `decide.py read-rates`, an offline subcommand that computes each mode's `read_rate` from the random picks only, with its exact 95% one-sided upper bound (`upper_bound`). It needs no API key and runs with or without window decisions.
+- `orq-analyze-traces`: Phase 3 asks the user to confirm the failure modes (merge, split, rename or drop; where unplaced traces belong) before counting. The artifact records `taxonomy_confirmed`; `false` means only the agent checked the modes.
+
+### Changed
+
+- `orq-analyze-traces`: `read_rate` is now over the random picks (`traces.random`), not over every trace read. Half of the reads are failure-driven or outlier picks, so the old denominator overstated every mode. Each mode now carries `read_count`, `random_count` and `read_rate_upper`, and every count is reported with its upper bound instead of as a bare rate. Phase 1 keeps the random picks in `random_ids.txt` and gives the rule of three (about 3/p random reads to see a mode at rate p) for sizing them.
+- `orq-analyze-traces`: Phase 4 step 16 re-reads each trace against the final taxonomy instead of relabelling from Phase 2 notes, which were written before later modes existed.
+- `orq-improve-agent` and `orq-recommend-evaluators`: warn when an artifact's `taxonomy_confirmed` is `false` or absent, and quote a read-based rate as a share of the random picks with its upper bound. Older artifacts without `read_rate_upper` are flagged as using the inflated denominator.
+
+## [6.0.0] - 2026-12-02
+
+### Removed
+
+- **Breaking:** removed the `orq-compare-agents` skill. Comparing agents is an experiment, so it now lives in `orq-run-experiment`, and its script material moved to `evaluatorq`. Requests to compare agents (orq.ai agents, agents from other frameworks, or a mix) route to `orq-run-experiment`. Anyone who invoked it by name (`/orq:orq-compare-agents`, or a prompt or doc that names it) should use `orq-run-experiment`; links to `skills/orq-compare-agents/resources/*.md` move to `skills/evaluatorq/resources/`. Reinstall to pick up the change; `npx skills remove orq-compare-agents` clears the old copy.
+
+### Changed
+
+- `orq-run-experiment`: new "Comparing Agents Head-to-Head" section with the fair-comparison rules (same model unless the model is the question, a dataset every agent can answer, references that favour no agent, the same evaluators and an evaluator that never sees the agent's name, every agent verified before the run, one run for all agents), what changes in each phase for a comparison, and two execution paths: the platform path (Experiments API, one agent task column per agent, also for two versions of one agent via `agent_tag`) when every agent is an orq.ai agent, otherwise the script path (an `evaluatorq` script). Winners come from a paired per-row comparison against the leader, with a gap within noise reported as a tie, following `orq-build-benchmark` (its `paired_gap` helper on the script path); the results table shows the paired gap, its standard error and the shared-row count. Comparisons follow the skill's evaluator rules (binary, one per failure mode, at least 8 datapoints) instead of the old quick response-quality judge. Done When, Prerequisites, the results table and the trials advice now say what applies to a comparison. The description and routing cover "which agent is better" and agent benchmarks, and point benchmark-from-your-own-work requests to `orq-build-benchmark`.
+- `orq-run-experiment`: when no suitable dataset exists, the skill offers to generate one with `orq-generate-synthetic-dataset` instead of stopping. Phase 2 builds a regression dataset from the `evidence` and `passing` trace ids that `orq-improve-agent` hands over, and step 8 uses the single failed-cells rule.
+- `evaluatorq`: covers scripts for one or more agents. It now holds `resources/job-patterns.md`, `resources/evaluatorq-api.md`, `resources/gotchas.md` and the TypeScript contract fixture in `tests/ts/`, moved from `orq-compare-agents`, and routes comparison planning to `orq-run-experiment`.
+- `orq-shared`: `experiments-api.md` holds one rule for failed cells (retry once, a whole failing column is a setup error, isolated failures are compared on the rows both candidates completed). `orq-build-benchmark` links to it instead of stating its own.
+- `evaluatorq`: `resources/job-patterns.md` now uses the TypeScript wrapper argument order the API reference documents (`wrapLangGraphAgent(agent, { name })`, `wrapAISdkAgent(agent, { name })`) and neutral agent-key placeholders; the platform-evaluator scorer passes the judge only the agent's answer, not the job's `agent` label; the TypeScript install lines include `@orq-ai/node` with the version override; the TypeScript scorer reads `data.expectedOutput` (it read `expected_output`, so the judge never saw the reference); the run examples and starter templates use a binary evaluator named for a failure mode instead of a generic `quality` one and load the dataset by ID for a comparison; the three moved resources gained a table of contents.
+- `orq-generate-synthetic-dataset`, `orq-build-benchmark`: routing lines point at `orq-run-experiment` for experiments and comparisons, and `orq-run-experiment` points benchmark-from-your-own-work requests to `orq-build-benchmark`, so "benchmark these agents" has one landing point.
+- `orq-build-agent`, `orq-build-benchmark`, `orq-create-skill`, `orq-invoke-deployment`, `orq-shared`: references to `orq-compare-agents` point to `orq-run-experiment` or the moved `evaluatorq` resources.
+
+## [5.6.0] - 2026-12-02
+
+### Added
+
+- `orq-shared/resources/experiments-api.md`: one reference for the orq.ai Experiments API (`/v3/experiments`) through the CLI's `orq experiments` group, verified live with orq-cli 12.13.0: create, prompt and agent task columns (`agent_tag` pins an agent version by its `version` string, and a new run needs the column pointed back at the original agent), evaluator columns, execute and poll, metrics (the `_orq_*` usage aggregates include evaluator calls), per-row evaluator scores for both the LLM and non-LLM cell shapes with paging, the candidate's own per-row cost and latency, task outputs from `query-run` or the export, a new run compared to a baseline, cancel, export and delete, plus the API's gotchas (agent timeout, no baseline for agent columns, PARTIAL on new runs).
+- `orq-compare-agents`: Phase 4 path A compares orq.ai agents as one agent task column each in a single run, with no evaluatorq script. External agents still use evaluatorq (path B).
+- `orq-build-benchmark`: step 4 runs the candidates as a native orq experiment, one prompt task column per model in one run, and step 5 computes the paired gap from per-row scores. The evaluatorq template moved to `resources/evaluatorq-path.md` for candidates that are not plain prompts.
+- Factual rows for the Experiments API reference pages and the `orq experiments` commands and flags.
+
+### Changed
+
+- `orq-run-experiment`: the Experiments API is the default in steps 8, 9 and 18, with `baseline_run_id` comparison on re-runs; the `create_experiment` MCP tool stays for quick one-offs from chat. `allowed-tools` pre-approves the read-only `orq experiments` commands (`list`, `get*`, `list-*`, `query-run`, `export-run`) only, since writes still prompt; `orq-compare-agents` gets the same grant.
+- `orq-cli`, `evaluatorq`: no longer say experiments are MCP or evaluatorq only; they route to the Experiments API via `orq experiments`. The orq-cli routing table and command map no longer say the CLI has no `experiments` group.
+- `orq-improve-agent`: the hand-off to `orq-run-experiment` names the Experiments API for regression checks that re-run after each fix: two agent task columns pin the version before and after the fix with `agent_tag`, so no copy of the agent is created.
+- `orq-shared`: `model-slugs.md` and `doc-resolution.md` list the skills that use the new reference.
+- `orq-trace-format`: the experiment link is marked verified, matching `studio-routes.md`.
+
+## [5.5.0] - 2026-12-02
+
+### Added
+
+- `/orq:eq-dashboard` command: open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser. Runs `eq dashboard` in the background through `uv tool run --from 'evaluatorq[dashboard]@latest'` (no project install; `pyproject.toml`, `uv.lock` and `.venv` stay untouched) and reports the URL once the server is up, plus the direct report URL when a report path is given. Arguments pass through; on a headless machine it adds `--no-browser` and gives the SSH tunnel command.
+
+### Fixed
+
+- `orq-red-team` skill: remote dashboard viewing now uses `--no-browser` plus an `ssh -L` tunnel instead of `--host 0.0.0.0` (the dashboard has no authentication), notes that the port moves past 8080 when taken, and gives the run-store paths as `.evaluatorq/sim-runs/` and `.evaluatorq/pairwise-runs/`.
 
 ## [5.4.0] - 2026-11-25
 

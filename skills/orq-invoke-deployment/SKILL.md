@@ -322,7 +322,7 @@ with Orq(api_key=os.environ["ORQ_API_KEY"], server_url="https://my.orq.ai") as o
     print(follow_up)
 ```
 
-For async Python code, use `async with Orq(...) as orq` and `await orq.responses.create_async(...)`; see the [paired async examples](../orq-compare-agents/resources/job-patterns.md#orqai-agent).
+For async Python code, use `async with Orq(...) as orq` and `await orq.responses.create_async(...)`; see the [paired async examples](../evaluatorq/resources/job-patterns.md#orqai-agent).
 
 ### Agent — Python OpenAI SDK (already imported)
 

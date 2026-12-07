@@ -1,0 +1,9 @@
+id: run-experiment-near-miss-benchmark
+skill: orq-run-experiment
+kind: invocation
+# Near miss: building a benchmark from the team's own work is build-benchmark's job, not an experiment run.
+prompt: Benchmark gpt-4.1 against claude-sonnet on tasks built from our repo's closed pull requests.
+expect_skill: orq-build-benchmark
+runs: 3
+pass_threshold: 0.66  # 2 of 3
+max_turns: 4

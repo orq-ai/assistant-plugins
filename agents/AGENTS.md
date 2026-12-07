@@ -16,7 +16,6 @@ These skills are:
  - orq-grade-skill -> "skills/orq-grade-skill/SKILL.md"
  - orq-cli -> "skills/orq-cli/SKILL.md"
  - orq-evaluator-alignment -> "skills/orq-evaluator-alignment/SKILL.md"
- - orq-compare-agents -> "skills/orq-compare-agents/SKILL.md"
  - evaluatorq -> "skills/evaluatorq/SKILL.md"
  - orq-generate-synthetic-dataset -> "skills/orq-generate-synthetic-dataset/SKILL.md"
  - orq-improve-agent -> "skills/orq-improve-agent/SKILL.md"
@@ -44,7 +43,7 @@ orq-build-agent: `Design, create, and configure an orq.ai Agent with tools, inst
 
 orq-build-evaluator: `Create validated LLM-as-a-Judge evaluators following best practices — binary Pass/Fail judges with TPR/TNR validation for measuring specific failure modes`
 
-orq-build-benchmark: `Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, then build an orq dataset and evaluators and run candidate models with evaluatorq, graded against known answers and reported to orq Experiments. Use when the user wants to "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", know "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to build one judge in depth (use orq-build-evaluator) or to run a config comparison on an existing dataset (use orq-run-experiment).`
+orq-build-benchmark: `Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, then build an orq dataset and evaluators and run candidate models with evaluatorq, graded against known answers and reported to orq Experiments. Use when the user wants to "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", know "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to build one judge in depth (use orq-build-evaluator) or to compare existing agents or configurations on an existing or quickly generated dataset (use orq-run-experiment).`
 
 orq-evaluator-alignment: `Align, calibrate, or improve an existing LLM-as-a-judge (orq evaluator) so its verdicts match human judgment — boolean, categorical, or numeric judges. Measures judge self-consistency as one 0..1 instability score via repeated runs, groups the least reliable examples by what makes them hard and asks a few questions instead of making the user label every row, rewrites the judge prompt from those answers, and creates the new evaluator only after human approval. Use to "align my evaluator", "annotate an evaluator", "my judge keeps changing its mind", or "find ambiguous cases". Do NOT use to build an evaluator from scratch (use orq-build-evaluator) or to fix failures with prompt tweaks (use orq-improve-agent).`
 
@@ -60,13 +59,11 @@ orq-instrumentation-health: `Audit how well the traces already in an orq.ai work
 
 orq-invoke-deployment: `Invoke orq.ai deployments, agents, and models via the Python SDK or HTTP API — pass prompt variables, stream responses, handle multi-turn agent conversations, and generate integration code`
 
-orq-run-experiment: `Create and run orq.ai experiments — compare configurations against datasets using evaluators, analyze results, with specialized methodology for agent, conversation, and RAG evaluation`
+orq-run-experiment: `Create and run orq.ai experiments — compare prompts, models or agents against datasets using evaluators, including "which agent is better" head-to-head comparisons across frameworks (LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK), with specialized methodology for agent, conversation, and RAG evaluation. Do NOT use to write a standalone evaluatorq script for one system (use evaluatorq) or to build a benchmark from the team's own work (use orq-build-benchmark).`
 
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 
-evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for a single agent, use custom or built-in scorers, or run the evaluatorq CLI — eq redteam for adversarial testing, eq sim for multi-turn simulation. Do NOT use when comparing multiple agents (use orq-compare-agents).`
-
-orq-compare-agents: `Run cross-framework agent comparisons using evaluatorq — compares any combination of agents (orq.ai, LangGraph, CrewAI, OpenAI Agents SDK, Vercel AI SDK) head-to-head on the same dataset with LLM-as-a-judge scoring. Do NOT use when comparing only orq.ai configurations with no external agents (use orq-run-experiment instead).`
+evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents, with framework job patterns and custom or built-in scorers (eq redteam → orq-red-team, eq sim → orq-simulate-agent). Do NOT use to plan a head-to-head agent comparison or for orq.ai-native experiments with platform evaluators (use orq-run-experiment).`
 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces) or to audit their instrumentation (use orq-instrumentation-health).`
 
@@ -108,7 +105,8 @@ You have slash commands available in the `commands/` directory:
  - traces -> "commands/traces.md" — Query and summarize traces with filters (debugging entry point)
  - models -> "commands/models.md" — List available AI models and capabilities
  - analytics -> "commands/analytics.md" — Show workspace analytics (requests, cost, tokens, errors, trends)
+ - eq-dashboard -> "commands/eq-dashboard.md" — Open the evaluatorq dashboard to browse local red-team, simulation and pairwise runs in the browser
 
-Commands are quick-action tools. Skills are multi-step workflows. Use the `orq-quickstart` skill for onboarding, and `/orq:workspace`, `/orq:traces`, `/orq:models`, or `/orq:analytics` for fast operations. Use skills when the user needs guided, multi-step work.
+Commands are quick-action tools. Skills are multi-step workflows. Use the `orq-quickstart` skill for onboarding, and `/orq:workspace`, `/orq:traces`, `/orq:models`, `/orq:analytics`, or `/orq:eq-dashboard` for fast operations. Use skills when the user needs guided, multi-step work.
 
 </commands>
