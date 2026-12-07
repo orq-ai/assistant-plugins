@@ -16,6 +16,7 @@ These skills are:
  - orq-grade-skill -> "skills/orq-grade-skill/SKILL.md"
  - orq-cli -> "skills/orq-cli/SKILL.md"
  - orq-evaluator-alignment -> "skills/orq-evaluator-alignment/SKILL.md"
+ - orq-find-cost-savings -> "skills/orq-find-cost-savings/SKILL.md"
  - evaluatorq -> "skills/evaluatorq/SKILL.md"
  - orq-generate-synthetic-dataset -> "skills/orq-generate-synthetic-dataset/SKILL.md"
  - orq-improve-agent -> "skills/orq-improve-agent/SKILL.md"
@@ -65,6 +66,8 @@ orq-run-experiment: `Create and run orq.ai experiments — compare prompts, mode
 orq-generate-synthetic-dataset: `Generate and curate evaluation datasets — structured generation, quick from description, expansion from existing data, plus dataset maintenance and quality improvement`
 
 evaluatorq: `Write and run evaluatorq evaluation scripts (Python or TypeScript) for one or more agents, with framework job patterns and custom or built-in scorers (eq redteam → orq-red-team, eq sim → orq-simulate-agent). Do NOT use to plan a head-to-head agent comparison or for orq.ai-native experiments with platform evaluators (use orq-run-experiment).`
+
+orq-find-cost-savings: `Use when a customer or teammate asks where an orq.ai workspace could save on LLM spend or token cost, wants a cost-savings report from their traces, asks whether a cheaper model or the Smart Router would have handled their traffic, or asks which agents miss prompt caching. Do NOT use to set up a Smart Router (use orq-cli) or to debug a single trace (use orq-analyze-traces).`
 
 orq-setup-observability: `Set up orq.ai observability for LLM applications — AI Router proxy, OpenTelemetry, tracing setup, and trace enrichment. Use when setting up tracing, adding the AI Router proxy, integrating OpenTelemetry, or enriching traces with metadata. Do NOT use when traces already exist and you need to debug failures (use orq-analyze-traces) or to audit their instrumentation (use orq-instrumentation-health).`
 
