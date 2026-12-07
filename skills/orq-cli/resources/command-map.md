@@ -181,7 +181,7 @@ you are not logged in` when a valid key is exported. They exit **1** on 8.6.9
 | `orq auth setup` | Interactive auth configuration |
 | `orq auth sessions` | List saved logins, one per host |
 | `orq auth profile add <name> [<api-key>]` | Save an API-key profile (`--api-key-file <f>`, `-` reads stdin; a positional key is visible via `ps`). Replaces `auth add-profile apikey` |
-| `orq auth profile list \| current \| use \| clear` | Manage profiles. Replaces `auth list-profiles`; the old names print the `auth` help at exit 0. With none configured, `auth profile list -o json` returns `{"message": "No profiles configured. Use orq auth setup to add one.", "profiles": []}`; `--profile` precedence was not exercised. |
+| `orq auth profile list \| current \| use \| clear` | Manage profiles. Replaces `auth list-profiles`; the old names are unknown commands on 12.17.2 (see [Exit codes](../SKILL.md#exit-codes)). With none configured, `auth profile list -o json` returns `{"message": "No profiles configured. Use orq auth setup to add one.", "profiles": []}`; `--profile` precedence was not exercised. |
 | `orq workspace list` | List workspaces for the active identity |
 | `orq workspace use <key>` | Switch the active workspace (persisted in the session) |
 | `orq projects use [project]` | Switch the active project; with no argument on a terminal a picker, otherwise prints the active one |

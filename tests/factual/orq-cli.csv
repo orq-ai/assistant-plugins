@@ -156,3 +156,5 @@ cli_exit_code,traces --bogusflag,2,an unknown flag exits 2
 cli_exit_code,datasets list -o bogus,2,a bad flag value exits 2
 cli_exit_code,--version -o json,2,the --version flag takes no format and exits 2
 cli_exit_code,datasets delete x,2,a delete without --force exits 2 in a non-interactive shell
+cli_exit_code,auth list-profiles,2,the renamed auth list-profiles is an unknown command and exits 2
+cli_exit_code,traces list-spans,1,a missing positional argument exits 1 (pins the documented contract; a CLI that changes it fails here)
