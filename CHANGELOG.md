@@ -9,9 +9,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
-- `orq-cli`: the exit codes match CLI 12.17.2. An unknown command or flag exits 2 with the error on stderr; the skill said it printed help and exited 0, which was true only before 12.1.0. A delete refused without `--force` and `orq --version -o json` also exit 2, not 1. `orq doctor` exits 1 when a check fails outright and 0 with no credentials; the skill said it always exited 0. The exit code line and the troubleshooting row now list `2` for a bad invocation.
-- `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations. `orq traces create` and `orq traces delete` do not exist.
-- `tests/factual`: a `cli_exit_code` check runs an `orq` invocation and compares its exit code, with rows for an unknown subcommand and an unknown flag.
+- `orq-cli`: the exit codes match CLI 12.17.2, in one new Exit codes section that the rest of the skill links to. An unknown command or flag exits 2 with the error on stderr; the skill said it printed help and exited 0, which was 8.6.9 behaviour. A bad flag value, a delete refused without `--force` and `orq --version -o json` also exit 2, not 1. A missing positional argument exits 1. `orq doctor` exits 0 with no credentials and 1 when a check fails, such as an unreadable session file; the skill and the command map said it always exited 0.
+- `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations, and says `orq traces create` and `orq traces delete` are their deprecated aliases.
+- `orq-create-skill`: the unknown-subcommand example says `orq` exited 0 only before 12.
+- `tests/factual`: a `cli_exit_code` check runs an `orq` invocation under an empty `HOME` and compares its exit code, with rows for an unknown subcommand, an unknown flag, a bad flag value, `--version -o json` and a delete refused without `--force`. None of them sends a request.
 
 ## [6.2.0] - 2026-12-04
 

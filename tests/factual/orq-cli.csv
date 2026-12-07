@@ -102,8 +102,8 @@ cli_subcommand,server list,,orq server list exists
 cli_subcommand,default-format table,,orq default-format table exists
 cli_subcommand,completion,,orq completion exists
 cli_subcommand,evals all,,orq evals all exists
-cli_subcommand,traces create,,orq traces create exists
-cli_subcommand,traces delete,,orq traces delete exists
+cli_subcommand,traces create,,orq traces create exists (deprecated alias of traces annotate)
+cli_subcommand,traces delete,,orq traces delete exists (deprecated alias of traces remove-annotation)
 cli_flag,traces search,--stdin,orq traces search accepts --stdin
 cli_flag,traces search,--example,orq traces search accepts --example
 cli_flag,workspace list,-j,orq workspace list accepts -j
@@ -153,3 +153,6 @@ cli_subcommand,traces annotate,,orq traces annotate exists (replaces traces crea
 cli_subcommand,traces remove-annotation,,orq traces remove-annotation exists (replaces traces delete)
 cli_exit_code,traces bogus,2,an unknown subcommand exits 2
 cli_exit_code,traces --bogusflag,2,an unknown flag exits 2
+cli_exit_code,datasets list -o bogus,2,a bad flag value exits 2
+cli_exit_code,--version -o json,2,the --version flag takes no format and exits 2
+cli_exit_code,datasets delete x,2,a delete without --force exits 2 in a non-interactive shell

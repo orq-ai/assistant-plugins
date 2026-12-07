@@ -60,7 +60,8 @@ Each flag has an env-var twin, and `orq --help` prints it next to the flag:
 took effect on `projects list`); the others are as `--help` lists them. Do not
 lean on the environment where an explicit `-o json` is available.
 
-**Enums are checked client-side now.** `-o bogus` fails at exit 1 with
+**Enums are checked client-side now.** `-o bogus` fails before any request (a bad invocation, see
+[Exit codes](../SKILL.md#exit-codes)) with
 `Error: --output-format: "bogus" is not one of [json, yaml, toon, table]`; on
 5.1.0 it silently fell back to JSON.
 
@@ -261,8 +262,8 @@ never print it.
 
 > **Probed against 8.6.9 (API 4.14.20), 2026-09-21.** Observed with only `ORQ_API_KEY` set, under an empty `HOME`.
 
-`doctor` runs without credentials and always exits 0, so it is safe to run first
-— and its exit code tells you nothing. Two limits to know before trusting it:
+`doctor` runs without credentials, so it is safe to run first, but its exit code
+does not prove a credential works (codes: [Exit codes](../SKILL.md#exit-codes)). Two limits to know before trusting it:
 
 - **`auth.status` says what is configured, not what works.** With `ORQ_API_KEY`
   exported it reads `authenticated` with `source: env:ORQ_API_KEY`, an empty
@@ -367,7 +368,9 @@ listed from `--help` and not called on either version.
 
 Note `orq evals all` (not `list`) is the evaluator listing command, and
 `orq traces annotate` / `orq traces remove-annotation` add and remove **span
-annotations** (verified on 12.17.2; there is no `traces create` or `traces delete`).
+annotations**. `orq traces create` / `orq traces delete` are deprecated aliases
+of them (verified on 12.17.2: their `--help` says `Deprecated: use orq traces
+annotate` / `remove-annotation`); use the new names.
 
 **Annotation definitions: project, not workspace.** A span annotation
 references a Human Review definition by `key`. The UI marks a definition

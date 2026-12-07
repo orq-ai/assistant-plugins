@@ -52,6 +52,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from dataclasses import asdict, dataclass
@@ -450,6 +451,22 @@ class FactualTestRunner:
             self._tool_cache[name] = _which(name)
         return self._tool_cache[name]
 
+    def _run_orq(self, args: list[str]) -> subprocess.CompletedProcess[str] | str:
+        """Run `orq <args>` under an empty home, so no profile or session is read.
+
+        Returns the finished process, or an error string when orq is not on PATH.
+        """
+        orq = self._resolve("orq")
+        if orq is None:
+            return "orq CLI not on PATH"
+        with tempfile.TemporaryDirectory() as home:
+            env = {**os.environ, "HOME": home, "USERPROFILE": home}
+            for key in ("ORQ_API_KEY", "ORQ_TOKEN", "ORQ_PROFILE"):
+                env.pop(key, None)
+            return subprocess.run(
+                [orq, *args], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, text=True, env=env
+            )
+
     def _orq_help(self, target: str) -> tuple[str | None, str | None]:
         """Return (help text, None) if `orq <target>` resolves, else (None, error).
 
@@ -459,11 +476,10 @@ class FactualTestRunner:
         that actually resolved, under its canonical name; the target may use
         an alias listed under `Aliases:` for its last word.
         """
-        orq = self._resolve("orq")
-        if orq is None:
-            return None, "orq CLI not on PATH"
         words = target.split()
-        result = subprocess.run([orq, *words, "--help"], capture_output=True, timeout=30, text=True)
+        result = self._run_orq([*words, "--help"])
+        if isinstance(result, str):
+            return None, result
         if result.returncode != 0:
             return None, f"exit {result.returncode}: {result.stderr.strip()[:200]}"
         lines = result.stdout.splitlines()
@@ -496,13 +512,10 @@ class FactualTestRunner:
         return False, f"'{assertion}' not in help output"
 
     def _check_cli_exit_code(self, target: str, assertion: str) -> tuple[bool, str | None]:
-        orq = self._resolve("orq")
-        if orq is None:
-            return False, "orq CLI not on PATH"
         want = int(assertion)
-        result = subprocess.run(
-            [orq, *target.split()], stdin=subprocess.DEVNULL, capture_output=True, timeout=30, text=True
-        )
+        result = self._run_orq(target.split())
+        if isinstance(result, str):
+            return False, result
         if result.returncode == want:
             return True, None
         return False, f"exit {result.returncode}, want {want}: {result.stderr.strip()[:200]}"

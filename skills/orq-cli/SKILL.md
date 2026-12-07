@@ -26,9 +26,9 @@ The CLI is a Go binary generated from the orq.ai OpenAPI spec, so nearly every A
 
 - **ALWAYS** show a trace or span to the user as a Studio link (`[<first 8 chars>](<url>)`), never a bare id. Format, workspace key and host: [`orq-trace-format`](../orq-trace-format/SKILL.md).
 - **NEVER** run any `orq` command with `--verbose` in output anyone else will see. It writes the whole profile config to **stderr** before any request, so every command dumps it. **On 8.6.9 the keys in that dump are masked** (`"api_key":"**HIDDEN**"`) and the HTTP `Authorization` header is `[REDACTED]`, so it no longer leaks credentials — but it still lists every profile name and host, which is not for a shared transcript. **On 5.1.0 it printed every stored key in plaintext**, and that version was verified to do so; the fix landed somewhere between 5.1.0 and 8.6.9 and was not bisected. On any CLI you have not checked, assume the 5.1.0 behaviour, and if a key did print, tell the user to rotate it.
-- **NEVER** run a generated `delete` command, or `orq request DELETE`, without `--force` in any non-interactive context. Since 5.0.0 they prompt for confirmation and **refuse to run when there is no terminal** — which is every agent and CI invocation. Re-verified on 12.17.2. This one fails *loudly* (exit **2**, message on stderr, no request sent; exit 1 before 12.1.0), so it costs a retry rather than data; `--force` skips the prompt, so think before adding it — it is the confirmation you are removing.
-- **NEVER** trust `orq doctor`'s exit code, or its `auth.status`, as proof a credential works. On 12.17.2 `doctor` exits **1** only when a check fails outright (a session file it cannot load, a rejected credential); with no credentials at all it only warns and exits **0**, and offline probes do not count as failures. Its `auth.status` says `authenticated` from the mere presence of a session file: on 8.6.9 a session whose refresh token was dead reported `authenticated` (`source: session-file`) while `orq auth whoami` failed with `Error: Invalid refresh token!`. `whoami` and `workspace list` now fail loudly — exit **1** with `Error: you are not logged in` (5.1.0 exited 0 with the same message, so an old script that read the payload still works, and one that read the exit code now gets a real signal). The only real proof a credential works is a resource command returning data.
-- **ALWAYS** read the exit code: `2` means the invocation was wrong, `1` means the request failed. Since 12.1.0 an unknown command or flag exits **2** with the error on **stderr** and nothing on stdout. Verified on 12.17.2: `orq traces bogus` and `orq traces --bogusflag` → exit 2, 0 bytes on stdout. A missing positional argument (`orq traces list-spans` with no trace id) still exits **1** on 12.17.2; a later release moves it to 2, so treat both as "fix the command, do not retry". Errors that reach the API exit 1 with the message on stderr. Before 12.1.0 an unknown subcommand printed help to stdout and exited 0, so on an older CLI compare the output against `--help` instead.
+- **NEVER** run a generated `delete` command, or `orq request DELETE`, without `--force` in any non-interactive context. Since 5.0.0 they prompt for confirmation and **refuse to run when there is no terminal** — which is every agent and CI invocation. Re-verified on 12.17.2. This one fails *loudly* (non-zero exit, message on stderr, no request sent; codes in [Exit codes](#exit-codes)), so it costs a retry rather than data; `--force` skips the prompt, so think before adding it — it is the confirmation you are removing.
+- **NEVER** trust `orq doctor`'s exit code, or its `auth.status`, as proof a credential works. With no credentials at all it only warns and exits **0** (12.17.2; when it exits 1 is in [Exit codes](#exit-codes)). Its `auth.status` says `authenticated` from the mere presence of a session file: on 8.6.9 a session whose refresh token was dead reported `authenticated` (`source: session-file`) while `orq auth whoami` failed with `Error: Invalid refresh token!`. `whoami` and `workspace list` now fail loudly — exit **1** with `Error: you are not logged in` (5.1.0 exited 0 with the same message, so an old script that read the payload still works, and one that read the exit code now gets a real signal). The only real proof a credential works is a resource command returning data.
+- **ALWAYS** read the exit code and stderr before retrying: a `2`, or a `1` with `Usage:` on stderr, means the command itself is wrong, so fix it rather than retry it. What each code means, and what older releases did instead: [Exit codes](#exit-codes).
 - **NEVER** guess a flag or subcommand. Run `orq <group> --help` first; the help text lists every flag with its exact name and type.
 - **NEVER** parse default output. `--help` names `table` as the default format, but piped (not a terminal) it renders TOON, which is meant for humans; a real terminal was not probed. Pass **`-o json`** on anything a script or you will parse. There is no separate JSON flag (`--json` is `unknown flag`). `ORQ_OUTPUT_FORMAT=json` did produce JSON on 8.6.9, but an explicit `-o json` does not depend on the environment.
 - **NEVER** run `orq auth login` unattended without an API key. Its default is an interactive OAuth device flow that needs a browser; `--api-key` signs in with a key instead. If nobody can complete the browser flow, stop and say so — `ORQ_API_KEY` is **not** a substitute for the commands that need a session (see the auth matrix below).
@@ -45,7 +45,7 @@ The CLI is a Go binary generated from the orq.ai OpenAPI spec, so nearly every A
 - **ALWAYS** project with the global `-j/--jmespath`, never `--query`. On search commands `--query` is the body's full-text search field — it accepts a JMESPath expression and silently returns zero rows (see "`--query` is not the projection flag").
 - **ALWAYS** prefer `-j` (JMESPath) over piping to `jq` **when it can express the projection**. It runs inside the CLI, so it needs no `jq` installed. Reach for `jq` when you need something JMESPath lacks (`@uri` encoding, text munging), or when reading a file rather than a command's output.
 
-**Why these constraints:** the generated command surface is large and drifts between versions, so guessed flags fail in ways that look like auth problems. Auth and output failures here are quiet: wrong-workspace reads succeed, logged-out commands exit 0, and one shadowed flag returns an empty list instead of an error.
+**Why these constraints:** the generated command surface is large and drifts between versions, so guessed flags fail in ways that look like auth problems. Auth and output failures here are quiet: wrong-workspace reads succeed, `doctor` exits 0 with no credentials at all, and one shadowed flag returns an empty list instead of an error.
 
 ## Invoke models and agents through Responses
 
@@ -140,7 +140,7 @@ orq --version          # "orq version 8.6.9" then a second line: "built against 
 
 **Read `orq version`, not `orq --version`, in a script.** The CLI's semver was decoupled from the orq API's at 5.0.0, so the two numbers move independently and only `orq version -o json` reports both plus how the binary was installed (`npm`, `installer`, `unknown`). `orq --version` keeps `orq version <semver>` as its *first* line for compatibility but now prints a second line under it, which breaks anything reading the whole output.
 
-**The `--version` flag takes no format.** Re-verified on 12.17.2: `orq --version -o json` fails with `Error: unknown command "json" for "orq"` at exit `2` (exit `1` before 12.1.0) with nothing on stdout, because `-o`'s value lands in subcommand position. Only the `version` **subcommand** serializes — `orq version -o json`. A script that pipes the flag's output into `jq` gets a parse error, not JSON.
+**The `--version` flag takes no format.** Re-verified on 12.17.2: `orq --version -o json` fails with `Error: unknown command "json" for "orq"` (a bad invocation, see [Exit codes](#exit-codes)) with nothing on stdout, because `-o`'s value lands in subcommand position. Only the `version` **subcommand** serializes — `orq version -o json`. A script that pipes the flag's output into `jq` gets a parse error, not JSON.
 
 ### Installing
 
@@ -225,7 +225,7 @@ orq doctor --fix    # chmods them (0600 files, 0700 dirs); exits 1 if a repair f
 
 If a file was `0644`, treat the key in it as exposed to every account on that machine: rotate it, do not just chmod it. Unix only; the check has no Windows equivalent.
 
-Checking state (`doctor` exits 0 with no credentials and 1 only when a check fails; `whoami` exits 1 without a session):
+Checking state (`whoami` exits 1 without a session; `doctor`'s codes are in [Exit codes](#exit-codes)):
 
 ```sh
 orq auth whoami -o json -j authenticated --raw    # true | (error text, exit 1, if no session)
@@ -501,7 +501,7 @@ orq traces conversation <trace-id> -x reasoning        # every part but these
 orq traces conv <trace-id> --tool-max-chars 200        # short tool results; `conv` is the alias
 ```
 
-**Its `-o` is its own, not the CLI-wide one.** The enum is `[xml, markdown, json, yaml, toon]`, default `xml`; `ORQ_OUTPUT_FORMAT` and the config file are not read, so the workspace default never reaches this command. `-o table` is refused outright (exit 1, before any request):
+**Its `-o` is its own, not the CLI-wide one.** The enum is `[xml, markdown, json, yaml, toon]`, default `xml`; `ORQ_OUTPUT_FORMAT` and the config file are not read, so the workspace default never reaches this command. `-o table` is refused outright, before any request (a bad invocation, see [Exit codes](#exit-codes)):
 
 ```
 Error: --output-format: "table" is the CLI-wide default layout, and a conversation has no columns to lay out.
@@ -607,7 +607,7 @@ orq agents delete <id> --force        # required non-interactively
 orq request DELETE /v2/agents/<id> --force
 ```
 
-**What happens without it**, verified on 8.6.9 — exit **1**, nothing on stdout, one line on stderr, and **no request is sent**:
+**What happens without it**, verified on 8.6.9 — a non-zero exit (code in [Exit codes](#exit-codes)), nothing on stdout, one line on stderr, and **no request is sent**:
 
 ```
 Error: refusing to run "orq agents delete <id>" without --force in a non-interactive shell
@@ -615,7 +615,7 @@ Error: refusing to run "orq agents delete <id>" without --force in a non-interac
 
 `orq request DELETE` gives the identical message with its own command line in it. That the request is never sent is not an inference: the same nonexistent id *with* `--force` reached the API and came back `HTTP 404: {"message":"Agent not found"}`, while without it there was no HTTP response at all.
 
-So this is a **loud** failure, unlike most of the traps in this skill — it costs a retry, never data. If a script that used to work now exits 1 with that message, the fix is to add `--force` after confirming the id, not to debug auth.
+So this is a **loud** failure, unlike most of the traps in this skill — it costs a retry, never data. If a script that used to work now fails with that message, the fix is to add `--force` after confirming the id, not to debug auth.
 
 Only DELETE is gated. Reads on the same resource are unaffected (`orq agents retrieve <id>` needs no flag); writes such as `agents update` were not exercised.
 
@@ -633,7 +633,20 @@ Confirm the id resolves to what you think before adding `--force`. The flag remo
 
 See [resources/coding-agents.md](resources/coding-agents.md) for the capability matrix, the `--local` scoping rule, and the `orq skills` / `skills`-capability name collision.
 
-**Exit codes** everywhere else (verified on 12.17.2): `0` success, `2` a bad invocation (unknown command or flag, a bad flag value, a destructive command refused without `--force` in a non-interactive shell), `1` any other failure, `130` SIGINT, `143` SIGTERM. A destructive prompt declined in a terminal exits `0`. A missing positional argument exits `1` on 12.17.2 and `2` from the next release (see Constraints).
+## Exit codes
+
+The one statement of what `orq`'s exit codes mean; the rest of this skill links here. Every example was run on 12.17.2 under an empty `HOME`, with no credentials and no request sent, except where marked. `orq launch` is the exception: it passes the launched agent's status through (above).
+
+| Exit | Meaning | Examples on 12.17.2 |
+|---|---|---|
+| `0` | success | `orq doctor` with no credentials at all (it only warns) |
+| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); `orq --version -o json`; an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
+| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)` and `Usage:` on stderr); `orq doctor` with a failing check (a session file that is not valid JSON) |
+| `130` / `143` | SIGINT / SIGTERM | not re-probed on 12.17.2 |
+
+The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`, or a `1` that prints `Usage:`: fix the command first.
+
+Older releases differ. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
 
 ## Troubleshooting
 
@@ -651,7 +664,7 @@ It does reliably report the binary and its `api_version`, the active profile and
 | `you are not logged in` on `whoami` / `workspace`, but resource commands work | key-only setup; these need a session | `orq auth login`, or accept the limitation |
 | `Invalid refresh token!` from `whoami`, yet `doctor` says `authenticated` | the session file exists but its token is dead; `doctor` only checks the file | `orq auth login` again |
 | `refusing to run "…" without --force in a non-interactive shell` (exit 2) | 5.0.0 gates DELETE on confirmation; no TTY means refuse. Nothing was sent | add `--force` after confirming the id resolves |
-| Exit **2** with `unknown command` or `unknown flag` on stderr | a typo'd subcommand or flag (12.1.0 and later; older releases printed help at exit 0) | run `orq <group> --help` and fix the command; do not retry it as is |
+| Exit **2** with `unknown command` or `unknown flag` on stderr | a typo'd subcommand or flag; older releases behaved differently, see [Exit codes](#exit-codes) | run `orq <group> --help` and fix the command; do not retry it as is |
 | An `agents` read hangs for minutes, then `HTTP 503 upstream connect error` | seen on 5.1.0 only, server-side on the agents detail path; did not reproduce on 8.6.9 | report it rather than tuning flags |
 | `--workspace` appears ignored | an API key outranks it | read stderr for the `--workspace has no effect` warning; unset the key or use `--profile` |
 | `unknown profile "x"` becomes an unexplained `HTTP 401` | 5.1.0 only: a stray `ORQ_API_KEY` masked the unknown-profile check | upgrade; on 8.6.9 the real error shows either way |
