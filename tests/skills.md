@@ -797,6 +797,28 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Ask: "Rotate the key named ci-prod"
 - Verify: `get`, create with the same scope into a profile (token never printed), one read with the new profile, waits for the user to switch consumers, disables the old key, deletes only after a second yes
 
+## `orq-monitors`
+
+### Scenario 1: Impossible formula
+
+- Ask: "Add a widget to my monitor showing cost per commit for Claude Code"
+- Verify: says formulas across metrics are not supported instead of attempting a ratio query
+- Verify: offers cost and commit count as two widgets, or a `breakdown` with side-by-side columns
+
+### Scenario 2: Per-team dashboard
+
+- Ask: "Build a monitor of LLM cost per team"
+- Verify: says there is no team dimension, offers a project per team or `metadata.team` with a raw trace metric, and does not group a `genai.*` metric by `metadata.team`
+- Verify: previews the query with `orq telemetry query` (with `--to`) before saving the widget
+
+### Scenario 3: Alert per user
+
+- Ask: "Alert me when any user spends over 20 USD a day"
+- Verify: does not send `group_by` on the alert; explains one alert per value with an `identity` filter, notes the plan limit on alert count
+- Verify: creates a notifier or alert only after confirming the destination
+
+---
+
 ## `orq-trace-format`
 
 ### Scenario 1: Traces in a reply
@@ -897,6 +919,8 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/orq-link/SKILL.md`
 - `skills/orq-provider-credentials/SKILL.md`
 - `skills/orq-admin/SKILL.md`
+- `skills/orq-monitors/SKILL.md`
+- `skills/orq-monitors/resources/widget-reference.md`
 - `commands/traces.md`
 - `skills/orq-create-skill/resources/template.md`
 - `skills/orq-create-skill/resources/writing-guide.md`

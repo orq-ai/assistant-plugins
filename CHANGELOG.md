@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.0] - 2026-12-07
+
+### Added
+
+- `orq-monitors` skill: build orq monitors (custom dashboards), alerts and notifiers with the fastest recipe per task, the CLI-versus-MCP widget JSON differences, plan limits, and a table of what the platform cannot do (formulas across metrics, private monitors, grouped alerts, scheduled reports) with the alternative to offer.
+
 ## [6.2.1] - 2026-12-07
 
 ### Changed
