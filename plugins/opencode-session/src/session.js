@@ -48,6 +48,22 @@ function resultText(result) {
   return parts.filter(Boolean).join("\n");
 }
 
+// A failed command still completes as a tool call, so a failed push is
+// recognised by its exit code when the result carries one, else by git's own
+// failure lines (as in codex-trace).
+const GIT_FAILURE_LINE = /^(?:fatal|error): /m;
+
+function exitCodeOf(result) {
+  const code = result?.metadata?.exit ?? result?.metadata?.exitCode ?? result?.exitCode ?? result?.exit;
+  return typeof code === "number" ? code : null;
+}
+
+function commandFailed(result) {
+  const code = exitCodeOf(result);
+  if (code !== null) return code !== 0;
+  return GIT_FAILURE_LINE.test(resultText(result));
+}
+
 function linkRefs(command, result, cwd) {
   const refs = [];
   if (commandMatchesKind("commit", command)) {
@@ -56,7 +72,7 @@ function linkRefs(command, result, cwd) {
       if (sha) refs.push({ kind: "commit", ref: sha });
     }
   }
-  if (commandMatchesKind("push", command)) {
+  if (commandMatchesKind("push", command) && !commandFailed(result)) {
     const branch = getCheckedOutBranch(cwd);
     if (branch) refs.push({ kind: "push", ref: branch });
   }

@@ -186,6 +186,19 @@ await test("execute.after for git push sends a push link", async () => {
     input: { filePath: "x" },
     result: {},
   });
+  // A failed push still completes as a tool call: no link either way.
+  await hooks["execute.after"]({
+    sessionID: "ses_a",
+    status: "completed",
+    input: { command: "git push origin main" },
+    result: { output: "fatal: unable to access 'https://example.invalid/': Could not resolve host" },
+  });
+  await hooks["execute.after"]({
+    sessionID: "ses_a",
+    status: "completed",
+    input: { command: "git push origin main" },
+    result: { output: "", metadata: { exit: 1 } },
+  });
 
   const links = logRecords().filter((record) => attrValue(record, "orq.link.kind"));
   assert.equal(links.length, 1);
