@@ -9,8 +9,8 @@ const root = path.resolve(import.meta.dirname, "..");
 const sharedDir = path.join(root, "shared");
 const targets = [
   "plugins/trace-hooks/src",
-  "plugins/codex-trace/src",
-  "plugins/opencode-session/src",
+  "plugins/orq-trace-codex/src",
+  "plugins/orq-trace-opencode/src",
 ];
 const check = process.argv.includes("--check");
 

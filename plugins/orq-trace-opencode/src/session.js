@@ -50,7 +50,7 @@ function resultText(result) {
 
 // A failed command still completes as a tool call, so a failed push is
 // recognised by its exit code when the result carries one, else by git's own
-// failure lines (as in codex-trace).
+// failure lines (as in orq-trace-codex).
 const GIT_FAILURE_LINE = /^(?:fatal|error): /m;
 
 function exitCodeOf(result) {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verify the opencode-session plugin: setup() runs against a fake OpenCode
+// Verify the orq-trace-opencode plugin: setup() runs against a fake OpenCode
 // context that replays scripted events, with a temp state dir, a temp git repo
 // and a local HTTP sink standing in for orq ingest.
 //
@@ -12,7 +12,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/opencode-session");
+const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/orq-trace-opencode");
 
 let captured = [];
 const sink = http.createServer((req, res) => {

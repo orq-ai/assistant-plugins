@@ -17,10 +17,10 @@
       "category": "Productivity"
     },
     {
-      "name": "codex-trace",
+      "name": "orq-trace-codex",
       "source": {
         "source": "local",
-        "path": "./plugins/codex-trace"
+        "path": "./plugins/orq-trace-codex"
       },
       "policy": {
         "installation": "AVAILABLE"

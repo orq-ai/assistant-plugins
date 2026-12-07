@@ -5,7 +5,7 @@ All notable changes to the `orq-trace` plugin are documented here. Follows [Sema
 ## [0.7.1] - 2026-12-03
 
 ### Changed
-- Shares its client-neutral code with codex-trace and opencode-session. No behaviour change.
+- Shares its client-neutral code with orq-trace-codex and orq-trace-opencode. No behaviour change.
 
 ## [0.7.0] - 2026-11-27
 

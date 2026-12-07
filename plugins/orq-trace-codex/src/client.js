@@ -13,7 +13,7 @@ function codexHome() {
 
 function readSettings() {
   try {
-    const settings = JSON.parse(fs.readFileSync(path.join(codexHome(), "orq", "codex-trace.json"), "utf8"));
+    const settings = JSON.parse(fs.readFileSync(path.join(codexHome(), "orq", "orq-trace-codex.json"), "utf8"));
     return settings && typeof settings === "object" ? settings : {};
   } catch {
     return {};

@@ -24,4 +24,4 @@ for (const rel of required) {
   await fs.access(path.join(root, rel));
 }
 
-console.log("opencode-session runtime files verified");
+console.log("orq-trace-opencode runtime files verified");

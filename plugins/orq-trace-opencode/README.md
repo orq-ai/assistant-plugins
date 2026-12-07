@@ -1,4 +1,4 @@
-# opencode-session
+# orq-trace-opencode
 
 OpenCode V2 plugin that records each OpenCode session as an orq coding thread: session start and end facts plus git commit, push and pull request links. It sends no spans; model calls already reach orq through the router.
 

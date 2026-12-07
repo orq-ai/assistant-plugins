@@ -34,4 +34,4 @@ for (const rel of required) {
   await fs.access(path.join(root, rel));
 }
 
-console.log("codex-trace runtime files verified");
+console.log("orq-trace-codex runtime files verified");

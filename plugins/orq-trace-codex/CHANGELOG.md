@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the `codex-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
+All notable changes to the `orq-trace-codex` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 

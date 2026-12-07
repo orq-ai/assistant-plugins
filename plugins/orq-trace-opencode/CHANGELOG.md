@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to the `opencode-session` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
+All notable changes to the `orq-trace-opencode` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verify the codex-trace session layer: hooks run as child processes with a
+// Verify the orq-trace-codex session layer: hooks run as child processes with a
 // Codex payload on stdin, a temp CODEX_HOME, a temp git repo and a local HTTP
 // sink standing in for orq ingest.
 //
@@ -12,7 +12,7 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/codex-trace");
+const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/orq-trace-codex");
 const hook = (name) => path.join(pluginRoot, "hooks", `${name}.js`);
 
 let captured = [];
@@ -241,12 +241,12 @@ await test("no key means no request and exit 0", async () => {
   assert.equal(fs.existsSync(path.join(repo.dir, ".git", "orq-open-threads.json")), false);
 });
 
-await test("the key and endpoint in codex-trace.json are used", async () => {
+await test("the key and endpoint in orq-trace-codex.json are used", async () => {
   const repo = makeRepo();
   const codexHome = tempDir("orq-codex-home-");
   fs.mkdirSync(path.join(codexHome, "orq"), { recursive: true });
   fs.writeFileSync(
-    path.join(codexHome, "orq", "codex-trace.json"),
+    path.join(codexHome, "orq", "orq-trace-codex.json"),
     JSON.stringify({ api_key: "file-key", endpoint: endpoint }),
   );
   const env = { ...process.env, CODEX_HOME: codexHome };
@@ -277,7 +277,7 @@ const otherEndpoint = `http://127.0.0.1:${otherSink.address().port}`;
 
 function writeKeyFile(codexHome, settings) {
   fs.mkdirSync(path.join(codexHome, "orq"), { recursive: true });
-  fs.writeFileSync(path.join(codexHome, "orq", "codex-trace.json"), JSON.stringify(settings));
+  fs.writeFileSync(path.join(codexHome, "orq", "orq-trace-codex.json"), JSON.stringify(settings));
 }
 
 await test("the launch env pair wins over the key file pair", async () => {

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verify the codex-trace rollout parser and span builder against a synthetic
+// Verify the orq-trace-codex rollout parser and span builder against a synthetic
 // rollout, and the Stop and SubagentStop flush end to end with a local HTTP
 // sink standing in for orq ingest.
 //
@@ -12,10 +12,10 @@ import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 
-import { buildSpans } from "../../plugins/codex-trace/src/replay.js";
-import { parseRollout } from "../../plugins/codex-trace/src/rollout.js";
+import { buildSpans } from "../../plugins/orq-trace-codex/src/replay.js";
+import { parseRollout } from "../../plugins/orq-trace-codex/src/rollout.js";
 
-const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/codex-trace");
+const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/orq-trace-codex");
 const fixture = fs.readFileSync(path.join(import.meta.dirname, "fixtures/rollout-basic.jsonl"), "utf8");
 const fixtureLines = fixture.trimEnd().split("\n");
 
