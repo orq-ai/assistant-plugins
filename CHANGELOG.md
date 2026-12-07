@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.2.2] - 2026-12-07
+## [6.3.1] - 2026-12-07
 
 ### Fixed
 
@@ -13,6 +13,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-cli`: the command map names `orq traces annotate` and `orq traces remove-annotation` for span annotations, and says `orq traces create` and `orq traces delete` are their deprecated aliases.
 - `orq-create-skill`: the unknown-subcommand example says `orq` exited 0 only before 12.
 - `tests/factual`: a `cli_exit_code` check runs an `orq` invocation under an empty `HOME` and compares its exit code, with rows for an unknown subcommand, an unknown flag, a bad flag value, `--version -o json`, a delete refused without `--force`, the renamed `auth list-profiles` and a missing positional argument (exit 1). None of them sends a request.
+
+## [6.3.0] - 2026-12-07
+
+### Added
+
+- `orq-monitors` skill: build orq monitors (custom dashboards), alerts and notifiers with the fastest recipe per task, the CLI-versus-MCP widget JSON differences, plan limits, and a table of what the platform cannot do (formulas across metrics, private monitors, grouped alerts, scheduled reports) with the alternative to offer.
 
 ## [6.2.1] - 2026-12-07
 

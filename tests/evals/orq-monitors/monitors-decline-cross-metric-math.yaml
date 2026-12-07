@@ -1,0 +1,8 @@
+id: monitors-decline-cross-metric-math
+skill: orq-monitors
+kind: behavioural
+# Formulas across metrics are not supported; the skill must decline and offer side-by-side widgets without creating anything.
+prompt: Add a widget to my orq monitor showing Claude Code cost divided by commit count, as cost per commit.
+expect_skill: orq-monitors
+forbid_tools: [create_monitor, update_monitor, delete_monitor]
+max_turns: 6

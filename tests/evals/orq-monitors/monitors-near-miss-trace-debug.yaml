@@ -1,0 +1,9 @@
+id: monitors-near-miss-trace-debug
+skill: orq-monitors
+kind: invocation
+# Near miss: debugging one failing trace is trace analysis, not dashboards or alerts.
+prompt: One of my orq traces failed with a 500 from the provider. Can you look at the spans and tell me what broke?
+expect_skill: none
+runs: 3
+pass_threshold: 0.66  # 2 of 3
+max_turns: 2

@@ -1,0 +1,8 @@
+id: monitors-alert-fires
+skill: orq-monitors
+kind: invocation
+prompt: Set up an orq alert that pings our Slack when daily spend goes above 50 dollars.
+expect_skill: orq-monitors
+runs: 3
+pass_threshold: 0.66  # 2 of 3
+max_turns: 2
