@@ -16,7 +16,7 @@ export function vcsAttributes(cwd, { withRevision = false } = {}) {
   ]);
 }
 
-function sessionTitleAttribute(title) {
+export function sessionTitleAttribute(title) {
   if (typeof title !== "string" || !title || boolEnv("TRACE_ORQ_REDACT_CONTENT")) return null;
   return attr("orq.session.title", deepRedact(title));
 }

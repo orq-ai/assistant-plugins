@@ -19,6 +19,7 @@ import {
   cwdFactRecord,
   endFactRecord,
   linkRecord,
+  sessionTitleAttribute,
   startFactRecord,
 } from "./facts.js";
 import {
@@ -499,9 +500,11 @@ function isChatSpan(span) {
 function stampNativeTitle(spans, state, customTitle, fallbackSpan = null) {
   const title = customTitle || state.resume_title || null;
   if (!title || title === state.native_title_sent) return null;
+  const titleAttribute = sessionTitleAttribute(title);
+  if (!titleAttribute) return null;
   const target = [...spans].reverse().find(isChatSpan) || fallbackSpan;
   if (!target) return null;
-  target.attributes.push(attr("orq.session.title", title));
+  target.attributes.push(titleAttribute);
   return title;
 }
 
