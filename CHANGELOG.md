@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.2.1] - 2026-12-07
+
+### Changed
+
+- `orq-cli`: documents session capture. The `otel` capability of `orq connect` replaces the `tracing` capability the skill still called unimplemented, and `resources/coding-agents.md` gains a section on the trace plugins per agent, `orq launch --capture` and `--no-link-commits`, and the `orq threads git` hooks that link commits to coding threads. The parts that arrive with orq-ai/orq-cli#183 say so.
+
 ## [6.2.0] - 2026-12-04
 
 ### Changed

@@ -631,7 +631,7 @@ Confirm the id resolves to what you think before adding `--force`. The flag remo
 
 **Always start with `orq connect --status` or `--dry-run`** — these edit files the user's other tools depend on. `orq launch <agent>` is the non-persistent option, and it propagates the launched agent's exit status verbatim, so it is the one command whose exit code is not the contract below.
 
-See [resources/coding-agents.md](resources/coding-agents.md) for the capability matrix, the `--local` scoping rule, and the `orq skills` / `skills`-capability name collision.
+See [resources/coding-agents.md](resources/coding-agents.md) for the capability matrix, the `--local` scoping rule, the `orq skills` / `skills`-capability name collision, and session capture: the `otel` capability's trace plugins, `orq launch --capture`, and the `orq threads git` hooks that link commits to coding threads. Those hooks write into the repository's `.git/hooks`, so run `orq threads git setup --dry-run` first, as with `connect`.
 
 **Exit codes** everywhere else: `0` success, `1` any failure, `130` SIGINT, `143` SIGTERM. Remember that a typo'd subcommand is a `0` (see Constraints).
 
