@@ -34,7 +34,7 @@
     "orq-cli": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "3ff59da2b4eca4fde22eeae96d0148418b2c550ad961c91be094fe9c220717a9"
+      "computedHash": "0b51096a6d5f1c34ab15a8c93c6bbd140d0a0a44840d5df843978a7698df24f1"
     },
     "orq-create-skill": {
       "source": "orq-ai/assistant-plugins",

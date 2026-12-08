@@ -93,8 +93,8 @@ Confirm any install with `orq version -o json` and read `install_method` — it
 reports `npm`, `installer`, or `unknown`, which tells you which upgrade path
 applies and whether `orq update` can act on this binary at all.
 
-Upgrading is in [`../SKILL.md`](../SKILL.md) under Phase 1 — `orq update`, and
-the npm 4.x → 5.x hop that `npm update -g` will not make.
+Upgrading is under [Upgrading](#upgrading) below — `orq update`, and the npm
+4.x → 5.x hop that `npm update -g` will not make.
 
 ## Version checks, upgrading and a missing binary
 
@@ -134,7 +134,7 @@ Then confirm, and read `install_method` to learn which upgrade path applies:
 orq version -o json          # or ~/.orq/bin/orq version -o json if PATH is not set up
 ```
 
-See [resources/install.md](install.md) for the installer's full flag and env-var set, the pinning and `rc`-channel options, checksum behaviour, pre-built binaries and building from source, and the `PATH` markers to undo.
+See [Installing](#installing) at the top of this file for the installer's full flag and env-var set, the pinning and `rc`-channel options, checksum behaviour, pre-built binaries and building from source, and the `PATH` markers to undo.
 
 ### Upgrading
 
@@ -146,4 +146,4 @@ To upgrade an existing install, use `orq update` — it resolves the latest rele
 
 ### If `orq` is not found, or is the wrong `orq`
 
-A "failed" `install.sh` is usually `~/.orq/bin` not being on `PATH` — run `~/.orq/bin/orq version -o json` before concluding anything. If `orq` resolves to something printing Node or oclif stack traces, `which orq` is finding a different tool of the same name; use the real binary's full path rather than fighting `PATH`. Details and the profile markers to undo are in [resources/install.md](install.md).
+A "failed" `install.sh` is usually `~/.orq/bin` not being on `PATH` — run `~/.orq/bin/orq version -o json` before concluding anything. If `orq` resolves to something printing Node or oclif stack traces, `which orq` is finding a different tool of the same name; use the real binary's full path rather than fighting `PATH`. Details and the profile markers to undo are in [Installing](#installing) at the top of this file.

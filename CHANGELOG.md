@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `orq-cli`: SKILL.md cut from 722 to about 190 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`. The Exit codes section from 6.3.1 stays in SKILL.md; the moved resources link to it.
+- `orq-cli`: SKILL.md cut from 722 to 214 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved almost as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`. The Exit codes section from 6.3.1 stays in SKILL.md; the moved resources link to it.
 - `orq-cli`: SKILL.md now names the `agents list` exception in the list-truncation rule and points create errors about `path` versus `project_id` to `auth-and-workspaces.md`. A 30-question Haiku 5.5 A/B (10 runs each) missed both before this change; with it the trimmed skill matched the old one at 300/300 and cost about 37% less per run.
 
 ### Removed
