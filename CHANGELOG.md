@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- `orq-build-benchmark`: arena mode, for work with no single right answer where a judge can still pick the better of two answers. A panel of 3 judges, none of them a candidate, compares every pair of candidates both ways round. `scripts/arena_rank.py` fits one Bradley-Terry ranking with evaluatorq's `fit_bt`, refits it on resampled datapoints for a 95% interval per model, and puts neighbours whose intervals overlap in one tier, reported as tied. Dropped votes are counted per judge, and fewer than 5 datapoints is refused. Each pair is saved as an evaluatorq pairwise run for `evaluatorq dashboard`; arena results do not go to orq Experiments, which hold one score per row. The template is in `resources/arena-path.md`.
+- `orq-build-benchmark`: arena mode, for work with no single right answer where a judge can still pick the better of two answers. A panel of 3 judges, none of them a candidate, compares every pair of candidates both ways round. `scripts/arena_rank.py` fits one Bradley-Terry ranking with evaluatorq's `fit_bt`, refits it on resampled datapoints for a 95% interval per model, and puts a model in the current tier when its interval overlaps that of the tier's best model; models in one tier are reported as tied. Dropped votes are counted per judge and reason (no verdict, self-vote, flipped), a candidate with no counted votes is listed as unranked, and fewer than 5 datapoints is refused. Each pair is saved as an evaluatorq pairwise run for `evaluatorq dashboard`; arena results do not go to orq Experiments, which hold one score per row. The template is in `resources/arena-path.md`.
 
 ### Fixed
 
