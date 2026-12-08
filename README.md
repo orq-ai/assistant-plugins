@@ -21,7 +21,7 @@ Built on the [Agent Skills](https://agentskills.io/home#adoption) standard forma
   export ORQ_API_KEY=your-key-here
   ```
 
-  Claude Code's `orq-skills` plugin asks for the key when you install or enable it (change it later with `/plugin configure`) and keeps it in the system credential store, so you don't need the env var there. Every other harness reads `ORQ_API_KEY`.
+  The Claude plugin does not use the key: you sign in to the `orq-workspace` MCP server with your orq.ai account (`/mcp` in Claude Code, **Connectors** in Cowork). For CI, add the server with a key instead; see [docs/install-claude-cowork.md](docs/install-claude-cowork.md). Every other harness reads `ORQ_API_KEY`.
 
 ### Quick reference
 

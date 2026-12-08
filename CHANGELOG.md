@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.3.2] - 2026-12-08
+
+### Changed
+
+- Claude plugin: the `orq-workspace` MCP server signs in with your orq.ai account (OAuth) instead of an API key setting. Cowork ignored the server because it needed a setting with no default and Cowork never prompts for one. Sign in once with `/mcp` in Claude Code or under **Connectors** in Cowork. The `orq_api_key` setting is gone; for CI, add the server with a key as shown in `docs/install-claude-cowork.md`. Codex and Cursor still read `ORQ_API_KEY` from `.mcp.json`.
+
 ## [6.3.1] - 2026-12-07
 
 ### Fixed
