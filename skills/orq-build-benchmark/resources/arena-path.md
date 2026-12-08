@@ -10,7 +10,7 @@ Results do not go to orq Experiments: an experiment column holds one score per r
 
 - Use 3 judges, or another odd number, all outside `CANDIDATES`. A judge rating its own answer prefers it, and nothing downstream corrects for that. An odd panel cannot split evenly on a pair.
 - Use at least 5 datapoints (`MIN_DATAPOINTS` in `arena_rank.py`). Below that, resampling them gives intervals that look narrower than they are, and `rank` refuses.
-- State the call count in the plan (step 1 of SKILL.md): `datapoints x candidates` candidate calls, plus `datapoints x pairs x judges x 2` judge calls, where `pairs` is `candidates x (candidates - 1) / 2`. With 3 candidates, 3 judges and 10 datapoints that is 30 candidate calls and 180 judge calls.
+- State the call count in the plan (step 1 of SKILL.md): `datapoints x candidates` candidate calls, plus `datapoints x pairs x judges x 2` judge calls, where `pairs` is `candidates x (candidates - 1) / 2`. With 3 candidates, 3 judges and 10 datapoints that is 30 candidate calls and 180 judge calls. With the models in the template below and two-sentence answers, that run cost about $0.31 on 8 December 2026; longer answers cost more.
 - Install evaluatorq as in [evaluatorq-path.md](evaluatorq-path.md), and copy `scripts/arena_rank.py` from this skill next to the script below. Ranking takes about 30 seconds for 3 candidates and 10 datapoints.
 
 ## Run
