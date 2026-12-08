@@ -34,9 +34,9 @@ one, otherwise ask in plain text and wait for the answer.
   ```
 
 - **A successful read is the only proof the setup works.** An unset
-  `ORQ_API_KEY` does not mean the setup is broken: the Claude Code plugin keeps
-  the key in the system credential store, and some MCP connections authenticate
-  another way. Go to step 4 and let the read decide.
+  `ORQ_API_KEY` does not mean the setup is broken: the Claude plugin signs in
+  with the user's orq.ai account instead of a key, and some MCP connections
+  authenticate another way. Go to step 4 and let the read decide.
 - **Do not assume the MCP server's name.** The plugin and the install docs
   register it as `orq-workspace`, but users and other installers may name it
   differently. Look for the orq.ai server's tools (for example
@@ -62,7 +62,8 @@ Tell the user:
 ## 3. Register the orq.ai MCP server
 
 The server is HTTP at `https://my.orq.ai/v2/mcp`, authenticated with
-`Authorization: Bearer <ORQ_API_KEY>`. Most harnesses read the key from the
+`Authorization: Bearer <ORQ_API_KEY>`, or by signing in with the orq.ai account
+in the Claude plugin, which needs no key. Most harnesses read the key from the
 `ORQ_API_KEY` environment variable, so first have the user add it to their
 shell profile themselves (zsh: `~/.zshrc`, bash: `~/.bashrc`):
 
@@ -74,7 +75,7 @@ Then register the server for the harness you are running in:
 
 | Harness | How |
 |---|---|
-| Claude Code (plugin) | `/plugin marketplace add orq-ai/assistant-plugins`, then `/plugin install orq-mcp@orq-claude-plugin`. The plugin asks for the key at install; change it later with `/plugin configure`. |
+| Claude Code (plugin) | `/plugin marketplace add orq-ai/assistant-plugins`, then `/plugin install orq-mcp@orq-claude-plugin`. No key needed: run `/mcp`, pick `orq-workspace` and sign in with the orq.ai account. |
 | Claude Code (no plugin) | `claude mcp add --transport http orq-workspace https://my.orq.ai/v2/mcp --header "Authorization: Bearer ${ORQ_API_KEY}"` |
 | Codex | `codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY` |
 | Cursor | Add an `orq-workspace` entry with that `url` and `headers` to `~/.cursor/mcp.json` |
@@ -100,7 +101,9 @@ Call the orq.ai MCP tool `search_entities` with `type: "agent"`.
   the user to [my.orq.ai](https://my.orq.ai) → **Settings → API Keys** for a new
   workspace key, then step 3.
 - **No orq.ai MCP tools available** → the server is not registered in this
-  session. Go to step 3.
+  session, or, with the Claude plugin, not signed in yet: `/mcp` shows
+  `orq-workspace` as "Needs authentication". Have the user sign in there, or go
+  to step 3.
 
 If MCP is impossible in this harness but a shell is available, the `orq-cli`
 skill covers verifying the connection through the `orq` CLI instead.

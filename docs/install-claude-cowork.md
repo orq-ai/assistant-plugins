@@ -31,6 +31,8 @@ Sign in once after installing:
 - **Cowork:** open the plugin's page and connect `orq-workspace` under **Connectors**.
 - **Claude Code:** run `/mcp`, pick `orq-workspace` (it shows "Needs authentication") and finish the sign-in in your browser.
 
+The sign-in connects the workspace that is active in [my.orq.ai](https://my.orq.ai) at that moment; there is no workspace picker. If you belong to several workspaces, switch to the right one in the web app first. To change it later, switch there and sign in again.
+
 For CI or a machine without a browser, add the server yourself with an API key instead:
 
 ```bash

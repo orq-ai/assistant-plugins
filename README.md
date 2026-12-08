@@ -57,6 +57,8 @@ Use this if you want easy access to all components — skills, MCP tools, and tr
 | `orq-mcp` | MCP server registration — Claude can call orq.ai APIs directly |
 | `orq-trace` | OTLP tracing hooks that capture Claude Code sessions into orq.ai |
 
+After installing `orq-mcp`, run `/mcp`, pick `orq-workspace` and sign in with your orq.ai account. `orq-trace` still asks for an API key when you enable it.
+
 Verify with the onboarding skill — it registers the MCP server if needed and proves the connection with a real workspace read. Ask:
 
 ```
