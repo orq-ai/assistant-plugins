@@ -18,8 +18,8 @@ MODELS = ['m-best', 'm-mid', 'm-low']
 JUDGES = ['j1', 'j2', 'j3']
 
 
-def vote(judge, verdict):
-    return SimpleNamespace(model=judge, vote=verdict)
+def vote(judge, verdict, flipped=False):
+    return SimpleNamespace(model=judge, vote=verdict, flipped=flipped)
 
 
 def judged(datapoints, verdict_for):
@@ -43,6 +43,39 @@ def test_collect_counts_drops_per_judge():
     assert 'votes counted: 1 of 4' in text
     assert 'dropped 2 from j2 (no verdict)' in text
     assert 'dropped 1 from m-mid (self-vote)' in text
+
+
+def test_flipped_judge_is_counted_apart_from_no_verdict():
+    rows = [(0, 'm-best', 'm-mid', [vote('j1', None, flipped=True), vote('j2', None), vote('j3', 'A')])]
+    votes = arena_rank.collect(rows, datapoints=1)
+    assert votes.dropped == {('j1', 'flipped'): 1, ('j2', 'no verdict'): 1}
+    assert 'dropped 1 from j1 (flipped)' in arena_rank.format_ranking([], votes)
+
+
+def test_tie_vote_counts_as_half():
+    rows = [(0, 'm-best', 'm-mid', [vote('j1', 'tie')])]
+    assert arena_rank.collect(rows, datapoints=1).by_datapoint[0][0].p_a == 0.5
+
+
+def test_candidate_with_no_counted_votes_is_named_unranked():
+    # Every judge fails on the pairs holding m-low; the other pair is decided.
+    def verdict(index, a, b, judge):
+        return None if b == 'm-low' else 'A'
+
+    votes = arena_rank.collect(judged(6, verdict), datapoints=6)
+    ranked, _ = arena_rank.rank(votes, rounds=50)
+    assert 'm-low' not in [r.model for r in ranked]
+    assert 'unranked (no counted votes): m-low' in arena_rank.format_ranking(ranked, votes)
+
+
+def test_tier_holds_only_models_overlapping_its_best():
+    # B overlaps A and C, but A and C do not overlap: C starts tier 2.
+    ranked = [
+        arena_rank.Ranked('a', 1.5, 1.0, 2.0, 0),
+        arena_rank.Ranked('b', 1.0, 0.5, 1.5, 0),
+        arena_rank.Ranked('c', 0.4, 0.0, 0.8, 0),
+    ]
+    assert [r.tier for r in arena_rank.assign_tiers(ranked)] == [1, 1, 2]
 
 
 def test_clear_order_gets_three_tiers():

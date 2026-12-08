@@ -68,7 +68,7 @@ asyncio.run(main())
 
 ## Read the results
 
-- Read the vote counts first. `format_ranking` prints how many votes counted and, per judge, how many were dropped and why (`no verdict` or `self-vote`). A judge that drops many votes skews the ranking toward the pairs it could decide, so check it before trusting the tiers.
-- Report the ranking by tier. Models in one tier are tied: say so, with their intervals, and do not name a winner between them. A clear winner is alone in tier 1.
+- Read the vote counts first. `format_ranking` prints how many votes counted and, per judge, how many were dropped and why: `no verdict`, `self-vote`, or `flipped` (the judge picked different answers when the two were swapped, which is position bias). A candidate listed as `unranked` got no counted votes, so the ranking says nothing about it. A judge that drops many votes skews the ranking toward the pairs it could decide, so check it before trusting the tiers.
+- Report the ranking by tier. Models in one tier are tied with the tier's best model: say so, with their intervals, and do not name a winner between them. A clear winner is alone in tier 1.
 - Treat a `fit warning` as a reason to say the ranking is weak.
 - Open the saved pairwise runs with `evaluatorq dashboard` to read the judges' explanations for the pairs that decided the tiers, and report where the winner is weak.
