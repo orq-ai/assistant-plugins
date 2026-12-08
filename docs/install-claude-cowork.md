@@ -26,6 +26,8 @@ Paths resolve from the plugin root, which is the repository root, so `./skills/`
 | Skills | `./skills/` → orq agent skills loaded automatically |
 | MCP server | inline in `plugin.json` → `orq-workspace` HTTP MCP server registered |
 
+The separate `orq-trace` plugin (session tracing) needs an API key, and Cowork never asks for plugin settings. Its hooks load in Cowork but find no key, so tracing stays off there without any message. Use it from Claude Code, where `/plugin configure` sets the key.
+
 Sign in once after installing:
 
 - **Cowork:** open the plugin's page and connect `orq-workspace` under **Connectors**.
