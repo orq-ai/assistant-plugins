@@ -14,6 +14,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - `orq-build-benchmark`: the example candidate ids in `resources/evaluatorq-path.md` named models the orq model list does not have; they now name enabled ones.
+- `orq-cli`: on orq CLI 12.20.1 a missing positional argument exits 2, not 1, and `orq --version -o json` prints the version object and exits 0. The exit code table, the `--version` note and the two factual checks now say so.
 
 ## [6.3.1] - 2026-12-07
 

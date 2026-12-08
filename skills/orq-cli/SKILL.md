@@ -140,7 +140,7 @@ orq --version          # "orq version 8.6.9" then a second line: "built against 
 
 **Read `orq version`, not `orq --version`, in a script.** The CLI's semver was decoupled from the orq API's at 5.0.0, so the two numbers move independently and only `orq version -o json` reports both plus how the binary was installed (`npm`, `installer`, `unknown`). `orq --version` keeps `orq version <semver>` as its *first* line for compatibility but now prints a second line under it, which breaks anything reading the whole output.
 
-**The `--version` flag takes no format.** Re-verified on 12.17.2: `orq --version -o json` fails with `Error: unknown command "json" for "orq"` (a bad invocation, see [Exit codes](#exit-codes)) with nothing on stdout, because `-o`'s value lands in subcommand position. Only the `version` **subcommand** serializes — `orq version -o json`. A script that pipes the flag's output into `jq` gets a parse error, not JSON.
+**`orq --version -o json` works from 12.20.1** and prints the same object as `orq version -o json`, exit 0. On 12.17.2 and older it failed with `Error: unknown command "json" for "orq"` and nothing on stdout, so a script that must run on older CLIs should use the `version` subcommand.
 
 ### Installing
 
@@ -640,13 +640,13 @@ The one statement of what `orq`'s exit codes mean; the rest of this skill links 
 | Exit | Meaning | Examples on 12.17.2 |
 |---|---|---|
 | `0` | success | `orq doctor` with no credentials at all (it only warns) |
-| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); `orq --version -o json`; an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
-| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)` and `Usage:` on stderr); `orq doctor` with a failing check (a session file that is not valid JSON) |
+| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)`, from 12.20.1); an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
+| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; `orq doctor` with a failing check (a session file that is not valid JSON) |
 | `130` / `143` | SIGINT / SIGTERM | not re-probed on 12.17.2 |
 
-The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`, or a `1` that prints `Usage:`: fix the command first.
+The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`: fix the command first.
 
-Older releases differ. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
+Older releases differ. On 12.17.2 a missing positional argument exited **1** and `orq --version -o json` exited **2**. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
 
 ## Troubleshooting
 
