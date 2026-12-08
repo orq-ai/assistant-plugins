@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml -o
 | `--no-color` | Disable colour (`NO_COLOR` is honoured too) |
 | `--no-input` | Never prompt; fail instead of asking |
 | `--verbose` | Verbose log output. Writes the whole profile config to stderr; **on 8.6.9 the keys in it are masked (`**HIDDEN**`), on 5.1.0 they were plaintext.** Still not for shared output |
-| `-v, --version` | Print the version. Takes no `-o` |
+| `-v, --version` | Print the version. From 12.20.1, `-o json` prints the same object as `orq version -o json` |
 
 Each flag has an env-var twin, and `orq --help` prints it next to the flag:
 `ORQ_OUTPUT_FORMAT`, `ORQ_JMESPATH`, `ORQ_RAW`, `ORQ_COLUMNS`, `ORQ_PROFILE`,
