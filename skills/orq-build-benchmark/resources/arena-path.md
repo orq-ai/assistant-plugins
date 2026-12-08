@@ -22,9 +22,9 @@ from arena_rank import collect, format_ranking, rank
 from evaluatorq import llm_jury_pairwise
 from evaluatorq.pairwise_run import new_run
 
-CANDIDATES = ['openai/gpt-5', 'anthropic/claude-opus-4-1', 'google-ai/gemini-2.5-pro']
+CANDIDATES = ['openai/gpt-6-sol', 'anthropic/claude-sonnet-5-5', 'google/gemini-3.5-flash']
 # Verify every id with list_models (orq MCP) before running; do not invent ids.
-JUDGES = ['openai/gpt-4.1', 'anthropic/claude-sonnet-4-5', 'google-ai/gemini-2.5-flash']
+JUDGES = ['openai/gpt-6.1-terra', 'anthropic/claude-haiku-5-5', 'google/gemini-3.7-flash']
 if set(JUDGES) & set(CANDIDATES):  # raise, not assert: `python -O` strips an assert
     raise SystemExit(f'judges overlap candidates: {sorted(set(JUDGES) & set(CANDIDATES))}')
 if len(JUDGES) % 2 == 0:
