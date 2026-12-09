@@ -12,10 +12,10 @@ The plugin manifest lives at `.claude-plugin/plugin.json` and declares:
 
 ```json
 "skills": "./skills/",
-"mcpServers": { "orq-workspace": { "type": "http", "url": "https://my.orq.ai/v2/mcp", "headers": { "Authorization": "Bearer ${user_config.orq_api_key}" } } }
+"mcpServers": { "orq-workspace": { "type": "http", "url": "https://my.orq.ai/v2/mcp" } }
 ```
 
-Paths resolve from the plugin root, which is the repository root, so `./skills/` is `<repo-root>/skills/`. The MCP server is declared inline so the API key comes from the sensitive `orq_api_key` option instead of your shell; it replaces the same-named server in `<repo-root>/.mcp.json`, which Codex and Cursor still use with `ORQ_API_KEY`. No symlinks inside `.claude-plugin/` are needed (Anthropic's plugin directory validator rejects them).
+Paths resolve from the plugin root, which is the repository root, so `./skills/` is `<repo-root>/skills/`. The MCP server is declared inline with a fixed URL and no API key, so you sign in with your orq.ai account (OAuth). Cowork ignores a plugin MCP server that needs a setting with no default, so a key setting would stop it loading there. The inline server replaces the same-named server in `<repo-root>/.mcp.json`, which Codex and Cursor still use with `ORQ_API_KEY`. No symlinks inside `.claude-plugin/` are needed (Anthropic's plugin directory validator rejects them).
 
 ---
 
@@ -26,17 +26,26 @@ Paths resolve from the plugin root, which is the repository root, so `./skills/`
 | Skills | `./skills/` → orq agent skills loaded automatically |
 | MCP server | inline in `plugin.json` → `orq-workspace` HTTP MCP server registered |
 
-Claude Code prompts for your orq.ai API key when you install or enable the plugin (or later via `/plugin configure`) and stores it in the credential store. If your Desktop build does not show that prompt, set `ORQ_API_KEY` in your environment before launching the app:
+The separate `orq-trace` plugin (session tracing) needs an API key, and Cowork never asks for plugin settings. Its hooks load in Cowork but find no key, so tracing stays off there without any message. Use it from Claude Code, where `/plugin configure` sets the key.
+
+Sign in once after installing:
+
+- **Cowork:** open the plugin's page and connect `orq-workspace` under **Connectors**.
+- **Claude Code:** run `/mcp`, pick `orq-workspace` (it shows "Needs authentication") and finish the sign-in in your browser.
+
+The sign-in connects the workspace that is active in [my.orq.ai](https://my.orq.ai) at that moment; there is no workspace picker. If you belong to several workspaces, switch to the right one in the web app first. To change it later, switch there and sign in again.
+
+For CI or a machine without a browser, add the server yourself with an API key instead:
 
 ```bash
-export ORQ_API_KEY=your-key-here
+claude mcp add --transport http orq https://my.orq.ai/v2/mcp --header "Authorization: Bearer $ORQ_API_KEY"
 ```
 
 ---
 
 ## Verify
 
-Once the plugin is installed and `ORQ_API_KEY` is set, ask in chat:
+Once the plugin is installed and signed in, ask in chat:
 
 > List my orq.ai agents.
 
