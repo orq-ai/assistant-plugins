@@ -24,7 +24,7 @@
     "orq-build-benchmark": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "448a2fcbceae6479bab938d96d2d8be630e1c758d21668644efb4666021e91b2"
+      "computedHash": "fbf1bdd1ec288930084a64e53817b297612f18ac75c32b163f71d4aa957f13d8"
     },
     "orq-build-evaluator": {
       "source": "orq-ai/assistant-plugins",
