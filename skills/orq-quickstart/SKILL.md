@@ -9,7 +9,7 @@ description: >
   "onboard me", or another orq skill fails because the MCP server is missing or
   the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli)
   or to instrument an application with tracing (use orq-setup-observability).
-allowed-tools: Bash, Read, AskUserQuestion, mcp__orq-workspace__search_entities
+allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities
 ---
 
 # orq.ai Quickstart
