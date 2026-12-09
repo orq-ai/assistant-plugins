@@ -2,7 +2,7 @@
 
 The alternative to steps 4 and 5 of [SKILL.md](../SKILL.md) when the mode is `arena`: there is no single right answer, but a judge can pick the better of two answers. Steps 1 to 3 are the same, except that the rubric judge is replaced by the pairwise panel below and `expected_output` may stay empty.
 
-Each candidate answers every datapoint. A panel of judges compares every pair of answers on every datapoint, both ways round (`swap=True`) to cancel position bias. `scripts/arena_rank.py` in this skill turns the votes into one Bradley-Terry ranking (`fit_bt`), refits it on datapoints drawn with replacement to get a 95% interval per model, and puts neighbours whose intervals overlap in the same tier. Report a tier as a tie, not as an order.
+Each candidate answers every datapoint. A panel of judges compares every pair of answers on every datapoint, both ways round (`swap=True`) to cancel position bias. `scripts/arena_rank.py` in this skill turns the votes into one Bradley-Terry ranking (`fit_bt`), refits it on datapoints drawn with replacement to get a 95% interval per model, and groups models into tiers: a model joins a tier only if its interval overlaps the interval of that tier's best model. Report a tier as a tie, not as an order.
 
 Results do not go to orq Experiments: an experiment column holds one score per row, and an arena verdict belongs to a pair of candidates. Each pair is saved as an evaluatorq pairwise run instead, which `evaluatorq dashboard` opens with the question, both answers and every judge's explanation.
 
