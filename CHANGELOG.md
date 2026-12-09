@@ -16,6 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-build-benchmark`: the example candidate ids in `resources/evaluatorq-path.md` named models the orq model list does not have; they now name enabled ones.
 - `orq-cli`: on orq CLI 12.20.1 a missing positional argument exits 2, not 1, and `orq --version -o json` prints the version object and exits 0. The exit code table, the `--version` note and the two factual checks now say so.
 
+## [6.3.2] - 2026-12-08
+
+### Changed
+
+- Claude plugin: the `orq-workspace` MCP server signs in with your orq.ai account (OAuth) instead of an API key setting. Cowork ignored the server because it needed a setting with no default and Cowork never prompts for one. Sign in once with `/mcp` in Claude Code or under **Connectors** in Cowork. The `orq_api_key` setting is gone; for CI, add the server with a key as shown in `docs/install-claude-cowork.md`. Codex and Cursor still read `ORQ_API_KEY` from `.mcp.json`.
+- `orq-quickstart`: the Claude plugin row and the verify step say to sign in with `/mcp` instead of setting a key.
+
 ## [6.3.1] - 2026-12-07
 
 ### Fixed

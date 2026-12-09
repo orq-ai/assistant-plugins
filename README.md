@@ -21,7 +21,7 @@ Built on the [Agent Skills](https://agentskills.io/home#adoption) standard forma
   export ORQ_API_KEY=your-key-here
   ```
 
-  Claude Code's `orq-skills` plugin asks for the key when you install or enable it (change it later with `/plugin configure`) and keeps it in the system credential store, so you don't need the env var there. Every other harness reads `ORQ_API_KEY`.
+  The Claude plugin does not use the key: you sign in to the `orq-workspace` MCP server with your orq.ai account (`/mcp` in Claude Code, **Connectors** in Cowork). For CI, add the server with a key instead; see [docs/install-claude-cowork.md](docs/install-claude-cowork.md). Every other harness reads `ORQ_API_KEY`.
 
 ### Quick reference
 
@@ -56,6 +56,8 @@ Use this if you want easy access to all components — skills, MCP tools, and tr
 | `orq-skills` | Skills, commands, and agents for the Build → Evaluate → Optimize lifecycle |
 | `orq-mcp` | MCP server registration — Claude can call orq.ai APIs directly |
 | `orq-trace` | OTLP tracing hooks that capture Claude Code sessions into orq.ai |
+
+After installing `orq-mcp`, run `/mcp`, pick `orq-workspace` and sign in with your orq.ai account. `orq-trace` still asks for an API key when you enable it.
 
 Verify with the onboarding skill — it registers the MCP server if needed and proves the connection with a real workspace read. Ask:
 
@@ -260,7 +262,7 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 ## Data & privacy
 
 - **Skills and commands** run locally in your agent. They send nothing on their own.
-- **MCP server (`orq-workspace`)** talks to `https://my.orq.ai/v2/mcp`, authenticated with your `ORQ_API_KEY` as a bearer token. Tool calls you make (agents, deployments, datasets, experiments, traces) go to your orq.ai workspace.
+- **MCP server (`orq-workspace`)** talks to `https://my.orq.ai/v2/mcp`. The Claude plugin signs in with your orq.ai account over OAuth; other agents (Codex, Cursor and the rest) send your `ORQ_API_KEY` as a bearer token. Tool calls you make (agents, deployments, datasets, experiments, traces) go to your orq.ai workspace.
 - **`orq-trace`** (separate plugin, opt-in) sends session, tool-call and LLM-response spans to orq.ai over OTLP, with secrets redacted. See [plugins/trace-hooks/README.md](plugins/trace-hooks/README.md#privacy--content-control) to strip content entirely or disable it per session.
 
 Privacy policy: <https://orq.ai/legal/privacy> · Terms: <https://orq.ai/legal/terms-of-service>
