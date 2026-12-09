@@ -15,6 +15,7 @@ import { isFactsMode } from "./mode.js";
 import { sendLogRecords } from "./otlp.js";
 import { flushTranscript, startTranscriptCursor } from "./replay.js";
 import { pruneStaleFiles } from "./state.js";
+import { readCodexSubscription } from "./subscription.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
 const NEW_SESSION_SOURCES = new Set(["startup", "resume", "clear", "fork"]);
@@ -71,7 +72,7 @@ export async function handleSessionStart() {
   );
 
   if (!NEW_SESSION_SOURCES.has(payload.source)) return;
-  await sendLogRecords([startFactRecord(sessionId, payload, cwd)]);
+  await sendLogRecords([startFactRecord(sessionId, payload, cwd, await readCodexSubscription())]);
 }
 
 async function handleRefreshAndFlush(transcriptPathOf, agentIdOf = () => null) {
