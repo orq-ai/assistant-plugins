@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.4.0] - 2026-12-08
+
+### Added
+
+- `orq-build-benchmark`: arena mode, for work with no single right answer where a judge can still pick the better of two answers. A panel of 3 judges, none of them a candidate, compares every pair of candidates both ways round. `scripts/arena_rank.py` fits one Bradley-Terry ranking with evaluatorq's `fit_bt`, refits it on resampled datapoints for a 95% interval per model, and puts a model in the current tier when its interval overlaps that of the tier's best model; models in one tier are reported as tied. Dropped votes are counted per judge and reason (no verdict, self-vote, flipped), a candidate with no counted votes is listed as unranked, and fewer than 5 datapoints is refused. Each pair is saved as an evaluatorq pairwise run for `evaluatorq dashboard`; arena results do not go to orq Experiments, which hold one score per row. The template is in `resources/arena-path.md`.
+
+### Fixed
+
+- `orq-build-benchmark`: the example candidate ids in `resources/evaluatorq-path.md` named models the orq model list does not have; they now name enabled ones.
+- `orq-cli`: on orq CLI 12.20.1 a missing positional argument exits 2, not 1, and `orq --version -o json` prints the version object and exits 0. The exit code table, the `--version` note and the two factual checks now say so.
+
 ## [6.3.2] - 2026-12-08
 
 ### Changed
