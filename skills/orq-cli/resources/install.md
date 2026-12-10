@@ -111,7 +111,7 @@ orq --version          # "orq version 8.6.9" then a second line: "built against 
 
 **Read `orq version`, not `orq --version`, in a script.** The CLI's semver was decoupled from the orq API's at 5.0.0, so the two numbers move independently and only `orq version -o json` reports both plus how the binary was installed (`npm`, `installer`, `unknown`). `orq --version` keeps `orq version <semver>` as its *first* line for compatibility but now prints a second line under it, which breaks anything reading the whole output.
 
-**The `--version` flag takes no format.** Re-verified on 12.17.2: `orq --version -o json` fails with `Error: unknown command "json" for "orq"` (a bad invocation, see [Exit codes](../SKILL.md#exit-codes)) with nothing on stdout, because `-o`'s value lands in subcommand position. Only the `version` **subcommand** serializes — `orq version -o json`. A script that pipes the flag's output into `jq` gets a parse error, not JSON.
+**`orq --version -o json` works from 12.20.1** and prints the same object as `orq version -o json`, exit 0. On 12.17.2 and older it failed with `Error: unknown command "json" for "orq"` and nothing on stdout, so a script that must run on older CLIs should use the `version` subcommand.
 
 ### Installing
 

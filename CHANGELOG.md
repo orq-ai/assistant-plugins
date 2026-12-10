@@ -5,16 +5,47 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.3.2] - 2026-12-07
+## [6.5.1] - 2026-12-10
 
 ### Changed
 
 - `orq-cli`: SKILL.md cut from 722 to 214 lines with progressive disclosure. The core keeps the constraints, the MCP versus CLI table and short phase steps, and points to new resources loaded only when needed: `auth-and-workspaces.md`, `output-and-writes.md`, `traces.md` and `troubleshooting.md`. Phase 1 version and upgrade detail moved into `install.md`. Section text moved almost as is; `orq-shared` trace-queries links now point at `orq-cli/resources/traces.md`. The Exit codes section from 6.3.1 stays in SKILL.md; the moved resources link to it.
 - `orq-cli`: SKILL.md now names the `agents list` exception in the list-truncation rule and points create errors about `path` versus `project_id` to `auth-and-workspaces.md`. A 30-question Haiku 5.5 A/B (10 runs each) missed both before this change; with it the trimmed skill matched the old one at 300/300 and cost about 37% less per run.
+- `orq-cli`: the moved `resources/install.md` and `resources/troubleshooting.md` text now carries the 12.20.1 behaviour that 6.3.2 recorded in the old SKILL.md: `orq --version -o json` prints the same object as `orq version -o json`.
 
 ### Removed
 
 - The root `mcp.json` symlink to `.mcp.json`. The orq platform's GitHub plugin import rejects any repo with a symlink, and Agent Plugins 1.0.0 clients already ignored the file because the config does not meet the spec's MCP schema. Codex and Cursor still read `.mcp.json`, and Claude Code still declares the server inline. `validate-plugin-manifests.sh` now fails on any tracked symlink, not only under `.claude-plugin/`.
+
+## [6.5.0] - 2026-12-09
+
+### Added
+
+- `directory/orq/`: a smaller build of the Claude plugin for Claude's plugin directory, which refused 6.4.0. It has 12 skills and 5 commands: the skills that run on the MCP server and prompts alone, plus `orq-shared`. It pre-approves only `Read`, `Grep` and `Glob`, so Claude asks before every shell command and MCP call. It ships no scripts, no trace hooks and no API key, and signs in to the MCP server over OAuth. `tests/scripts/build-directory-plugin.mjs` generates it from `skills/` and `commands/`, rewrites links to files it leaves out into GitHub links, and fails when the build passes 512 files or 500 KiB of text. CI fails when the committed copy is out of date. Every other install path keeps the full suite.
+
+### Changed
+
+- `orq-cli`: `allowed-tools` pre-approves only `orq version`, `orq --help`, `orq auth whoami`, `orq auth profile list` and `orq workspace list` instead of every `orq` command. Every other command now asks first.
+- `orq-monitors`: `allowed-tools` pre-approves the read commands for monitors, alerts, notifiers, telemetry and projects instead of every `orq` command. Creates, updates and deletes now ask first.
+- `orq-quickstart`: no longer pre-approves every shell command.
+
+## [6.4.0] - 2026-12-08
+
+### Added
+
+- `orq-build-benchmark`: arena mode, for work with no single right answer where a judge can still pick the better of two answers. A panel of 3 judges, none of them a candidate, compares every pair of candidates both ways round. `scripts/arena_rank.py` fits one Bradley-Terry ranking with evaluatorq's `fit_bt`, refits it on resampled datapoints for a 95% interval per model, and puts a model in the current tier when its interval overlaps that of the tier's best model; models in one tier are reported as tied. Dropped votes are counted per judge and reason (no verdict, self-vote, flipped), a candidate with no counted votes is listed as unranked, and fewer than 5 datapoints is refused. Each pair is saved as an evaluatorq pairwise run for `evaluatorq dashboard`; arena results do not go to orq Experiments, which hold one score per row. The template is in `resources/arena-path.md`.
+
+### Fixed
+
+- `orq-build-benchmark`: the example candidate ids in `resources/evaluatorq-path.md` named models the orq model list does not have; they now name enabled ones.
+- `orq-cli`: on orq CLI 12.20.1 a missing positional argument exits 2, not 1, and `orq --version -o json` prints the version object and exits 0. The exit code table, the `--version` note and the two factual checks now say so.
+
+## [6.3.2] - 2026-12-08
+
+### Changed
+
+- Claude plugin: the `orq-workspace` MCP server signs in with your orq.ai account (OAuth) instead of an API key setting. Cowork ignored the server because it needed a setting with no default and Cowork never prompts for one. Sign in once with `/mcp` in Claude Code or under **Connectors** in Cowork. The `orq_api_key` setting is gone; for CI, add the server with a key as shown in `docs/install-claude-cowork.md`. Codex and Cursor still read `ORQ_API_KEY` from `.mcp.json`.
+- `orq-quickstart`: the Claude plugin row and the verify step say to sign in with `/mcp` instead of setting a key.
 
 ## [6.3.1] - 2026-12-07
 

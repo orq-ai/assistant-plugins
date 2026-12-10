@@ -5,6 +5,7 @@ All notable changes to the `orq-trace-codex` plugin are documented here. Follows
 ## [Unreleased]
 
 ### Added
+- The session start fact of a new session carries the ChatGPT subscription Codex is signed in with and its usage limits, as `orq.session.subscription.provider`, `product`, `account_ref` (the ChatGPT account id), `plan` and `orq.session.subscription.window.<primary|secondary>.used_percent`, `resets_at` and `window_minutes`. They come from `codex app-server` `account/read` and `account/rateLimits/read`, the requests Codex's own clients use. Nothing is sent for an API-key login, and no credential is read.
 - Transcript spans: Stop, PreCompact and SubagentStop send one chat span per model call and one span per tool call from the Codex rollout file, plus an `orq.codex.session` root span. Skipped for Codex older than 0.148.0 and in facts mode.
 
 ### Fixed

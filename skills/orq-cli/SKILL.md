@@ -9,7 +9,7 @@ description: >
   resolved. Do NOT use for writing application code that calls orq.ai (use
   orq-invoke-deployment) or for guided evaluation workflows (use
   orq-run-experiment).
-allowed-tools: Bash(orq:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities
+allowed-tools: Bash(orq version:*), Bash(orq --help:*), Bash(orq auth whoami:*), Bash(orq auth profile list:*), Bash(orq workspace list:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities
 ---
 
 # orq CLI
@@ -193,13 +193,13 @@ The one statement of what `orq`'s exit codes mean; the rest of this skill links 
 | Exit | Meaning | Examples on 12.17.2 |
 |---|---|---|
 | `0` | success | `orq doctor` with no credentials at all (it only warns) |
-| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); `orq --version -o json`; an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
-| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)` and `Usage:` on stderr); `orq doctor` with a failing check (a session file that is not valid JSON) |
+| `2` | a bad invocation; nothing was sent | an unknown command (`orq traces bogus`) or flag (`orq traces --bogusflag`); a bad flag value (`-o bogus`, `traces conversation -o table`); a missing positional argument (`orq traces list-spans` with no trace id: `requires at least 1 arg(s)`, from 12.20.1); an empty path id (`orq agents delete "" --force`); a `delete` or `orq request DELETE` refused without `--force` in a non-interactive shell |
+| `1` | any other failure | a request that failed or had no credentials; `whoami` without a session; `orq doctor` with a failing check (a session file that is not valid JSON) |
 | `130` / `143` | SIGINT / SIGTERM | not re-probed on 12.17.2 |
 
-The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`, or a `1` that prints `Usage:`: fix the command first.
+The error goes to **stderr** and stdout stays empty, so a pipeline needs `pipefail` (see above). Do not retry a `2`: fix the command first.
 
-Older releases differ. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
+Older releases differ. On 12.17.2 a missing positional argument exited **1** and `orq --version -o json` exited **2**. On 8.6.9 an unknown subcommand printed help to stdout and exited **0**, so a typo looked like success with no data, and a delete refused without `--force` and `orq --version -o json` exited **1**. On a CLI older than 12, compare the output against `--help` instead of trusting `$?`.
 
 ---
 

@@ -184,8 +184,10 @@ d=$(build_fixture claude-name); edit_json "$d" .claude-plugin/plugin.json '.name
 expect_fail "Claude name" "$d" "Claude plugin name must be 'orq'"
 d=$(build_fixture claude-skills); edit_json "$d" .claude-plugin/plugin.json '.skills = "./other/"'
 expect_fail "Claude skills path" "$d" "Claude plugin must declare skills path './skills/'"
-d=$(build_fixture claude-key-not-sensitive); edit_json "$d" .claude-plugin/plugin.json '.userConfig.orq_api_key.sensitive = false'
-expect_fail "Claude API key option not sensitive" "$d" "must declare a sensitive string userConfig option 'orq_api_key'"
+d=$(build_fixture claude-mcp-header); edit_json "$d" .claude-plugin/plugin.json '.mcpServers["orq-workspace"].headers.Authorization = "Bearer ${user_config.orq_api_key}"'
+expect_fail "Claude inline MCP server with a header" "$d" "must declare inline orq-workspace MCP server with a fixed URL and no headers"
+d=$(build_fixture claude-user-config); edit_json "$d" .claude-plugin/plugin.json '.description = "key: ${user_config.orq_api_key}"'
+expect_fail "Claude manifest references user_config" "$d" "must not reference"
 d=$(build_fixture claude-mcp-url); edit_json "$d" .claude-plugin/plugin.json '.mcpServers["orq-workspace"].url = "https://example.com/mcp"'
 expect_fail "Claude inline MCP server URL" "$d" "must declare inline orq-workspace MCP server"
 d=$(build_fixture claude-mcp-extra); edit_json "$d" .claude-plugin/plugin.json '.mcpServers.other = {"type": "http", "url": "https://example.com"}'

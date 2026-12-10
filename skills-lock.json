@@ -24,7 +24,7 @@
     "orq-build-benchmark": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "deff9e0b9434a37063685f811221aa13956ea2d100a011e5e40d59519807cf23"
+      "computedHash": "fbf1bdd1ec288930084a64e53817b297612f18ac75c32b163f71d4aa957f13d8"
     },
     "orq-build-evaluator": {
       "source": "orq-ai/assistant-plugins",
@@ -34,7 +34,7 @@
     "orq-cli": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "0b51096a6d5f1c34ab15a8c93c6bbd140d0a0a44840d5df843978a7698df24f1"
+      "computedHash": "134659f2f9ff8b1f3d46ae7233bbd42308efdb6d0e12f5e1138c6930fcccd3c0"
     },
     "orq-create-skill": {
       "source": "orq-ai/assistant-plugins",
@@ -84,7 +84,7 @@
     "orq-monitors": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "8537bf73065b9923c902751f9c96d438dd5534bac71dc1b706707dc0e23cf999"
+      "computedHash": "cdcf6412dead78d635bb59f1f6bbbd93ec617f7d1dfaf62d713c53c240fb20c0"
     },
     "orq-provider-credentials": {
       "source": "orq-ai/assistant-plugins",
@@ -94,7 +94,7 @@
     "orq-quickstart": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "01d97f3dd1ea63cfc1682f972798ab5918d7a7323213c94365fcb477a2589cf0"
+      "computedHash": "523938b37242a31a5f2300b0f06e79b5fdc68599ff7142d68b7c4e6a28787508"
     },
     "orq-recommend-evaluators": {
       "source": "orq-ai/assistant-plugins",
