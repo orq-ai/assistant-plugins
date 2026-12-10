@@ -26,7 +26,7 @@ The header is set even when capture is off or no API key is present: it carries 
 | Setting | Source |
 | --- | --- |
 | API key | `ORQ_API_KEY` |
-| OTLP endpoint | `ORQ_OTLP_ENDPOINT`, else `endpoint` in `orq-settings.json` next to `index.js` (written by `orq connect pi`), else derived from `ORQ_BASE_URL` |
+| OTLP endpoint | `ORQ_OTLP_ENDPOINT`, else `endpoint` in `orq/orq-trace-pi.json` under Pi's agent directory (written by `orq connect pi`), else derived from `ORQ_BASE_URL` |
 | State directory | `ORQ_PI_STATE_DIR`, else `$XDG_STATE_HOME/orq/pi` |
 | Disable | `ORQ_TRACE_DISABLED=1` |
 | Facts only, no spans | `ORQ_TRACE_MODE=facts` |

@@ -1,9 +1,11 @@
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const SETTINGS_FILE = fileURLToPath(new URL("../orq-settings.json", import.meta.url));
+function settingsFile() {
+  const agentDir = process.env.PI_CODING_AGENT_DIR || path.join(os.homedir(), ".pi", "agent");
+  return path.join(agentDir, "orq", "orq-trace-pi.json");
+}
 
 function fromEnv(name) {
   const value = process.env[name];
@@ -16,7 +18,7 @@ function stateHome() {
 
 function settingsEndpoint() {
   try {
-    const value = JSON.parse(fs.readFileSync(SETTINGS_FILE, "utf8"))?.endpoint;
+    const value = JSON.parse(fs.readFileSync(settingsFile(), "utf8"))?.endpoint;
     return typeof value === "string" && value !== "" ? value : null;
   } catch {
     return null;
