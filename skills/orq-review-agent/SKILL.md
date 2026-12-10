@@ -10,7 +10,7 @@ description: >
   conversations fail or to build a failure taxonomy (use orq-analyze-traces),
   to apply a fix (use orq-improve-agent), to pick evaluators to add (use
   orq-recommend-evaluators), or to hill-climb a metric.
-allowed-tools: Read, Write, Grep, Glob, Task, AskUserQuestion, Skill, Bash(orq agents retrieve:*), Bash(orq agents list:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq skills list:*), Bash(orq models list:*), Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq reporting query:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Grep, Glob, Task, AskUserQuestion, Skill, Bash(orq agents retrieve:*), Bash(orq agents list:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq skills list:*), Bash(orq models list:*), Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq reporting query:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs, Bash(orq search:*)
 metadata:
   verified: "2026-10-12"
   surface: cli
@@ -83,7 +83,7 @@ Everything this run writes goes in one run directory, `agent-review-<key>-<YYYYM
 
 ### Phase 1: Resolve the key and read the config
 
-1. **Find the agent.** Given a key, use it. From a vague description use `mcp__orq-workspace__search_entities type=agent`, or `orq agents list -o json -j 'data[].{key:key,description:description}'` and match yourself. Resolve the run key (see above).
+1. **Find the agent.** Given a key, use it. From a vague description use `mcp__orq-workspace__search_entities type=agent`, or `orq search <words> --type agent -o json -j 'data[].{key:key,description:description}'`. Resolve the run key (see above).
 2. **Read the config once:** `orq agents retrieve <key> -o json > <run-dir>/agent.json`. Every check reads this file. On a 404, apply gotcha 1 and stop.
 3. **Keep these fields:** `_id`, `key`, `project_id`, `version`, `instructions`, `system_prompt`, `variables`, `model`, `fallback_models`, `settings.max_iterations`, `settings.max_execution_time`, `settings.max_cost`, `settings.tools[]`, `settings.evaluators[]`, `knowledge_bases`, `memory_stores`, `team_of_agents`. Sub-agents in `team_of_agents` are not reviewed; list them in the report as a fact and suggest reviewing each on its own. `model` and each fallback can be a plain id string or `{id, parameters}`. `settings.evaluators` and `fallback_models` are absent when unset; treat absent, `null` and `[]` alike. Ignore the agent's own `skills` field: it is not how platform Skills attach (see [`resources/checks.md`](resources/checks.md) §4).
 4. **Resolve referenced entities:** each evaluator with `orq evals get <id> -o json -j '{name:display_name,type:type,output_type:output_type,project:project_id,model:model.id}'` (`model` is a catalogue UUID on LLM judges and `null` on code evaluators; resolve it through `models.json` for gotcha 11); knowledge bases and memory stores with their `retrieve` verbs. Tools follow [`resources/checks.md`](resources/checks.md) §3.

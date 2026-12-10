@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.1] - 2026-12-11
+
+### Changed
+
+- `orq-cli`: finding an entity by name now points to `orq search <query> --type <type>` (CLI 12.23.0 and later) as well as the MCP `search_entities`. The skill said the CLI had no way to do it. The command map describes `orq search` and its JSON output, and says `orq evals all` becomes `orq evals list` in 12.24.0, with `all` kept as an alias.
+- `orq-review-agent` and `orq-recommend-evaluators`: without the MCP, they find an agent by name with `orq search --type agent` instead of listing every agent.
+
 ## [6.5.0] - 2026-12-09
 
 ### Added
