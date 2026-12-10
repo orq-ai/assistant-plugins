@@ -7,7 +7,7 @@ description: >
   traffic yet. Do NOT use to build and validate one specific judge in depth (use
   orq-build-evaluator), to realign a judge that already exists (use
   orq-evaluator-alignment), or to build a failure taxonomy (use orq-analyze-traces).
-allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq agents list:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq evals invoke:*), Bash(orq models list:*), Bash(orq evals create:*), Bash(orq evals update:*), Bash(orq agents update:*), Bash(npx -y ajv-cli@5:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_span, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq agents list:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq evals invoke:*), Bash(orq models list:*), Bash(orq evals create:*), Bash(orq evals update:*), Bash(orq agents update:*), Bash(npx -y ajv-cli@5:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_span, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_docs, Bash(orq search:*)
 ---
 
 # Recommend Evaluators
@@ -109,7 +109,7 @@ Recommend Evaluators Progress:
 
 ### Phase 1: Resolve the Target and Read Its Config
 
-1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities type=agent`, or without MCP `orq agents list -o json` and filter keys and descriptions yourself; otherwise take the key. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent`). For a deployment, `orq deployments get-config`.
+1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities type=agent`, or without MCP `orq search <words> --type agent -o json`; otherwise take the key. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent`). For a deployment, `orq deployments get-config`.
 
    **If the retrieve returns 404 or 401,** the key or id is wrong, or `ORQ_API_KEY` belongs to another workspace or project. Stop, show the error, and ask for the right key or workspace. Do not continue without a config: every recommendation cites it.
 

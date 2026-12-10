@@ -9,7 +9,7 @@ description: >
   resolved. Do NOT use for writing application code that calls orq.ai (use
   orq-invoke-deployment) or for guided evaluation workflows (use
   orq-run-experiment).
-allowed-tools: Bash(orq version:*), Bash(orq --help:*), Bash(orq auth whoami:*), Bash(orq auth profile list:*), Bash(orq workspace list:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities
+allowed-tools: Bash(orq version:*), Bash(orq --help:*), Bash(orq auth whoami:*), Bash(orq auth profile list:*), Bash(orq workspace list:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities, Bash(orq search:*)
 ---
 
 # orq CLI
@@ -98,7 +98,8 @@ This suite ships an MCP server, so you will often have both. They are not interc
 | Checking why auth or routing is broken | **CLI** | `orq doctor` has no MCP equivalent |
 | Acting as a specific profile or a self-hosted host | **CLI** | `--profile` and `--server` are CLI-only |
 | Running experiments (create/run/compare/export) | **CLI (`orq experiments`)** | the group covers the whole `/v3/experiments` API: columns, partial re-runs, baseline deltas, cells and export; see [experiments-api.md](../orq-shared/resources/experiments-api.md) |
-| Finding an entity by name, browsing docs | **MCP** | `search_entities` / `search_docs` have no CLI equivalent |
+| Finding an entity by name | **CLI or MCP** | `orq search <query> --type <type>` (CLI 12.23.0 and later), or MCP `search_entities` |
+| Browsing docs | **MCP** | `search_docs` has no CLI equivalent |
 | Schedules, identities, projects, API keys, webhooks, KBs, memory stores, files | **CLI** | no MCP tools exist for these areas |
 | Alerts, notifiers, budgets, annotation queues, smart routers, MCP gateways, workspace security/settings, reporting | **CLI** | likewise — and several have no UI equivalent either |
 | Wiring a coding agent to orq, or launching one through the AI Router | **CLI** | `connect` / `setup` / `launch` write local config; there is no remote equivalent |
