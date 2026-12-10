@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.0] - 2026-12-09
+
+### Added
+
+- `directory/orq/`: a smaller build of the Claude plugin for Claude's plugin directory, which refused 6.4.0. It has 12 skills and 5 commands: the skills that run on the MCP server and prompts alone, plus `orq-shared`. It pre-approves only `Read`, `Grep` and `Glob`, so Claude asks before every shell command and MCP call. It ships no scripts, no trace hooks and no API key, and signs in to the MCP server over OAuth. `tests/scripts/build-directory-plugin.mjs` generates it from `skills/` and `commands/`, rewrites links to files it leaves out into GitHub links, and fails when the build passes 512 files or 500 KiB of text. CI fails when the committed copy is out of date. Every other install path keeps the full suite.
+
+### Changed
+
+- `orq-cli`: `allowed-tools` pre-approves only `orq version`, `orq --help`, `orq auth whoami`, `orq auth profile list` and `orq workspace list` instead of every `orq` command. Every other command now asks first.
+- `orq-monitors`: `allowed-tools` pre-approves the read commands for monitors, alerts, notifiers, telemetry and projects instead of every `orq` command. Creates, updates and deletes now ask first.
+- `orq-quickstart`: no longer pre-approves every shell command.
+
 ## [6.4.0] - 2026-12-08
 
 ### Added

@@ -4,7 +4,7 @@
 //   2. four plugin manifests agree on one version, root plugin.json is usable
 //   3. SKILL.md frontmatter conformance (Agent Skills closed field set)
 //   4. content-pattern lint on public files
-//   5. no tracked SKILL.md outside skills/
+//   5. no tracked SKILL.md outside skills/ (except the generated directory/orq/ build)
 //   6. spec §4.1 — every tracked symlink resolves inside the plugin root
 //   7. the repo root is the only Agent Plugins root
 //   8. agents/AGENTS.md <-> skills/ (path list + <available_skills>)
@@ -403,6 +403,8 @@ for (const f of tracked) {
     const flow = /^metadata:[ \t]*\{[^}\n]*\binternal:[ \t]*true[ \t]*[,}]/m;
     if (!block.test(fm) && !flow.test(fm))
       err(`${f} lacks \`metadata: internal: true\` — installers will ship this maintainer-only skill`);
+  } else if (f.startsWith("directory/orq/skills/")) {
+    // Generated directory build; build-directory-plugin.mjs --check keeps it in sync.
   } else if (!f.startsWith("skills/"))
     err(`stray tracked skill outside skills/: ${f} — installers will ship it`);
 }

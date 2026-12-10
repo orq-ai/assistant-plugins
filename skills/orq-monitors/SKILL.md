@@ -11,7 +11,7 @@ description: >
   decline with an alternative. Do NOT use to analyze individual traces (use
   orq-analyze-traces), to set up tracing (use orq-setup-observability), or for
   AI Gateway spend limits (`orq budgets`).
-allowed-tools: Bash(orq:*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__list_monitors, mcp__orq-workspace__get_monitor, mcp__orq-workspace__create_monitor, mcp__orq-workspace__update_monitor, mcp__orq-workspace__delete_monitor, mcp__orq-workspace__list_monitor_presets
+allowed-tools: Bash(orq monitors list:*), Bash(orq monitors get:*), Bash(orq monitors list-presets:*), Bash(orq alerts list:*), Bash(orq alerts get:*), Bash(orq alerts list-triggers:*), Bash(orq alerts list-trigger-events:*), Bash(orq notifiers list:*), Bash(orq notifiers get:*), Bash(orq telemetry query:*), Bash(orq telemetry list-facet-values:*), Bash(orq telemetry list-capabilities:*), Bash(orq projects list:*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__list_monitors, mcp__orq-workspace__get_monitor, mcp__orq-workspace__create_monitor, mcp__orq-workspace__update_monitor, mcp__orq-workspace__delete_monitor, mcp__orq-workspace__list_monitor_presets
 ---
 
 # orq Monitors, Alerts and Notifiers

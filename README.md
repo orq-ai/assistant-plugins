@@ -35,6 +35,8 @@ Built on the [Agent Skills](https://agentskills.io/home#adoption) standard forma
 | Any [Agent Plugins 1.0.0](https://agent-plugins.org) client | [Agent Plugins install](#agent-plugins-100-clients) |
 | Any MCP-capable client | [MCP-only install](#mcp-only-install) |
 
+The copy listed in Claude's plugin directory is [`directory/orq/`](directory/orq/README.md). It is generated from this repository and contains 12 skills, 5 commands and no tools pre-approved. Install from the repository root, as described below, to get the full suite and the trace hooks.
+
 ---
 
 ### Claude Code plugin
