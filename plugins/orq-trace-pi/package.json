@@ -1,0 +1,8 @@
+{
+  "type": "module",
+  "version": "0.1.0",
+  "exports": "./index.js",
+  "pi": {
+    "extensions": ["./index.js"]
+  }
+}

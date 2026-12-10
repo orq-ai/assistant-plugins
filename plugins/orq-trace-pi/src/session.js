@@ -1,0 +1,215 @@
+import { boolEnv } from "./common.js";
+import { getApiKey } from "./config.js";
+import { addActiveThread, removeActiveThread } from "./active-threads.js";
+import { endFactRecord, linkRecord, startFactRecord } from "./facts.js";
+import { getCheckedOutBranch, getGitDirectory, resolveCommitSha } from "./git.js";
+import { commandMatchesKind, commitShortShas, pullRequestUrl } from "./links.js";
+import { isFactsMode } from "./mode.js";
+import { sendLogRecords, sendSpans } from "./otlp.js";
+import { chatSpan, contentText, partsMessages, rootSpan, toolCallCount, toolSpan } from "./spans.js";
+import { loadSessionState, pruneStaleFiles, saveSessionState } from "./state.js";
+
+const ORQ_PROVIDER = "orq";
+const SESSION_HEADER = "x-session-id";
+const SESSION_END_TIMEOUT_MS = 1500;
+const START_SOURCES = { startup: "startup", new: "startup", resume: "resume", fork: "fork" };
+const END_REASONS = { quit: "prompt_input_exit", new: "clear", resume: "resume", fork: "other" };
+
+function warnFailure(action, err) {
+  process.stderr.write(`[orq-trace] WARN: ${action} failed: ${err?.message || err}\n`);
+}
+
+async function safely(action, fn) {
+  try {
+    await fn();
+  } catch (err) {
+    warnFailure(action, err);
+  }
+}
+
+function sessionIdOf(ctx) {
+  const sessionId = ctx?.sessionManager?.getSessionId?.();
+  return typeof sessionId === "string" && sessionId !== "" ? sessionId : null;
+}
+
+function addSessionHeader(event, ctx) {
+  if (ctx?.model?.provider !== ORQ_PROVIDER || !event?.headers) return;
+  const sessionId = sessionIdOf(ctx);
+  if (sessionId) event.headers[SESSION_HEADER] = sessionId;
+}
+
+function linkRefs(command, output, failed, cwd) {
+  const refs = [];
+  if (commandMatchesKind("commit", command)) {
+    for (const shortSha of commitShortShas(output)) {
+      const sha = resolveCommitSha(cwd, shortSha);
+      if (sha) refs.push({ kind: "commit", ref: sha });
+    }
+  }
+  if (commandMatchesKind("push", command) && !failed) {
+    const branch = getCheckedOutBranch(cwd);
+    if (branch) refs.push({ kind: "push", ref: branch });
+  }
+  if (commandMatchesKind("pr", command)) {
+    const url = pullRequestUrl(output);
+    if (url) refs.push({ kind: "pr", ref: url });
+  }
+  return refs;
+}
+
+export function setup(pi) {
+  pi.on("before_provider_headers", addSessionHeader);
+  if (boolEnv("ORQ_TRACE_DISABLED") || !getApiKey()) return;
+  pruneStaleFiles().catch(() => {});
+
+  let open = null;
+
+  async function onStart(event, ctx) {
+    const sessionId = sessionIdOf(ctx);
+    if (!sessionId) return;
+    const cwd = ctx.cwd || process.cwd();
+    const gitDir = getGitDirectory(cwd);
+    const state = (await loadSessionState(sessionId).catch(() => null)) ?? {};
+    open = { sessionId, cwd, gitDir, state, context: [], pending: [], tools: new Map(), model: ctx.model?.id };
+    if (gitDir) {
+      await safely("registering the open session", () => addActiveThread(gitDir, sessionId));
+    }
+    const source = START_SOURCES[event?.reason];
+    if (!source) return;
+    await sendLogRecords([startFactRecord(sessionId, { source, model: ctx.model?.id }, cwd)]);
+  }
+
+  function onContext(event) {
+    if (open) open.context = event?.messages ?? [];
+  }
+
+  function onAgentStart() {
+    if (open) open.state.total_turns = (open.state.total_turns ?? 0) + 1;
+  }
+
+  function nextWindow(state, inputCount) {
+    const shrunk = inputCount < (state.segment_messages ?? 0);
+    if (shrunk) {
+      state.segment = (state.segment ?? 0) + 1;
+      state.segment_messages = 0;
+    }
+    const messageFrom = state.segment_messages ?? 0;
+    state.segment_messages = inputCount + 1;
+    return {
+      segment: state.segment ?? 0,
+      messageFrom,
+      inputCount,
+      messageTo: inputCount + 1,
+      compacted: shrunk,
+    };
+  }
+
+  function onMessageEnd(event) {
+    const message = event?.message;
+    if (!open || isFactsMode() || message?.role !== "assistant") return;
+    const input = partsMessages(open.context);
+    const window = nextWindow(open.state, input.length);
+    const span = chatSpan({
+      sessionId: open.sessionId,
+      cwd: open.cwd,
+      message,
+      input: input.slice(window.messageFrom),
+      window,
+    });
+    open.pending.push(span);
+    open.model = message.model || open.model;
+    open.state.started_at_ns = open.state.started_at_ns ?? span.startTimeUnixNano;
+    open.state.total_tool_calls = (open.state.total_tool_calls ?? 0) + toolCallCount(message);
+  }
+
+  function onToolStart(event) {
+    if (!open || typeof event?.toolCallId !== "string") return;
+    open.tools.set(event.toolCallId, { args: event.args, startMs: Date.now() });
+  }
+
+  async function onToolEnd(event) {
+    const session = open;
+    if (!session || typeof event?.toolCallId !== "string") return;
+    const started = session.tools.get(event.toolCallId);
+    session.tools.delete(event.toolCallId);
+    const endMs = Date.now();
+    const resultText = contentText(event.result?.content);
+    if (!isFactsMode()) {
+      session.pending.push(
+        toolSpan({
+          sessionId: session.sessionId,
+          tool: {
+            callId: event.toolCallId,
+            parentCallId: event.parentToolCallId,
+            name: event.toolName,
+            args: started?.args,
+            resultText,
+            startMs: started?.startMs ?? endMs - (event.durationMs ?? 0),
+            endMs,
+          },
+        }),
+      );
+    }
+    const command = started?.args?.command;
+    if (typeof command !== "string") return;
+    const refs = linkRefs(command, resultText, event.isError === true, session.cwd);
+    await sendLogRecords(
+      refs.map((link) =>
+        linkRecord(session.sessionId, { ...link, toolUseId: event.toolCallId, cwd: session.cwd }),
+      ),
+    );
+  }
+
+  async function flush(session) {
+    if (!session || session.pending.length === 0) return;
+    const spans = session.pending;
+    session.pending = [];
+    await safely("saving the session state", () => saveSessionState(session.sessionId, session.state));
+    const root = rootSpan({
+      sessionId: session.sessionId,
+      startTimeNs: session.state.started_at_ns,
+      cwd: session.cwd,
+      model: session.model,
+      totalTurns: session.state.total_turns ?? 0,
+      totalToolCalls: session.state.total_tool_calls ?? 0,
+    });
+    await sendSpans([root, ...spans]);
+  }
+
+  async function onShutdown(event) {
+    const closing = open;
+    open = null;
+    if (!closing) return;
+    await safely("sending the session spans", () => flush(closing));
+    if (closing.gitDir) {
+      await safely("removing the open session", () =>
+        removeActiveThread(closing.gitDir, closing.sessionId),
+      );
+    }
+    const reason = END_REASONS[event?.reason];
+    if (!reason) return;
+    await sendLogRecords([endFactRecord(closing.sessionId, reason)], {
+      drain: false,
+      timeoutMs: SESSION_END_TIMEOUT_MS,
+    });
+  }
+
+  pi.on("session_start", (event, ctx) =>
+    safely("recording the session start", () => onStart(event, ctx)),
+  );
+  pi.on("context", onContext);
+  pi.on("agent_start", onAgentStart);
+  pi.on("message_end", (event) => {
+    try {
+      onMessageEnd(event);
+    } catch (err) {
+      warnFailure("recording a model call", err);
+    }
+  });
+  pi.on("tool_execution_start", onToolStart);
+  pi.on("tool_execution_end", (event) => safely("recording a tool call", () => onToolEnd(event)));
+  pi.on("agent_settled", () => safely("sending the session spans", () => flush(open)));
+  pi.on("session_shutdown", (event) =>
+    safely("recording the session end", () => onShutdown(event)),
+  );
+}
