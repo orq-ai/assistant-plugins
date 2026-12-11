@@ -1,5 +1,11 @@
 # Wiring coding agents to orq
 
+> **Probed against 8.6.9 (API 4.14.20), 2026-09-21,** by reading `--help` and running `orq connect --status` under a scratch `HOME`. Nothing was written to any agent's config, so the write behaviour below dates from 5.1.0.
+
+`connect`, `disconnect`, `setup`, `launch` and `update` are hand-written rather than generated: they **write to local config files** instead of calling the platform, wiring a coding agent (`claude`, `codex`, `cursor`, `kilo`, `kimi`, `omp`, `opencode`, `pi` for `connect` on 12.20.1; `launch` has the same list without `cursor`, plus `copilot` and `gemini`) to the orq AI Gateway, MCP server, or skills directory.
+
+**Always start with `orq connect --status` or `--dry-run`** — these edit files the user's other tools depend on. `orq launch <agent>` is the non-persistent option, and it propagates the launched agent's exit status verbatim, so it is the one command whose exit code is not the contract below.
+
 Companion to [`../SKILL.md`](../SKILL.md). Verified against orq CLI 5.1.0 on
 2026-08-31, from `--help` and the upstream CHANGELOG.
 
@@ -17,7 +23,7 @@ platform. Treat them as changes to the user's machine, not as reads.
 | `orq disconnect` | Undo what `connect` wrote (names every file first) |
 | `orq launch <agent>` | Run one agent through the orq AI Router, no persistent change |
 
-Agents: `claude`, `codex`, `cursor`, `kilo`, `kimi`, `opencode`, `pi`. Capabilities:
+Agents (12.20.1): `claude`, `codex`, `cursor`, `kilo`, `kimi`, `omp`, `opencode`, `pi`. Capabilities:
 `gateway` (routes model calls, needs a credential), `skills` (installs the orq
 skills, offline, no credential), `mcp` (writes the MCP server URL only — the
 agent does its own OAuth), and `otel`, which captures the agent's coding
