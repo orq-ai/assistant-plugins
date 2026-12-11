@@ -1,8 +1,8 @@
 ---
 name: traces
 description: Query and summarize traces with filters — debugging entry point before orq-analyze-traces
-argument-hint: "[--deployment <name>] [--status <status>] [--last <duration>] [--limit <n>]"
-allowed-tools: AskUserQuestion, Bash(orq auth whoami:*), mcp__orq-workspace__list_traces, mcp__orq-workspace__list_registry_keys, mcp__orq-workspace__list_registry_values
+argument-hint: "[--deployment <name>] [--last <duration>] [--limit <n>]"
+allowed-tools: AskUserQuestion, Bash(orq auth whoami:*), mcp__orq-workspace__list_traces
 ---
 
 # Traces
@@ -16,31 +16,27 @@ Query production traces from the orq.ai platform and display a summary. Use this
 Extract filters from `$ARGUMENTS`. All are optional:
 
 - `--deployment <name>` — filter by deployment name or key
-- `--status <status>` — filter by trace status (e.g., `error`, `success`)
 - `--last <duration>` — time window: `1h`, `6h`, `24h`, `7d`, `30d` (default: `24h`)
 - `--limit <n>` — max traces to return (default: `20`)
 
 If `$ARGUMENTS` is empty, use defaults (last 24h, limit 20, no filters).
 
-If the user provides plain text instead of flags (e.g., `/orq:traces errors from today`), interpret the intent and map to the appropriate filters.
+If the user provides plain text instead of flags (e.g., `/orq:traces errors from today`), interpret the intent and map to the appropriate filters. `list_traces` has no status filter: for a request like "errors", fetch traces for the time window and pick out the failed ones from the results.
 
-### 2. Build filter string
+### 2. Map arguments to parameters
 
-The `list_traces` MCP tool uses Typesense filter syntax. Build the `filter` parameter from parsed arguments:
+The `list_traces` MCP tool takes named parameters, not a filter string. Map the parsed arguments:
 
-- **Status filter:** `status:=ERROR` or `status:=OK`
-- **Model filter:** `attr_kv:=gen_ai.request.model=<model>`
-- **Combined:** join with ` && `
+- `--deployment` → `entity_key`
+- `--last` → `start_time_after`: now minus the duration, as ISO 8601 UTC (e.g. `2026-03-13T00:00:00Z`)
+- `--limit` → `limit` (maximum 50)
+- A model named in plain text → `model` (e.g. `gpt-4o`)
 
-Use `list_registry_keys` and `list_registry_values` to discover available filter keys if needed.
+Pass only the parameters the user asked for. Other filters (`type`, `project_id`, `thread_id`, `search`, evaluator filters) are listed in the tool's input schema.
 
 ### 3. Fetch traces
 
-Use the `list_traces` MCP tool with the constructed filter, limit, and sort parameters.
-
-- `limit`: from `--limit` or default 25
-- `filter`: from step 2 (omit if no filters)
-- `sort_by`: `"timestamp:desc"` (default)
+Call the `list_traces` MCP tool with the parameters from step 2. Results come back newest first; if the response has a `cursor` and more traces are needed, pass it to fetch the next page.
 
 ### 4. Display the summary
 
