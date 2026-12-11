@@ -83,3 +83,7 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 - **Library code on a request path should not shell out to the CLI.** Pass the workspace key and host in as configuration.
 
 For CLI authentication or workspace ambiguity, use the `orq-cli` skill.
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `evaluatorq`, `orq-cli`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

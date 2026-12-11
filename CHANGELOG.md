@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.2] - 2026-12-11
+
+### Changed
+
+- `directory/orq/` (the Claude plugin directory build) now carries `orq-improve-agent` and `orq-generate-synthetic-dataset`, the skills the others hand off to most, and drops `orq-simulate-agent`, which needs the evaluatorq Python package. It has 13 skills. Each shipped skill and command ends with a "Skills not in this install" note naming the left-out skills it refers to, so Claude tells the user instead of looking for a skill that is not there.
+- `orq-quickstart`: a row for the Claude plugin directory install, which needs only the `/mcp` (or Cowork **Connectors**) sign-in.
+- `orq-analyze-traces`: when `scripts/decide.py` is missing, skip window decisions and count random picks by hand.
+
 ## [6.5.1] - 2026-12-10
 
 ### Changed

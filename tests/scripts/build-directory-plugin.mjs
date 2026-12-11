@@ -26,13 +26,17 @@ const OUT = "directory/orq";
 const REPO_URL = "https://github.com/orq-ai/assistant-plugins/blob/main";
 
 // Skills that run on MCP tools and prompts alone. Skills built around Python
-// helpers (orq-evaluator-alignment, orq-grade-skill, orq-instrumentation-health,
-// orq-build-benchmark) are left out: their scripts cannot ship here.
+// helpers or the evaluatorq package (orq-evaluator-alignment, orq-grade-skill,
+// orq-instrumentation-health, orq-build-benchmark, orq-simulate-agent, evaluatorq)
+// are left out: their scripts cannot ship here. orq-improve-agent and
+// orq-generate-synthetic-dataset are in because the others hand off to them.
 // orq-shared is included because the others link into its resources.
 export const SKILLS = [
   "orq-analyze-traces",
   "orq-build-agent",
   "orq-build-evaluator",
+  "orq-generate-synthetic-dataset",
+  "orq-improve-agent",
   "orq-invoke-deployment",
   "orq-link",
   "orq-manage-skills",
@@ -40,7 +44,6 @@ export const SKILLS = [
   "orq-run-experiment",
   "orq-setup-observability",
   "orq-shared",
-  "orq-simulate-agent",
   "orq-trace-format",
 ];
 // eq-dashboard is left out: it runs a local Python dashboard.
@@ -115,6 +118,17 @@ function rewriteLinks(text, src, shipped) {
   });
 }
 
+// Skills a shipped skill or command names but this build leaves out. Without a
+// note, Claude looks for a skill that is not installed and improvises.
+const allSkills = [...new Set([...allTracked].filter((f) => /^skills\/[^/]+\/SKILL\.md$/.test(f)).map((f) => f.split("/")[1]))];
+function missingSkillsNote(f, shipped) {
+  const scope = f.startsWith("commands/") ? [f] : [...shipped].filter((s) => s.startsWith(`${posix.dirname(f)}/`) && s.endsWith(".md"));
+  const text = scope.map((s) => blob(s).toString("utf8")).join("\n");
+  const missing = allSkills.filter((s) => !SKILLS.includes(s) && new RegExp(`(?<![\\w-])${s}(?![\\w-])`).test(text)).sort();
+  if (!missing.length) return "";
+  return `\n## Skills not in this install\n\nThis copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this ${f.startsWith("commands/") ? "command" : "skill"} names: ${missing.map((s) => `\`${s}\``).join(", ")}. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.\n`;
+}
+
 function build(outDir) {
   const version = JSON.parse(readFileSync(join(root, "plugin.json"), "utf8")).version;
   const files = new Map(); // relative path in outDir -> Buffer
@@ -141,6 +155,7 @@ function build(outDir) {
       if (f.endsWith(".md")) text = rewriteLinks(text, f, shipped);
       if (f.endsWith("/SKILL.md")) text = filterAllowedTools(text, f);
       if (f.startsWith("commands/")) text = filterAllowedTools(filterCommandFields(text, f), f);
+      if (f.endsWith("/SKILL.md") || f.startsWith("commands/")) text += missingSkillsNote(f, shipped);
       data = Buffer.from(text, "utf8");
     }
     files.set(f, data);

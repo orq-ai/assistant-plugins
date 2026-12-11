@@ -96,3 +96,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod, research workspace, project API key.
 ## Documentation & Resolution
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live reads first (`orq <group> list --help`, the list output), then [`studio-routes.md`](../orq-shared/resources/studio-routes.md).
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `orq-admin`, `orq-cli`, `orq-provider-credentials`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

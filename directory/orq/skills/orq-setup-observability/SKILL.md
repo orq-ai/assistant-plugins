@@ -214,3 +214,7 @@ After completing this skill, direct the user to:
 - **AI Router:** [my.orq.ai](https://my.orq.ai/) — manage providers, models, and API keys
 - **Trace Automations:** [my.orq.ai](https://my.orq.ai/) — set up automatic monitoring rules
 - **Next step:** Use `orq-analyze-traces` to diagnose issues from the traces you're now capturing
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `orq-cli`, `orq-instrumentation-health`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

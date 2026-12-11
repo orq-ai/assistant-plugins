@@ -460,3 +460,7 @@ Is the average score above your threshold?
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_experiment`, `get_experiment_run`, `list_experiment_runs`, or the Experiments API (`orq experiments`, see [experiments-api.md](../orq-shared/resources/experiments-api.md)).
 
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `evaluatorq`, `orq-build-benchmark`, `orq-cli`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

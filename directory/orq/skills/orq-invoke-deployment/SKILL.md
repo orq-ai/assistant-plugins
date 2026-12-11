@@ -483,3 +483,7 @@ After completing this skill, direct the user to:
 - **Analytics:** [my.orq.ai](https://my.orq.ai/) → Analytics — per-deployment/agent cost and volume
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `evaluatorq`, `orq-cli`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

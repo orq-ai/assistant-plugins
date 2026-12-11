@@ -48,3 +48,7 @@ skill folder and nothing else.
 - The canonical source for CLI behaviour outside these two files is
   [`orq-cli`](https://github.com/orq-ai/assistant-plugins/blob/main/skills/orq-cli/SKILL.md). Fix a CLI rule there first, then mirror only
   what a trace query actually needs.
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `evaluatorq`, `orq-admin`, `orq-build-benchmark`, `orq-cli`, `orq-evaluator-alignment`, `orq-provider-credentials`, `orq-recommend-evaluators`, `orq-red-team`, `orq-review-agent`, `orq-simulate-agent`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.
