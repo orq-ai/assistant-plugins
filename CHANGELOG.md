@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.5.2] - 2026-12-11
+
+### Fixed
+
+- `/orq:traces`: the command no longer names `list_registry_keys` and `list_registry_values`, which the orq MCP server does not have, in its body or `allowed-tools`. Steps 2 and 3 now pass `list_traces`'s named parameters (`entity_key`, `start_time_after`, `limit`, `model`) instead of a `filter` / `sort_by` string the tool does not accept, and the unsupported `--status` flag is gone (RES-2080).
+
 ## [6.5.1] - 2026-12-10
 
 ### Changed
