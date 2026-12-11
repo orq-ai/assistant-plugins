@@ -75,6 +75,7 @@ Then register the server for the harness you are running in:
 
 | Harness | How |
 |---|---|
+| Claude plugin directory (Claude Code or Cowork) | The server is already installed with the plugin. Run `/mcp` (Claude Code) or open **Connectors** (Cowork), pick `orq-workspace` and sign in with the orq.ai account. |
 | Claude Code (plugin) | `/plugin marketplace add orq-ai/assistant-plugins`, then `/plugin install orq-mcp@orq-claude-plugin`. No key needed: run `/mcp`, pick `orq-workspace` and sign in with the orq.ai account. |
 | Claude Code (no plugin) | `claude mcp add --transport http orq-workspace https://my.orq.ai/v2/mcp --header "Authorization: Bearer ${ORQ_API_KEY}"` |
 | Codex | `codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY` |

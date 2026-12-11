@@ -466,3 +466,7 @@ This two-step process produces more diverse data than asking an LLM to "generate
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_llm_eval`, `create_python_eval`.
 
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `evaluatorq`, `orq-cli`, `orq-evaluator-alignment`, `orq-recommend-evaluators`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

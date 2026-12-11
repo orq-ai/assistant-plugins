@@ -75,6 +75,7 @@ Then register the server for the harness you are running in:
 
 | Harness | How |
 |---|---|
+| Claude plugin directory (Claude Code or Cowork) | The server is already installed with the plugin. Run `/mcp` (Claude Code) or open **Connectors** (Cowork), pick `orq-workspace` and sign in with the orq.ai account. |
 | Claude Code (plugin) | `/plugin marketplace add orq-ai/assistant-plugins`, then `/plugin install orq-mcp@orq-claude-plugin`. No key needed: run `/mcp`, pick `orq-workspace` and sign in with the orq.ai account. |
 | Claude Code (no plugin) | `claude mcp add --transport http orq-workspace https://my.orq.ai/v2/mcp --header "Authorization: Bearer ${ORQ_API_KEY}"` |
 | Codex | `codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY` |
@@ -155,3 +156,7 @@ Ask what they want to do, and hand off:
 | Work from the terminal | `orq-cli` |
 
 Close with the docs link: [docs.orq.ai](https://docs.orq.ai/docs/quick-start).
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `orq-cli`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.

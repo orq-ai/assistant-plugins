@@ -14,7 +14,7 @@
     "orq-analyze-traces": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "291dafce0fefd8751bc41132fb52a822062582abc8f6b9e8b1b90f729cfd2f61"
+      "computedHash": "09c6730b85e5befdac5bd8df7fd21bd47cdeedfb639bc931d25da0b0ed3a6153"
     },
     "orq-build-agent": {
       "source": "orq-ai/assistant-plugins",
@@ -94,7 +94,7 @@
     "orq-quickstart": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "523938b37242a31a5f2300b0f06e79b5fdc68599ff7142d68b7c4e6a28787508"
+      "computedHash": "2731ec72ae59f619f88ec80249981534dfc3a3ca48515534173d61e6ccf302ab"
     },
     "orq-recommend-evaluators": {
       "source": "orq-ai/assistant-plugins",

@@ -250,3 +250,7 @@ See [resources/known-caveats.md](resources/known-caveats.md) for the full caveat
 - **Studio:** [my.orq.ai](https://my.orq.ai/) → Studio (Skills appear in the snippet/skill picker when authoring prompts and agents)
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
+
+## Skills not in this install
+
+This copy of the orq.ai plugin comes from Claude's plugin directory and leaves out skills this skill names: `orq-cli`. When a step hands off to one of them, tell the user it is not installed and do that step yourself only if it needs no script. The full suite is at https://github.com/orq-ai/assistant-plugins.
