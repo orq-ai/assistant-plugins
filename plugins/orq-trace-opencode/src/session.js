@@ -1,4 +1,5 @@
 import { client } from "./client.js";
+import { readChatGPTSubscription } from "./chatgpt-subscription.js";
 import { readClaudeSubscription } from "./claude-subscription.js";
 import { boolEnv, debugLog, nowUnixNano } from "./common.js";
 import { getApiKey } from "./config.js";
@@ -119,6 +120,22 @@ function modelName(model) {
   return model.providerID ? `${model.providerID}/${model.id}` : model.id;
 }
 
+// The subscription provider a model call bills against when it is signed in
+// with a plan: "anthropic" or "openai" from the provider id or the gateway
+// model id (orq/anthropic/claude-..., orq-openai/openai/gpt-...), else null.
+function subscriptionProvider(model) {
+  const parts = `${model?.providerID ?? ""}/${model?.id ?? ""}`.toLowerCase().split("/");
+  if (parts.includes("anthropic")) return "anthropic";
+  if (parts.includes("openai")) return "openai";
+  return null;
+}
+
+function readSubscription(provider) {
+  if (provider === "anthropic") return readClaudeSubscription();
+  if (provider === "openai") return readChatGPTSubscription();
+  return Promise.resolve(null);
+}
+
 function waitAtMost(promise, ms) {
   return Promise.race([promise, new Promise((resolve) => setTimeout(resolve, ms).unref())]);
 }
@@ -226,6 +243,8 @@ async function startSession(ctx) {
       startTimeNs: nowUnixNano(),
       cwd,
       model: null,
+      provider: null,
+      pendingStart: null,
       totalTurns: 0,
       totalToolCalls: 0,
       totalsKnown: !resumed,
@@ -279,13 +298,33 @@ async function startSession(ctx) {
     }
   }
 
+  // A new root's start fact waits for its first model call, so it carries
+  // the plan of the provider that call goes to (Claude or ChatGPT). A root
+  // that ends before any model call sends it without a plan.
   async function startRoot(sessionId, title, cwd) {
-    const subscription = readClaudeSubscription();
     await register(sessionId, cwd);
     if (abort.signal.aborted) return;
-    await sendLogRecords([
-      startFactRecord(sessionId, { source: "startup", session_title: title }, cwd, await subscription),
-    ]);
+    const state = roots.get(sessionId);
+    if (!state) {
+      await sendLogRecords([startFactRecord(sessionId, { source: "startup", session_title: title }, cwd)]);
+      return;
+    }
+    state.pendingStart = { title, cwd };
+    if (state.provider !== null) await sendStart(sessionId, state, true);
+  }
+
+  function takeStartFact(sessionId, state, subscription = null) {
+    const pending = state?.pendingStart;
+    if (!pending) return null;
+    state.pendingStart = null;
+    return startFactRecord(sessionId, { source: "startup", session_title: pending.title }, pending.cwd, subscription);
+  }
+
+  async function sendStart(sessionId, state, withSubscription) {
+    if (!state?.pendingStart) return;
+    const subscription = withSubscription ? await readSubscription(state.provider) : null;
+    const record = takeStartFact(sessionId, state, subscription);
+    if (record) await sendLogRecords([record]);
   }
 
   async function resumeRoot(sessionId, state) {
@@ -298,6 +337,7 @@ async function startSession(ctx) {
   }
 
   async function endRoot(sessionId) {
+    await sendStart(sessionId, roots.get(sessionId), false);
     await flushSpans([sessionId]);
     roots.delete(sessionId);
     const known = sessions.get(sessionId);
@@ -405,6 +445,10 @@ async function startSession(ctx) {
     if (rootId === input.sessionID && input.kind === "primary") {
       const state = roots.get(rootId);
       state.model = modelName(input.model) ?? state.model;
+      if (state.provider === null) {
+        state.provider = subscriptionProvider(input.model) ?? "";
+        if (state.pendingStart) enqueue("starting the session", () => sendStart(rootId, state, true));
+      }
     }
     if (!input.headers || !isOrqRouter(input.baseURL)) return;
     if (input.kind) input.headers[REQUEST_KIND_HEADER] = input.kind;
@@ -470,6 +514,7 @@ async function startSession(ctx) {
     await waitAtMost(work, CLEANUP_LOOP_WAIT_MS);
     const open = [...sessions.entries()];
     sessions.clear();
+    const starts = open.map(([sessionId]) => takeStartFact(sessionId, roots.get(sessionId))).filter(Boolean);
     for (const [sessionId, { gitDir }] of open) {
       if (gitDir) {
         await safely("removing the open session", () => removeActiveThread(gitDir, sessionId));
@@ -478,7 +523,7 @@ async function startSession(ctx) {
     if (open.length > 0) {
       await safely("sending session end facts", () =>
         sendLogRecords(
-          open.map(([sessionId]) => endFactRecord(sessionId, "other")),
+          [...starts, ...open.map(([sessionId]) => endFactRecord(sessionId, "other"))],
           { drain: false, timeoutMs: SESSION_END_TIMEOUT_MS },
         ),
       );

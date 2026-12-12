@@ -8,15 +8,16 @@ The plugin is plain ESM with no dependencies, so the directory loads without `no
 
 | OpenCode event | Action |
 | --- | --- |
-| `session.created` for a root session | register the session in the repository's open-sessions file, read the Claude plan (`claude auth status`), send a start fact |
+| `session.created` for a root session | register the session in the repository's open-sessions file; the start fact waits for the first model call |
 | `session.created` for a child session (subagent) | remember its parent; it sends no facts of its own |
 | `session.inbox.enqueued` (user item) | refresh the open-sessions entry, count a turn |
 | `session.execution.succeeded`, `failed`, `interrupted` | refresh the open-sessions entry, send the root session span again |
 | `session.deleted` | remove the entry, send the root span and an end fact |
 | `tool.hook("execute.before")` | note the tool call's start time |
 | `tool.hook("execute.after")` | send an `execute_tool` span (error status when the tool failed) under the root session; for a completed command, send commit, push or pull request links |
+| first `session.hook("model.request")` of a root session | send the start fact with the plan of the call's provider: Claude (`claude auth status`) for an `anthropic` model, ChatGPT (`codex app-server`) for an `openai` one, none otherwise |
 | `session.hook("model.request")` to the orq router (`/v3/router`) | add `x-orq-coding-request-kind` (`primary`, `compaction`, `title`, `generate`) and, in a child session, `x-orq-coding-root-session-id` |
-| plugin dispose | send the root span, remove every entry this process registered, send their end facts |
+| plugin dispose | send the root span, remove every entry this process registered, send a start fact still waiting (without a plan) and the end facts |
 
 Sends, git lookups and the plan read run on one ordered background queue, so hooks return at once and a slow orq never delays a tool or model call. Tool spans go out with the next root span. The root span's totals are saved in the state directory; a session resumed in a new process sends its root span only when those totals exist, and a session first seen through a later event is checked once through `ctx.session.get`: a subagent is not taken for a root, and one created around or after the plugin started (as `opencode run` does) is treated as new.
 
