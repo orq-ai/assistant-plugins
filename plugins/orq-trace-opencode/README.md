@@ -1,6 +1,6 @@
 # orq-trace-opencode
 
-OpenCode V2 plugin that records each OpenCode session as an orq coding thread: session start and end facts plus git commit, push and pull request links. It sends no spans; model calls already reach orq through the router.
+OpenCode V2 plugin that records each OpenCode session as an orq coding thread: session start and end facts, git commit, push and pull request links, an `orq.opencode.session` root span and an `execute_tool` span per tool call. Model calls reach orq through the router; the plugin tags the ones bound for it so the router can name the call kind and keep subagents in their root session's thread.
 
 The plugin is plain ESM with no dependencies, so the directory loads without `node_modules`. `orq launch opencode` and `orq connect opencode` load it.
 
@@ -8,11 +8,20 @@ The plugin is plain ESM with no dependencies, so the directory loads without `no
 
 | OpenCode event | Action |
 | --- | --- |
-| `session.created` (child sessions too) | register the session in the repository's open-sessions file, send a start fact |
-| `session.inbox.enqueued` (user item), `session.execution.succeeded`, `failed`, `interrupted` | refresh the open-sessions entry |
-| `session.deleted` | remove the entry, send an end fact |
-| `tool.hook("execute.after")` with a completed command | send commit, push or pull request links |
-| plugin dispose | remove every entry this process registered, send their end facts |
+| `session.created` for a root session | register the session in the repository's open-sessions file; the start fact waits for the first model call |
+| `session.created` for a child session (subagent) | remember its parent; it sends no facts of its own |
+| `session.inbox.enqueued` (user item) | refresh the open-sessions entry, count a turn |
+| `session.execution.succeeded`, `failed`, `interrupted` | refresh the open-sessions entry, send the root session span again |
+| `session.deleted` | remove the entry, send the root span and an end fact |
+| `tool.hook("execute.before")` | note the tool call's start time |
+| `tool.hook("execute.after")` | send an `execute_tool` span (error status when the tool failed) under the root session; for a completed command, send commit, push or pull request links |
+| first `session.hook("model.request")` of a root session | send the start fact with the plan of the call's provider: Claude (`claude auth status`) for an `anthropic` model, ChatGPT (`codex app-server`) for an `openai` one, none otherwise |
+| `session.hook("model.request")` to the orq router (`/v3/router`) | add `x-orq-coding-request-kind` (`primary`, `compaction`, `title`, `generate`) and, in a child session, `x-orq-coding-root-session-id` |
+| plugin dispose | send the root span, remove every entry this process registered, send a start fact still waiting (without a plan) and the end facts |
+
+Sends, git lookups and the plan read run on one ordered background queue, so hooks return at once and a slow orq never delays a tool or model call. Tool spans go out with the next root span. The root span's totals are saved in the state directory; a session resumed in a new process sends its root span only when those totals exist, and a session first seen through a later event is checked once through `ctx.session.get`: a subagent is not taken for a root, and one created around or after the plugin started (as `opencode run` does) is treated as new.
+
+On an OpenCode build without `session.hook` the plugin skips the model call headers; the router then falls back to OpenCode's own `x-opencode-parent-session-id` and title prompt markers. With `ORQ_TRACE_MODE=facts` it sends no spans.
 
 ## Configuration
 
