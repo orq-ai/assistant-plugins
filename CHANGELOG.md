@@ -5,13 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.5.3] - 2026-12-14
+## [6.5.5] - 2026-12-14
 
 ### Changed
 
 - `directory/orq/` (the Claude plugin directory build) now carries `orq-improve-agent` and `orq-generate-synthetic-dataset`, the skills the others hand off to most, and drops `orq-simulate-agent`, which needs the evaluatorq Python package. It has 13 skills. Each shipped skill and command ends with a "Skills not in this install" note naming the left-out skills it refers to, so Claude tells the user instead of looking for a skill that is not there.
 - `orq-quickstart`: a row for the Claude plugin directory install, which needs only the `/mcp` (or Cowork **Connectors**) sign-in.
 - `orq-analyze-traces`: when `scripts/decide.py` is missing, skip window decisions and count random picks by hand.
+
+## [6.5.4] - 2026-12-14
+
+### Fixed
+
+- `/orq:traces`: the command no longer names `list_registry_keys` and `list_registry_values`, which the orq MCP server does not have, in its body or `allowed-tools`. Steps 2 and 3 now pass `list_traces`'s named parameters (`entity_key`, `start_time_after`, `limit`, `model`) instead of a `filter` / `sort_by` string the tool does not accept, and the unsupported `--status` flag is gone (RES-2080). A request for errors now takes the exact count from `query_analytics` and lists only the hours that had errors, and the overview says "of the N fetched" when there are more pages.
 
 ## [6.5.2] - 2026-12-14
 
