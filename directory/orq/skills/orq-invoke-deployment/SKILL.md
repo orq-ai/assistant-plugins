@@ -483,3 +483,5 @@ After completing this skill, direct the user to:
 - **Analytics:** [my.orq.ai](https://my.orq.ai/) → Analytics — per-deployment/agent cost and volume
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

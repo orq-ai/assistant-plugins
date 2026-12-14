@@ -155,3 +155,5 @@ Ask what they want to do, and hand off:
 | Work from the terminal | `orq-cli` |
 
 Close with the docs link: [docs.orq.ai](https://docs.orq.ai/docs/quick-start).
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
