@@ -17,9 +17,13 @@
     "PostToolUse": [
       {
         "matcher": "*",
-        "type": "command",
-        "command": "node \"${PLUGIN_ROOT}/hooks/post-tool-use.js\"",
-        "timeout": 10
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${PLUGIN_ROOT}/hooks/post-tool-use.js\"",
+            "timeout": 10
+          }
+        ]
       }
     ],
     "PostInvocation": [

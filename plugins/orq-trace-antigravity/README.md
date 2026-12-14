@@ -21,7 +21,7 @@ State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$
 | Event | Job |
 | --- | --- |
 | SessionStart | `start`: registers the open session, sends the start fact of a root conversation |
-| PreInvocation | `resume` when `invocationNum` is 0 (resume fact for a known conversation), then `flush` |
+| PreInvocation | `resume` when `invocationNum` is 0 and `initialNumSteps` > 1 (resume fact for a known conversation), then `flush` |
 | PostToolUse | `refresh`: refreshes the open-sessions entry |
 | PostInvocation, Stop | `flush` |
 

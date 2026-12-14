@@ -48,13 +48,12 @@ function factRecord(input, source) {
   return startFactRecord(rootIdOf(input), payload, cwdOf(input), null);
 }
 
-function newState(input, { freshStart }) {
+function newState(input) {
   return {
     conversationId: input.conversationId,
     rootConversationId: rootIdOf(input),
     subagent: isSubagent(input),
     cursor: 0,
-    freshStart,
     startedAt: new Date().toISOString(),
   };
 }
@@ -63,7 +62,7 @@ async function startLocked(input) {
   if (await loadSessionState(input.conversationId)) return;
   const subagent = isSubagent(input);
   if (!subagent) await sendLogRecords([factRecord(input, "startup")]);
-  await saveSessionState(input.conversationId, newState(input, { freshStart: !subagent }));
+  await saveSessionState(input.conversationId, newState(input));
 }
 
 export async function startConversation(input) {
@@ -71,15 +70,9 @@ export async function startConversation(input) {
   await registerOpenSession(input);
 }
 
-// A new conversation fires SessionStart and then PreInvocation 0, so the
-// first PreInvocation 0 after a start is not a resume.
 async function resumeLocked(input) {
   const state = await loadSessionState(input.conversationId);
   if (!state) return startLocked(input);
-  if (state.freshStart) {
-    await saveSessionState(input.conversationId, { ...state, freshStart: false });
-    return;
-  }
   if (!state.subagent) await sendLogRecords([factRecord(input, "resume")]);
 }
 
