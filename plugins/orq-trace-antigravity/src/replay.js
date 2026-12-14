@@ -1,4 +1,4 @@
-import { isoToUnixNano } from "./common.js";
+import { isoToUnixNano, nowUnixNano } from "./common.js";
 import { linkRecord } from "./facts.js";
 import { getCheckedOutBranch, getRemoteUrl, resolveCommitSha } from "./git.js";
 import { commandMatchesKind, commitShortShas, pullRequestUrl } from "./links.js";
@@ -7,6 +7,7 @@ import {
   buildSpans,
   inputMessages,
   rootSpanIdFor,
+  spanIdFor,
   subagentSpanIdFor,
   toolCallIdFor,
   traceIdFor,
@@ -59,7 +60,6 @@ function groupCalls(steps, lastModelIndex) {
       calls.push({
         model: step,
         inputs: before.filter((entry) => entry.kind !== "error"),
-        errors: before.filter((entry) => entry.kind === "error"),
         results,
         endTime: results[0]?.time ?? step.time,
       });
@@ -69,26 +69,52 @@ function groupCalls(steps, lastModelIndex) {
   return calls;
 }
 
-function subagentsOf(conversationId, call, replies) {
+function invokedSubagents(conversationId, call) {
   return call.model.toolCalls.flatMap((tool, position) => {
     const result = call.results[position];
     if (tool.name !== "invoke_subagent" || !result) return [];
     const ids = [...new Set([...result.output.matchAll(SUBAGENT_CONVERSATION_ID)].map((match) => match[1].toLowerCase()))];
-    const startTime = result.endTime ?? result.time;
-    return ids.map((id) => {
-      const reply = replies.get(id);
-      return {
-        conversationId: id,
-        toolCallId: toolCallIdFor(conversationId, call.model.index, position),
+    const toolCallId = toolCallIdFor(conversationId, call.model.index, position);
+    return ids.map((id) => [
+      id,
+      {
+        spanId: subagentSpanIdFor(id),
+        parentSpanId: spanIdFor(toolCallId),
+        toolCallId,
+        resultIndex: result.index,
+        startTime: result.endTime ?? result.time,
         typeName: tool.args?.TypeName,
         role: tool.args?.Role,
         prompt: tool.args?.Prompt,
-        reply: reply?.subagentReply.text ?? null,
-        startTime,
-        endTime: reply && BigInt(reply.time) > BigInt(startTime) ? reply.time : startTime,
-      };
-    });
+      },
+    ]);
   });
+}
+
+function laterOf(time, startTime) {
+  return BigInt(time) > BigInt(startTime) ? time : startTime;
+}
+
+// A subagent span goes out once, when its reply is read, so it spans the whole
+// run and carries the reply. A conversation that goes fully idle without the
+// reply closes what is still pending at its last step.
+function settleSubagents(pending, steps, input) {
+  const finished = [];
+  for (const step of steps) {
+    const id = step.subagentReply?.conversationId;
+    const subagent = id ? pending[id] : null;
+    if (!subagent || step.index <= subagent.resultIndex) continue;
+    finished.push({ ...subagent, conversationId: id, endTime: laterOf(step.time, subagent.startTime), reply: step.subagentReply.text });
+    delete pending[id];
+  }
+  if (input.hookEventName === "Stop" && input.fullyIdle === true) {
+    const lastTime = steps.at(-1)?.time ?? nowUnixNano();
+    for (const [id, subagent] of Object.entries(pending)) {
+      finished.push({ ...subagent, conversationId: id, endTime: laterOf(lastTime, subagent.startTime), reply: null });
+      delete pending[id];
+    }
+  }
+  return finished;
 }
 
 function linkRefs(command, output, cwd) {
@@ -145,11 +171,14 @@ export function replayTranscript(text, state, input) {
 
   const parsed = parseTranscript(text, state.cursor ?? 0);
   const steps = withToolCallIds(conversationId, parsed.steps);
-  const replies = new Map(
-    steps.filter((step) => step.subagentReply).map((step) => [step.subagentReply.conversationId, step]),
-  );
   const calls = groupCalls(steps, lastModelIndex);
-  for (const call of calls) call.subagents = subagentsOf(conversationId, call, replies);
+  const pending = { ...state.pendingSubagents };
+  for (const call of calls) {
+    for (const [id, subagent] of invokedSubagents(conversationId, call)) pending[id] ??= subagent;
+  }
+  const subagents = settleSubagents(pending, steps, input);
+  const lastErrorIndex = state.lastErrorIndex ?? -1;
+  const errors = steps.filter((step) => step.kind === "error" && step.index > lastErrorIndex);
   const messageCount = numberCalls(calls, state.messageCount ?? 0);
 
   const added = {
@@ -164,6 +193,9 @@ export function replayTranscript(text, state, input) {
     subagent,
     cursor: last ? last.line : (state.cursor ?? 0),
     lastModelIndex: last ? last.index : lastModelIndex,
+    lastErrorIndex: errors.at(-1)?.index ?? lastErrorIndex,
+    pendingSubagents: pending,
+    agyPid: input.agyPid ?? state.agyPid ?? null,
     scannedLine: Math.max(state.scannedLine ?? 0, parsed.nextLine),
     messageCount,
     startedAtNs: state.startedAtNs ?? steps[0]?.time ?? isoToUnixNano(state.startedAt),
@@ -176,6 +208,8 @@ export function replayTranscript(text, state, input) {
     conversationId,
     rootConversationId,
     calls,
+    errors,
+    subagents,
     traceId,
     parentSpanId: subagent ? subagentSpanIdFor(conversationId) : rootSpanIdFor(rootConversationId),
     originUrl: calls.length > 0 && cwd ? getRemoteUrl(cwd) : null,

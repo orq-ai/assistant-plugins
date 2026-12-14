@@ -35,10 +35,13 @@ export async function workerRunning() {
   return Number.isInteger(pid) && processAlive(pid);
 }
 
+let jobSequence = 0;
+
 export async function writeJob(job) {
   const dir = jobsDir();
   await fs.mkdir(dir, { recursive: true });
-  const name = `${String(Date.now()).padStart(15, "0")}-${process.pid}-${Math.random().toString(36).slice(2, 8)}`;
+  const sequence = String(jobSequence++).padStart(4, "0");
+  const name = `${String(Date.now()).padStart(15, "0")}-${process.pid}-${sequence}-${Math.random().toString(36).slice(2, 8)}`;
   const tmp = path.join(dir, `${name}.tmp`);
   await fs.writeFile(tmp, JSON.stringify({ attempts: 0, ...job }), "utf8");
   await fs.rename(tmp, path.join(dir, `${name}.json`));

@@ -155,7 +155,7 @@ async function runJob(job) {
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      await handler(job.input);
+      await handler({ ...job.input, agyPid: job.agyPid ?? null });
       return;
     } catch (err) {
       lastError = err;

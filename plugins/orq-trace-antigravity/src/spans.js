@@ -102,7 +102,7 @@ function usageAttrs(usage) {
   ]);
 }
 
-function threadSpan(context, { spanId, parentSpanId, name, kind, startTimeUnixNano, endTimeUnixNano, attributes, status, events }) {
+function threadSpan(context, { spanId, parentSpanId, name, kind, startTimeUnixNano, endTimeUnixNano, attributes, status }) {
   const span = createSpan({
     traceId: context.traceId,
     spanId,
@@ -113,17 +113,27 @@ function threadSpan(context, { spanId, parentSpanId, name, kind, startTimeUnixNa
     endTimeUnixNano,
     attributes: compact([...attributes, attr("orq.thread_id", context.rootConversationId)]),
   });
-  if (events?.length) span.events = events;
   if (status) span.status = status;
   return span;
 }
 
-function errorEvent(step) {
-  return {
-    timeUnixNano: step.time,
-    name: "exception",
-    attributes: compact([attr("exception.message", toStringValue(deepRedact(step.error)))]),
-  };
+function errorSpan(context, step) {
+  const eventId = `${context.conversationId}:${step.index}`;
+  return threadSpan(context, {
+    spanId: spanIdFor(eventId),
+    parentSpanId: context.parentSpanId,
+    name: "error",
+    kind: 1,
+    startTimeUnixNano: step.time,
+    endTimeUnixNano: step.time,
+    status: errorStatus(step.error || "error"),
+    attributes: [
+      attr("orq.trace.framework.name", FRAMEWORK_NAME),
+      attr("orq.coding_assistant.call", context.subagent ? "subagent" : "main"),
+      attr("gen_ai.agent.id", context.subagent ? context.conversationId : null),
+      attr("orq.conversation.event_id", eventId),
+    ],
+  });
 }
 
 function chatSpan(context, call) {
@@ -140,7 +150,6 @@ function chatSpan(context, call) {
     startTimeUnixNano: model.time,
     endTimeUnixNano: call.endTime,
     status: model.status === "ERROR" ? errorStatus(model.text || "model call failed") : null,
-    events: call.errors.map(errorEvent),
     attributes: [
       attr("orq.span.kind", "llm"),
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
@@ -206,8 +215,8 @@ function subagentSpan(context, subagent) {
   const input = compact([textPartsMessage("user", sanitizeContent(subagent.prompt ?? ""))]);
   const output = compact([textPartsMessage("assistant", sanitizeContent(subagent.reply ?? ""))]);
   return threadSpan(context, {
-    spanId: subagentSpanIdFor(subagent.conversationId),
-    parentSpanId: spanIdFor(subagent.toolCallId),
+    spanId: subagent.spanId,
+    parentSpanId: subagent.parentSpanId,
     name: `subagent.${subagent.typeName || "subagent"}`,
     kind: 1,
     startTimeUnixNano: subagent.startTime,
@@ -226,7 +235,16 @@ function subagentSpan(context, subagent) {
   });
 }
 
-export function buildSpans({ conversationId, rootConversationId, calls, traceId, parentSpanId, originUrl = null }) {
+export function buildSpans({
+  conversationId,
+  rootConversationId,
+  calls,
+  errors,
+  subagents,
+  traceId,
+  parentSpanId,
+  originUrl = null,
+}) {
   const context = {
     traceId,
     conversationId,
@@ -235,11 +253,14 @@ export function buildSpans({ conversationId, rootConversationId, calls, traceId,
     subagent: conversationId !== rootConversationId,
     originUrl,
   };
-  return calls.flatMap((call) => [
-    chatSpan(context, call),
-    ...call.model.toolCalls.map((_, position) => toolSpan(context, call, position)),
-    ...call.subagents.map((subagent) => subagentSpan(context, subagent)),
-  ]);
+  return [
+    ...calls.flatMap((call) => [
+      chatSpan(context, call),
+      ...call.model.toolCalls.map((_, position) => toolSpan(context, call, position)),
+    ]),
+    ...errors.map((step) => errorSpan(context, step)),
+    ...subagents.map((subagent) => subagentSpan(context, subagent)),
+  ];
 }
 
 export function buildRootSpan({ rootConversationId, startTimeNs, cwd, model, totalTurns, totalToolCalls }) {

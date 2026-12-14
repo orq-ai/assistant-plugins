@@ -53,13 +53,20 @@ export function newState(input) {
     conversationId: input.conversationId,
     rootConversationId: rootIdOf(input),
     subagent: isSubagent(input),
+    agyPid: input.agyPid ?? null,
     cursor: 0,
     startedAt: new Date().toISOString(),
   };
 }
 
+async function rememberAgyPid(state, input) {
+  if (input.agyPid == null || state.agyPid === input.agyPid) return;
+  await saveSessionState(input.conversationId, { ...state, agyPid: input.agyPid });
+}
+
 async function startLocked(input) {
-  if (await loadSessionState(input.conversationId)) return;
+  const state = await loadSessionState(input.conversationId);
+  if (state) return rememberAgyPid(state, input);
   const subagent = isSubagent(input);
   if (!subagent) await sendLogRecords([factRecord(input, "startup")]);
   await saveSessionState(input.conversationId, newState(input));
@@ -73,7 +80,9 @@ export async function startConversation(input) {
 async function resumeLocked(input) {
   const state = await loadSessionState(input.conversationId);
   if (!state) return startLocked(input);
-  if (!state.subagent) await sendLogRecords([factRecord(input, "resume")]);
+  const newProcess = state.agyPid != null && input.agyPid != null && state.agyPid !== input.agyPid;
+  await rememberAgyPid(state, input);
+  if (newProcess && !state.subagent) await sendLogRecords([factRecord(input, "resume")]);
 }
 
 export async function resumeConversation(input) {
@@ -82,5 +91,9 @@ export async function resumeConversation(input) {
 }
 
 export async function refreshConversation(input) {
+  await withSessionLock(input.conversationId, async () => {
+    const state = await loadSessionState(input.conversationId);
+    if (state) await rememberAgyPid(state, input);
+  });
   await registerOpenSession(input);
 }
