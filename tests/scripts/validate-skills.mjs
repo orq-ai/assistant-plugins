@@ -14,6 +14,7 @@
 //  12. no hardcoded reasoning-effort value in skill markdown
 //  13. tests/factual/<skill>.csv <-> skills/ (warning only, RES-1076)
 //  14. tests/evals/<skill>/*-fires.yaml <-> skills/ (error for new skills, RES-1076)
+//  15. <!-- requires: … --> capability markers are balanced and name a known capability
 // Errors fail the run; warnings don't. Run from anywhere in the repo.
 
 import { createHash } from "node:crypto";
@@ -645,6 +646,43 @@ for (const name of skillDirs) {
 for (const d of evalDirs)
   if (!skillDirs.includes(d))
     warn(`tests/evals/${d}/ names no skill in skills/`);
+
+// ---------- 15. capability markers ----------
+// Distributions that ship a subset of these skills (synced from a private repo) drop the
+// parts a deployment does not have. A part that needs a capability is marked:
+// `<!-- requires: cap -->` alone on a line opens a block that `<!-- /requires -->`
+// closes; at the end of any other line it gates that line. Outside code fences
+// only. The names are the license ids a 403 reports ("disabled by the deployment
+// license: <id>") where one exists, else a plain feature name. Downstream configs
+// key off these names, so a new one goes in this list on purpose, not by typo.
+const CAPABILITIES = new Set([
+  "managed_agents.agents", "managed_agents.deployments", "managed_agents.skills", "ai_gateway.decisions",
+  "experiments", "knowledge_bases", "memory_stores", "annotations",
+]);
+const REQ_OPEN = /^\s*<!-- requires: ([\w., -]+?) -->\s*$/;
+const REQ_CLOSE = /^\s*<!-- \/requires -->\s*$/;
+const REQ_ANY = /<!-- requires: ([\w., -]+?) -->/;
+for (const f of tracked) {
+  if (!f.startsWith("skills/") || !f.endsWith(".md")) continue;
+  let text;
+  try { text = readFileSync(join(root, f), "utf8"); } catch { continue; }
+  let depth = 0, fence = false;
+  text.split("\n").forEach((line, i) => {
+    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
+    if (fence) return;
+    if (REQ_CLOSE.test(line)) {
+      if (--depth < 0) { err(`${f}:${i + 1}: <!-- /requires --> without an opening marker`); depth = 0; }
+      return;
+    }
+    const m = line.match(REQ_ANY);
+    if (!m) return;
+    for (const cap of m[1].split(",").map((c) => c.trim()).filter(Boolean))
+      if (!CAPABILITIES.has(cap))
+        err(`${f}:${i + 1}: unknown capability '${cap}' in a requires marker — use one of ${[...CAPABILITIES].join(", ")}, or add it to CAPABILITIES`);
+    if (REQ_OPEN.test(line)) depth++;
+  });
+  if (depth > 0) err(`${f}: ${depth} <!-- requires --> block(s) never closed`);
+}
 
 if (errors > 0) {
   console.error(`\nSkill validation failed with ${errors} error(s).`);

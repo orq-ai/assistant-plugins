@@ -119,7 +119,7 @@ Python evals return `bool` (for boolean output type) or a numeric value (for num
 > The last `def` in the code editor is the entry-point. You can define helper functions above it.
 
 - Choose judge model from the Model Garden
-- Evaluators can be used as **guardrails** on deployments (block responses below threshold)
+- Evaluators can be used as **guardrails** on deployments (block responses below threshold) <!-- requires: managed_agents.deployments -->
 - Also supports **function** (`type: "function_eval"` with `function_params.type` — `exact_match`, `contains_any`, `contains_none`, `is_valid_json`, `bert_score`, `bleu_score`, `cosine_similarity`) and **RAGAS** (`type: "ragas"`) evaluator types, both outside this skill's scope; see orq docs and `orq-cli`
 
 ### orq MCP Tools
@@ -269,12 +269,14 @@ Your JSON Evaluation:
 
 8. **If labels are insufficient, set up human labeling:**
 
+   <!-- requires: annotations -->
    **Using orq.ai Annotation Queues (recommended):**
    - Create an annotation queue for the target criterion in the orq.ai platform
    - Configure it to show: input, output, and any relevant context (retrievals, reference)
    - Assign domain experts as reviewers
    - Prefer binary Pass/Fail labels (scales need more calibration data)
    - See: https://docs.orq.ai/docs/administer/annotation-queue
+   <!-- /requires -->
 
    **Using orq.ai Human Review:**
    - Attach human review directly to individual spans in traces

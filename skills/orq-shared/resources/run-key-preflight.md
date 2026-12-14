@@ -14,6 +14,7 @@ The run key is whichever `ORQ_API_KEY` the invocation will see. Resolve it and r
 
 **If no key resolves** (not exported, no `.env`, or `.env` lacks it): **stop and ask the user** — "Which `.env`/path holds `ORQ_API_KEY`, or paste the key to use?" Don't guess a path, fabricate a key, or fall back to the MCP's key.
 
+<!-- requires: managed_agents.agents -->
 ## Check agent existence
 
 ```bash
@@ -42,7 +43,9 @@ with Orq(api_key=os.environ["ORQ_API_KEY"]) as orq:
     agent = orq.agents.retrieve(agent_key="<key>")
     print(agent.status)  # raises if not found; want "live"
 ```
+<!-- /requires -->
 
+<!-- requires: managed_agents.deployments -->
 ## Check deployment existence
 
 Deployments have no single-retrieve endpoint; use [`get_config`](https://docs.orq.ai/reference/deployments/get-config). No additional state check is needed beyond the HTTP status (unlike agents, which require `"status":"live"`) — a 200 means the deployment has a published config and is invokable.
@@ -74,11 +77,12 @@ from orq_ai_sdk import Orq
 with Orq(api_key=os.environ["ORQ_API_KEY"]) as orq:
     orq.deployments.get_config(key="<key>")  # raises if not found
 ```
+<!-- /requires -->
 
 ## On a miss (404 or 204)
 
 - **404** — the key is wrong or scoped to another project. If the MCP shows the target but REST 404s, the run key is in the wrong project — **ask the user for the right key** (or its `.env`/path). Then re-check.
-- **204** (deployments only) — the deployment exists but has no published version (only drafts). The agent cannot proceed without a config. **Stop and ask the user** to publish a version of the deployment, then re-check.
+- **204** (deployments only) — the deployment exists but has no published version (only drafts). The agent cannot proceed without a config. **Stop and ask the user** to publish a version of the deployment, then re-check. <!-- requires: managed_agents.deployments -->
 
 ## HTTP 000 is not a verdict
 
