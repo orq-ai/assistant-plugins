@@ -21,7 +21,7 @@ The CLI and MCP overlap on most read operations but differ in two critical ways:
 - **Trace aggregates and search:** CLI `orq traces aggregate` / `search` with `--from-file` — the only path that supports `group_by`, `compute`, and arbitrary filters.
 - **Span tree (compact):** CLI `orq traces list-spans -j "data[].{...}"` — the projection keeps 83-span traces under 10 KB.
 - **Span detail (projected):** CLI `orq traces get-span -j 'span.summary'` for metadata, `span.attributes.*` for config knobs.
-- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `mcp__orq-workspace__get_span span_id=... mode=full`. `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`); see `orq-cli/SKILL.md`, "Reading a conversation", for span selection, the filter flags and their fixed order. **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full`; for the run as a whole, `agents get-response` (§3.5).
+- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `mcp__orq-workspace__get_span span_id=... mode=full`. `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`); see `orq-cli/resources/traces.md`, "Reading a conversation", for span selection, the filter flags and their fixed order. **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full`; for the run as a whole, `agents get-response` (§3.5).
 - **Related entities:** CLI `orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get` — resolve the IDs from the agent config into full definitions. **`orq tools retrieve` only resolves custom tools.** A built-in tool in `settings.tools[]` (one carrying `action_type`, e.g. `current_date`) returns `HTTP 404 Tool collection not found` for its `id` (CLI 11.4.1, 2026-10-14). Its schema is on any chat-completion span instead: `get-span … -j 'span.attributes.gen_ai.tool.definitions'` (§4).
 
 Each consuming skill states what it is **best for** on top of this; the scope and projection rows above do not change per skill.
@@ -45,7 +45,7 @@ orq traces list-fields -o json     # the queryable fields
 orq traces list-facets -o json     # the facetable subset
 ```
 
-> **Canonical source: `skills/orq-cli/SKILL.md`, "The trace filter contract" onward.** That skill owns the CLI's general query constraints — field discovery, the `end_time desc` sort, the 30-day retention `400`. This file states each as a one-line rule because it is read at call time, and links there for the detail. **Correct them there first**; a rule fixed in one file and missed in the other is exactly the stale guidance §0 is about.
+> **Canonical source: `skills/orq-cli/resources/traces.md`, "The trace filter contract" onward.** That skill owns the CLI's general query constraints — field discovery, the `end_time desc` sort, the 30-day retention `400`. This file states each as a one-line rule because it is read at call time, and links there for the detail. **Correct them there first**; a rule fixed in one file and missed in the other is exactly the stale guidance §0 is about.
 
 **ALWAYS** resolve names from those two commands before building a query body. **NEVER** copy a field name out of this document into a query. When a name you expected is absent, say so and stop — do not fall back to a filter that silently matches nothing.
 
@@ -114,7 +114,7 @@ The same applies to `orq reporting query`: inline `--filters` JSON from PowerShe
 
 **Delete `body.json` when the run is done.**
 
-**`from` / `to` are required in a body file and bounded by 30-day retention** (`skills/orq-cli/SKILL.md`, "Traces expire after 30 days"). A `traces aggregate` body without them returns HTTP 400; only omitted *flags* on `orq reporting query` fall back to seven days (§5.1). **NEVER hard-code a `--from`** — it ages past the boundary and starts erroring. Compute the window at call time, or use the relative form. **In a body file it must be RFC3339**; only the *flag* form accepts `7d` / `now-24h` / `now`, because the CLI sends a `--from-file` body as written (§5.1).
+**`from` / `to` are required in a body file and bounded by 30-day retention** (`skills/orq-cli/resources/traces.md`, "The retention window"). A `traces aggregate` body without them returns HTTP 400; only omitted *flags* on `orq reporting query` fall back to seven days (§5.1). **NEVER hard-code a `--from`** — it ages past the boundary and starts erroring. Compute the window at call time, or use the relative form. **In a body file it must be RFC3339**; only the *flag* form accepts `7d` / `now-24h` / `now`, because the CLI sends a `--from-file` body as written (§5.1).
 
 **`filters[].values` must be an array of STRINGS, even for a numeric field.** `values: [0]` is rejected with `HTTP 400: invalid value for string field values: 0`; `values: ["0"]` is accepted. A field's declared `type: "number"` in `list-fields` does not change this.
 
@@ -128,7 +128,7 @@ The same applies to `orq reporting query`: inline `--filters` JSON from PowerShe
 "sort": [{ "field": "end_time", "order": "desc" }]
 ```
 
-Anything else is a 400 (`skills/orq-cli/SKILL.md`, "Results are unordered, and only one sort exists"). **Without an explicit sort, rows are not time-ordered** — pass it every time. Paginate on `page_token`.
+Anything else is a 400 (`skills/orq-cli/resources/traces.md`, "Only one sort exists"). **Without an explicit sort, rows are not time-ordered** — pass it every time. Paginate on `page_token`.
 
 **JMESPath `length()` over a missing key crashes the CLI:**
 

@@ -371,7 +371,8 @@ listed from `--help` and not called on either version.
 `orq search [query] --type <type>` (12.23.0 and later) finds projects, agents,
 deployments, prompts, datasets, experiments, evaluators, knowledge bases, memory
 stores and skills by a case-insensitive substring of display name, key or
-description. `-o json` gives `{data: [{type, id, key, description, project_id,
+description. It takes one argument, so quote it: more than one unquoted word is a
+usage error. `-o json` gives `{data: [{type, id, key, description, project_id,
 path}], truncated}`. A type named in `incomplete` was not fully scanned (it stops
 after 2,000 items); `--strict` then exits 1.
 

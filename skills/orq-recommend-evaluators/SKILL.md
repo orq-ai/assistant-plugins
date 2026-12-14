@@ -109,7 +109,7 @@ Recommend Evaluators Progress:
 
 ### Phase 1: Resolve the Target and Read Its Config
 
-1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities type=agent`, or without MCP `orq search <words> --type agent -o json`; otherwise take the key. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent`). For a deployment, `orq deployments get-config`.
+1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities type=agent`, or without MCP `orq search "<one word>" --type agent -o json`; otherwise take the key. Use one distinctive word in quotes: the query is a single substring, so several words only match when they sit next to each other. No match: try another word. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent`). For a deployment, `orq deployments get-config`.
 
    **If the retrieve returns 404 or 401,** the key or id is wrong, or `ORQ_API_KEY` belongs to another workspace or project. Stop, show the error, and ask for the right key or workspace. Do not continue without a config: every recommendation cites it.
 
