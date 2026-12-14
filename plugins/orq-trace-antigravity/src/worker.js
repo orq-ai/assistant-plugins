@@ -3,15 +3,59 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pluginDataDir } from "./client.js";
+import { isFactsMode } from "./mode.js";
+import { sendLogRecords, sendSpans } from "./otlp.js";
 import { jobsDir, processAlive, workerLockPath } from "./queue.js";
-import { refreshConversation, resumeConversation, startConversation } from "./session.js";
-import { withSessionLock } from "./state.js";
+import { replayTranscript } from "./replay.js";
+import { newState, refreshConversation, resumeConversation, startConversation } from "./session.js";
+import { loadSessionState, saveSessionState, withSessionLock } from "./state.js";
 
 const MAX_ATTEMPTS = 3;
 const RETRY_DELAY_MS = 500;
 
+async function readTranscript(transcriptPath) {
+  try {
+    return await fs.readFile(transcriptPath, "utf8");
+  } catch (err) {
+    if (err?.code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+async function addToRootTotals(rootConversationId, added) {
+  await withSessionLock(rootConversationId, async () => {
+    const root = await loadSessionState(rootConversationId);
+    if (!root) return;
+    root.totalTurns = (root.totalTurns ?? 0) + added.turns;
+    root.totalToolCalls = (root.totalToolCalls ?? 0) + added.toolCalls;
+    await saveSessionState(rootConversationId, root);
+  });
+}
+
+// The cursor and totals are saved inside the lock, before anything is sent,
+// as in Codex: the send can outlast the lock's stale window, and sendSpans
+// queues what it cannot deliver rather than throwing.
 async function flushConversation(input) {
-  await withSessionLock(input.conversationId, async () => {});
+  if (!input.transcriptPath) return;
+  let batch = null;
+  await withSessionLock(input.conversationId, async () => {
+    const text = await readTranscript(input.transcriptPath);
+    if (text === null) return;
+    const state = (await loadSessionState(input.conversationId)) ?? newState(input);
+    batch = replayTranscript(text, state, input);
+    await saveSessionState(input.conversationId, batch.next);
+  });
+  if (!batch) return;
+
+  const { spans, links, next, added, unknown } = batch;
+  for (const { line, type } of unknown) {
+    await debugLog(`skipped transcript line ${line + 1} of ${input.conversationId}: unknown step type ${type}`);
+  }
+  await sendLogRecords(links);
+  if (!isFactsMode()) await sendSpans(spans);
+  if (next.subagent && (added.turns > 0 || added.toolCalls > 0)) {
+    await addToRootTotals(next.rootConversationId, added);
+  }
 }
 
 const HANDLERS = {

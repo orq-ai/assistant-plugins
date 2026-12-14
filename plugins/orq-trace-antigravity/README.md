@@ -2,7 +2,7 @@
 
 Sends Google Antigravity (`agy`) conversations to orq.ai as coding threads. The thread id is the root conversation id; a subagent's conversation belongs to its parent's thread.
 
-This version records the session layer only: the open-sessions entry, the start fact of a new conversation and the resume fact of a continued one. Transcript spans are not sent yet.
+It records the open-sessions entry, the start fact of a new conversation and the resume fact of a continued one, and replays each conversation's transcript (`transcript_full.jsonl`) into spans: one `chat <model>` span per model step, one `execute_tool <name>` span per tool call, a `subagent.<type>` span under each `invoke_subagent` call with the subagent's own spans beneath it, and the `orq.antigravity.session` root span. Successful `run_command` commits, pushes and `gh pr create` calls are sent as links. `ORQ_TRACE_MODE=facts` sends the facts and links but no spans.
 
 ## Configuration
 
@@ -23,6 +23,6 @@ State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$
 | SessionStart | `start`: registers the open session, sends the start fact of a root conversation |
 | PreInvocation | `resume` when `invocationNum` is 0 and `initialNumSteps` > 1 (resume fact for a known conversation), then `flush` |
 | PostToolUse | `refresh`: refreshes the open-sessions entry |
-| PostInvocation, Stop | `flush` |
+| PostInvocation, Stop | `flush`: sends the transcript steps written since the last flush |
 
 Each hook writes one job file and starts the detached worker if none runs, then prints `{}` and exits 0. A job that fails 3 times is dropped and logged to `debug.log`.

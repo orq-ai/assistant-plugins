@@ -7,7 +7,7 @@ import { loadSessionState, saveSessionState, withSessionLock } from "./state.js"
 const TITLE_MAX_CHARS = 200;
 const USER_REQUEST_TAG = /<\/?USER_REQUEST>/g;
 
-function rootIdOf(input) {
+export function rootIdOf(input) {
   return input.rootConversationId || input.conversationId;
 }
 
@@ -48,7 +48,7 @@ function factRecord(input, source) {
   return startFactRecord(rootIdOf(input), payload, cwdOf(input), null);
 }
 
-function newState(input) {
+export function newState(input) {
   return {
     conversationId: input.conversationId,
     rootConversationId: rootIdOf(input),
