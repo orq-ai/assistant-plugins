@@ -236,4 +236,7 @@ if (errors.length) {
   if (check) console.error(`Regenerate with: node tests/scripts/build-directory-plugin.mjs && git add ${OUT}`);
   process.exit(1);
 }
-console.log(`${check ? "ok" : "wrote"} ${OUT}: ${count} files, ${(textBytes / 1024).toFixed(1)} KiB of text`);
+console.log(
+  `${check ? "ok" : "wrote"} ${OUT}: ${count} files, ${(textBytes / 1024).toFixed(1)} KiB of text ` +
+    `(${((MAX_TEXT_BYTES - textBytes) / 1024).toFixed(1)} KiB and ${MAX_FILES - count} files left)`,
+);
