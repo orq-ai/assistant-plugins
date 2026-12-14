@@ -5,6 +5,14 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.6.0] - 2026-12-14
+
+### Changed
+
+- `orq-shared`: `resources/trace-queries.md` gains §9, the MCP tool and HTTP route for each CLI read (`list-fields`, `search`, `aggregate`, `list-spans`, `get-span`, `conversation`, reporting and telemetry, `agents retrieve`). It also covers what the CLI hid: search rows repeat a trace per span, and the MCP server is rate-limited. The skills can now read traces where the `orq` CLI is not installed.
+- Parts that need a capability a gateway-only deployment does not have are marked with `<!-- requires: <capability> -->` (renders as nothing): managed agents, deployments, window decisions, experiments and annotation queues, in `orq-analyze-traces`, `orq-quickstart`, `orq-instrumentation-health`, `orq-build-evaluator` and `orq-shared` (`trace-queries.md`, `run-key-preflight.md`). `validate-skills.mjs` check 15 keeps the markers balanced and their names known.
+- `orq-quickstart`, `orq-analyze-traces`, `orq-trace-format`, `orq-build-evaluator`: handoffs that were written as prose are now one line each (a bullet that opens with the skill, or points to it with `→`). Nothing changes for orq users. A distribution that ships only some of these skills can now drop a handoff to a skill it does not ship without rewriting the paragraph around it.
+
 ## [6.5.4] - 2026-12-14
 
 ### Fixed

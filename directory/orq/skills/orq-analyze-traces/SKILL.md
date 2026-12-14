@@ -82,7 +82,7 @@ Agent Analysis Progress:
 - The user confirmed the final failure modes (`taxonomy_confirmed: true`, and the body says what they changed or "no changes"), or the artifact says `false` because no one could be asked
 - Every random pick was read and labelled, and every `read_rate` comes from `read-rates`
 - Taxonomy stable across 2+ coding rounds (no new categories emerging)
-- With decisions available: `agreement` and `rates` both ran (or `decisions` says which step was skipped and that the user agreed), every mode's agreement was shown to the user, every cleared mode has `rate_basis: window_flags`, every mode the window pass ran on has its `flagged` list, and the flag-rate caveat was stated; otherwise `decisions` says why not
+- With decisions available: `agreement` and `rates` both ran (or `decisions` says which step was skipped and that the user agreed), every mode's agreement was shown to the user, every cleared mode has `rate_basis: window_flags`, every mode the window pass ran on has its `flagged` list, and the flag-rate caveat was stated; otherwise `decisions` says why not <!-- requires: ai_gateway.decisions -->
 - `error-analysis-<key>-<timestamp>.md` written, its front matter parses, and its lead table alone is enough to decide what to do first
 
 **Companion skills:**
@@ -113,12 +113,12 @@ Three distinct branches:
 
 ## Target modes
 
-The target is **optional**. Three modes, and the config read degrades across them:
+The target is **optional**, and the config read degrades by mode:
 
 | Mode | Config read | Config write | Behaviour |
 |---|---|---|---|
-| **orq agent** (key or id given) | `mcp__orq-workspace__get_agent key=<key>` (primary, workspace-scoped) or `orq agents retrieve <key> -o json` (fallback, project-scoped — 404s if agent is in another project) | `orq agents update` (in `orq-improve-agent`) | Full loop. |
-| **orq deployment** | `mcp__orq-workspace__get_deployment key=<key>` (primary, workspace-scoped) or `orq deployments get-config` (fallback, project-scoped — 404s if the deployment is in another project) | prompt versions via HTTP only | Analysis is full; config fixes are recommended in prose. |
+| **orq agent** (key or id given) | `mcp__orq-workspace__get_agent key=<key>` (primary, workspace-scoped) or `orq agents retrieve <key> -o json` (fallback, project-scoped — 404s if agent is in another project) | `orq agents update` (in `orq-improve-agent`) | Full loop. | <!-- requires: managed_agents.agents -->
+| **orq deployment** | `mcp__orq-workspace__get_deployment key=<key>` (primary, workspace-scoped) or `orq deployments get-config` (fallback, project-scoped — 404s if the deployment is in another project) | prompt versions via HTTP only | Analysis is full; config fixes are recommended in prose. | <!-- requires: managed_agents.deployments -->
 | **local / no orq entity** | **ask the user** | none | Full analysis; fixes are handed back as a diff to apply by hand. |
 
 **In local mode, ask for the config — do not give up.** A local agent still has a temperature, a `max_tokens` and a tool list; they live in the user's code rather than in orq. Ask the user to paste them or point at a config file. The declared-vs-observed comparisons then work normally.
@@ -146,20 +146,21 @@ There are no flags, no thresholds and no pass/fail per check. A 12% truncation r
 
 ## Window decisions (`scripts/decide.py`)
 
-Reading finds the failure modes. It cannot look at every trace in a window of thousands, and that is where the failures you never read are. A decision model can: it answers typed yes/no or choice questions about one trace, several questions in one call. Cost depends on the trace length and model. `scripts/decide.py` runs one call per trace over the whole window. **The point is to surface failing traces to fix, not a precise percentage.** Discovery stays with you: a decision model answers the questions it is given and cannot name a failure nobody asked about.
+Reading finds the failure modes. It cannot look at every trace in a window of thousands, and that is where the failures you never read are. A decision model can: it answers typed yes/no or choice questions about one trace, several questions in one call. Cost depends on the trace length and model. `scripts/decide.py` runs one call per trace over the whole window. **The point is to surface failing traces to fix, not a precise percentage.** Discovery stays with you: a decision model answers the questions it is given and cannot name a failure nobody asked about. <!-- requires: ai_gateway.decisions -->
 
 **Run it with uv from the working directory**, as `uv run <this skill's directory>/scripts/decide.py …`. It keeps everything under `./decide-runs/` (`--run-dir` moves it): one cache per API host, questions (including thresholds) and model pair. A rewritten question or switched model starts a fresh cache. Each `label` records the active window before sending calls; `pick` and `rates` use only those ids, while calibration and overlapping windows can reuse readable answers for the same trace. To report an earlier window again, re-run its `label` command; cached successes make no paid calls. Missing population metadata stops reporting rather than treating cached rows as the whole window. It needs `ORQ_API_KEY`; `ORQ_API_BASE_URL` overrides the host. A project key cannot see router traffic sent with no project (`trace-queries.md` §0), so on such a target `estimate` counts 0: use a workspace-wide key.
 
 | Subcommand | Does | When |
 |---|---|---|
-| `probe` | one tiny call per model; requires a readable answer and exits 1 if one is unavailable ("rate limited" is not unavailable) | Once, before Phase 1 |
-| `estimate --search-body body.json [--questions q.json]` | counts the window, sizes a sample of conversations, projects the cost | Before every `label` |
-| `label --search-body body.json --questions q.json --budget-usd <approved>` | one call per trace; stops starting calls at the budget; resumable (re-run the same command). `--trace-ids <file>` (one full id per line) labels a list instead | Phase 1, Phase 4 |
-| `pick --questions sel.json` | flagged traces plus a random slice to read; writes `decide-runs/picks/{flagged,random}_ids.txt` | Phase 1 |
-| `agreement --questions q.json --agent-labels coded.json` | per mode: recall, precision, kappa, by route and for the random picks; `clears: yes` or why not | Phase 4 |
+| `probe` | one tiny call per model; requires a readable answer and exits 1 if one is unavailable ("rate limited" is not unavailable) | Once, before Phase 1 | <!-- requires: ai_gateway.decisions -->
+| `estimate --search-body body.json [--questions q.json]` | counts the window, sizes a sample of conversations, projects the cost | Before every `label` | <!-- requires: ai_gateway.decisions -->
+| `label --search-body body.json --questions q.json --budget-usd <approved>` | one call per trace; stops starting calls at the budget; resumable (re-run the same command). `--trace-ids <file>` (one full id per line) labels a list instead | Phase 1, Phase 4 | <!-- requires: ai_gateway.decisions -->
+| `pick --questions sel.json` | flagged traces plus a random slice to read; writes `decide-runs/picks/{flagged,random}_ids.txt` | Phase 1 | <!-- requires: ai_gateway.decisions -->
+| `agreement --questions q.json --agent-labels coded.json` | per mode: recall, precision, kappa, by route and for the random picks; `clears: yes` or why not | Phase 4 | <!-- requires: ai_gateway.decisions -->
 | `read-rates --agent-labels coded.json [--random-ids random_ids.txt]` | offline, no API call: per mode `read_count`, `random_count`, `read_rate` and `read_rate_upper`, ready to copy into the artifact. Reads `decide-runs/picks/random_ids.txt` unless `--random-ids` is given; refuses when a random pick has no label | Phase 4, with or without decisions |
-| `rates --questions q.json --read-ids read_ids.txt` | per mode: count, flag rate with a 95% interval, by route, and the newest 50 flagged traces nobody read; what could not be labelled, and why | Phase 4 |
+| `rates --questions q.json --read-ids read_ids.txt` | per mode: count, flag rate with a 95% interval, by route, and the newest 50 flagged traces nobody read; what could not be labelled, and why | Phase 4 | <!-- requires: ai_gateway.decisions -->
 
+<!-- requires: ai_gateway.decisions -->
 `--search-body` is the `traces search` body you build for Phase 1 (`trace-queries.md` §1): RFC3339 `from`/`to` and the target in `filters`. Pass the same `--short-model` / `--long-model` to every command of a pass, or none.
 
 Contract sources, model ids and response fields: [`decisions-contract.md`](resources/decisions-contract.md). `probe` checks the configured deployment before a paid pass.
@@ -171,6 +172,7 @@ Contract sources, model ids and response fields: [`decisions-contract.md`](resou
 **Spend gate.** A run labels the window twice: the Phase 1 selection pass and the Phase 4 window pass, plus the read traces once for calibration. Before the first `label`, run `estimate` and ask the user with `AskUserQuestion`, showing the trace count, the projected cost of both window passes, and where the traces go: whole conversations are sent to typesafe (Jev) and, for long traces, to OpenAI (Luna) through the orq router. Pass the approved amount as `--budget-usd`; this allowance is per invocation, with cached successes skipped. The cap is approximate: each call reserves estimated input cost before it starts and settles to the reported bill. Token estimation, retries, output charges and calls already in flight can exceed the approved amount. Missing or invalid costs and ambiguous failures retain the input estimate (`cost_estimated: true` on the row, one warning per run). The first refused reservation stops the whole pass, including cheaper traces behind it; queued traces do not fetch conversations once the budget is exhausted. An overflow whose long-model retry cannot fit keeps an error row for the attempted short call. If a pass stops at the budget, say so and ask before re-running it with more. Over 5,000 traces `label` and `estimate` refuse unless `--max-traces` is given: ask the user whether to label only the newest N, and if so report the window as those traces.
 
 **What a window rate is.** It is the share of labelled traces the model flagged, not a corrected failure rate. Calibration measured how often the model misses or over-flags on the traces you read, and the interval covers only sampling spread, not those errors. `window_flags.interval` is a two-sided 95% Wilson interval; a read-based rate instead carries a one-sided 95% upper bound (`read_rate_upper`), exact for the small counts of a read sample. Name which one you quote. Say both when you report it. Lead with what it is for: the flagged traces you had not read.
+<!-- /requires -->
 
 **Count deterministic modes exactly too.** When a mode has a deterministic signature (a text marker in the output, an HTTP status code, a terminal reason), also count it with a trace search over the window and report the exact count beside the flag rate. The exact count gives an independent check on what the model missed. Keep such modes in the calibrated questions file: removing a question changes the instrument, and several questions share one request rather than a separate charge per mode.
 
@@ -217,6 +219,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
    **Keep the random picks in `random_ids.txt`**, one full trace id per line. They are the only picks Phase 4 counts rates from, so read and label every one of them: `read-rates` refuses to run otherwise, because the picks that get skipped (the longest, the broken) are the likeliest failures. `pick` draws them first, uniformly from the whole window, and writes `decide-runs/picks/random_ids.txt`; without decisions, draw them uniformly from the `traces search` results and write the file yourself. A pick you truly cannot read leaves the file, and the artifact body says which one and why. A zero count below the size you chose says little, which is why every count carries its upper bound.
 
+   <!-- requires: ai_gateway.decisions -->
    **With decisions available, the failure-driven share comes from a selection pass over the whole window**, not from status filters alone. Status filters find loud failures; a wrong answer with `status=ok` needs someone to read the conversation, and a selection pass reads all of them.
 
    1. Failure-driven picks start with the free signals Phase 0 already swept: `status: error`, `max_iterations`, `max_time`, `finish_reasons: length`, guardrail triggers.
@@ -224,6 +227,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
    3. `pick --questions sel.json --flagged <n> --random <m>` draws the flagged picks at random from the flagged traces. The random half is drawn uniformly from every other trace in the window, including the ones the model could not label or never reached before the budget ran out, so silent failures the question misses, and the longest traces, still reach you.
 
    The selection question only decides what you read first. It is not a failure mode and never appears in the artifact as one.
+   <!-- /requires -->
 
 8. **Ensure trace completeness.** For each trace you need the original input, the final output, all intermediate steps (LLM calls, tool calls with args and responses, retrieved documents, reasoning), and the metadata (latency, tokens, model, cost).
 
@@ -274,7 +278,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
     Apply the answers before Phase 4 and before writing `modes.json`, then set `taxonomy_confirmed: true` and note in the artifact body what the user changed (or "no changes"). If the step 16 re-read later changes any mode, ask again before writing the artifact: the flag describes the modes the user saw. When you cannot ask (a non-interactive run, or the user skips the question), keep your taxonomy and write `taxonomy_confirmed: false`; `orq-recommend-evaluators` and `orq-improve-agent` warn on it.
 
-    **With decisions available, turn the taxonomy into a questions file (`modes.json`).** Because the modes are non-overlapping, the natural form is one `choice` question whose `criteria` are the modes plus `none`, each described by its Fail definition. Use one `noul` question per mode instead when a mode is easier to ask on its own, and expect `rates` to report traces flagged for more than one mode. Keys and labels are the mode slugs you will use in the artifact.
+    **With decisions available, turn the taxonomy into a questions file (`modes.json`).** Because the modes are non-overlapping, the natural form is one `choice` question whose `criteria` are the modes plus `none`, each described by its Fail definition. Use one `noul` question per mode instead when a mode is easier to ask on its own, and expect `rates` to report traces flagged for more than one mode. Keys and labels are the mode slugs you will use in the artifact. <!-- requires: ai_gateway.decisions -->
 
 ### Phase 4: Quantify, Locate, and Classify
 
@@ -282,6 +286,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
     **Then compute rates from the random picks only:** `uv run <this skill's directory>/scripts/decide.py read-rates --agent-labels coded.json` (add `--random-ids random_ids.txt` when `pick` did not write it). Per mode it gives `read_count` (all traces read: what you found), `random_count` and `read_rate` (random picks only: how common it is), and `read_rate_upper`, the 95% one-sided upper bound on the rate. Report every count with it: "0 of 40 random, up to 7.2%", "1 of 40 random (2.5%), up to 11.3%". Because modes are non-overlapping, the `read_count`s sum to `failed` and the `random_count`s to `random_failed`. A mode found only in failure-driven or outlier picks has a `read_rate` of 0 and a wide bound: it is real, its prevalence is unmeasured.
 
+    <!-- requires: ai_gateway.decisions -->
     **Then, with decisions available, find each mode across the whole window.**
 
     1. **Calibrate on what you read.** Use the `coded.json` from above; its slugs must match `modes.json` exactly. Write its keys one per line to `read_ids.txt`. Run `label --trace-ids read_ids.txt --questions modes.json --budget-usd <small>`, then `agreement --questions modes.json --agent-labels coded.json`. This is a separate paid pass, but only over the traces read. Fix anything listed under `unknown_agent_labels` first.
@@ -290,6 +295,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     4. **Label the window with the same `modes.json` that was calibrated, even when no mode cleared.** Clearing decides which rate you report, not whether the pass runs: an uncleared mode still yields `flagged_not_read`, which is what the pass is for. A trimmed questions file would be a different instrument from the one the agreement measured, and it saves nothing, because all questions share one call. The traces from step 1 are already done. `estimate --questions modes.json`, ask the user, `label --search-body body.json --questions modes.json --budget-usd <approved>`, then `rates --questions modes.json --read-ids read_ids.txt`. For each cleared mode, report the count and flag rate with its interval and caveat (above), the route split, what could not be labelled, and **the flagged traces you have not read**: they are the reason for the pass. For an uncleared mode, report only its flagged traces as a reading list, never its flag rate. Open a few of them; a flagged trace that shows a failure no mode covers is a new mode for Phase 6.
 
     The read-based rate stays alongside: it is what the agreement was measured on, and the only rate for modes that did not clear.
+    <!-- /requires -->
 
 17. **On a multi-step agent, record `where` on each failure mode** — the state where the first failure occurred, and the state it followed:
 
@@ -424,7 +430,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     | `code` | Report it; out of platform scope |
     | *no data to work with* | `orq-generate-synthetic-dataset` |
 
-    **Always close by recommending `orq-run-experiment`**, against a dataset built from this file's `evidence` + `passing` ids.
+    - **Always close by recommending an experiment** → `orq-run-experiment`, against a dataset built from this file's `evidence` + `passing` ids.
 
     > **A mode whose only evidence is `eval_*` is not actionable.** If no trace you read and coded backs it, route it to `orq-evaluator-alignment` and re-run the analysis. An unaligned judge cannot distinguish "the agent got worse" from "the judge drifted", and acting on it changes the agent to satisfy the judge.
 

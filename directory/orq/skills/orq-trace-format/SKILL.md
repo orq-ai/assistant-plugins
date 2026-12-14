@@ -82,4 +82,4 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 - **`https://my.orq.ai/v2/traces/<trace-id>/v3spans` is an authenticated JSON API endpoint**, not a Studio page. Never hand it to a person as a link.
 - **Library code on a request path should not shell out to the CLI.** Pass the workspace key and host in as configuration.
 
-For CLI authentication or workspace ambiguity, use the `orq-cli` skill.
+- **CLI authentication or workspace ambiguity** → the `orq-cli` skill.
