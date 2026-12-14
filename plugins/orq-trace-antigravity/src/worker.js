@@ -3,7 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { pluginDataDir } from "./client.js";
-import { jobsDir, workerLockPath } from "./queue.js";
+import { jobsDir, processAlive, workerLockPath } from "./queue.js";
 import { refreshConversation, resumeConversation, startConversation } from "./session.js";
 import { withSessionLock } from "./state.js";
 
@@ -32,36 +32,64 @@ async function debugLog(line) {
   } catch {}
 }
 
-function processAlive(pid) {
+const LOCK_STALE_MS = 5000;
+
+async function lockHolder(lock) {
+  const pid = Number.parseInt(await fs.readFile(lock, "utf8").catch(() => ""), 10);
+  return Number.isInteger(pid) ? pid : null;
+}
+
+// The lock is hard-linked from a file that already holds the pid, so it never
+// exists empty. A lock is broken only when its holder is dead and it is old;
+// it is moved aside first, and put back if it turns out to be a live one.
+async function breakStaleLock(lock) {
+  const holder = await lockHolder(lock);
+  const stat = await fs.stat(lock).catch(() => null);
+  if (!stat || (holder !== null && processAlive(holder))) return;
+  if (Date.now() - stat.mtimeMs < LOCK_STALE_MS) return;
+  const aside = `${lock}.stale-${process.pid}`;
   try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    return err?.code === "EPERM";
+    await fs.rename(lock, aside);
+  } catch {
+    return;
   }
+  const moved = await lockHolder(aside);
+  if (moved !== null && processAlive(moved)) await fs.link(aside, lock).catch(() => {});
+  await fs.unlink(aside).catch(() => {});
 }
 
 async function acquireLock() {
   const lock = workerLockPath();
   await fs.mkdir(path.dirname(lock), { recursive: true });
-  for (let attempt = 0; attempt < 2; attempt++) {
-    try {
-      const fh = await fs.open(lock, "wx");
-      await fh.writeFile(String(process.pid));
-      await fh.close();
-      return true;
-    } catch (err) {
-      if (err?.code !== "EEXIST") return false;
-      const pid = Number.parseInt(await fs.readFile(lock, "utf8").catch(() => ""), 10);
-      if (Number.isInteger(pid) && processAlive(pid)) return false;
-      await fs.unlink(lock).catch(() => {});
+  const tmp = `${lock}.${process.pid}.tmp`;
+  await fs.writeFile(tmp, String(process.pid), "utf8");
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        await fs.link(tmp, lock);
+        return true;
+      } catch (err) {
+        if (err?.code !== "EEXIST") return false;
+        await breakStaleLock(lock);
+      }
     }
+    return false;
+  } finally {
+    await fs.unlink(tmp).catch(() => {});
   }
-  return false;
 }
 
 async function releaseLock() {
   await fs.unlink(workerLockPath()).catch(() => {});
+}
+
+async function recoverOrphanClaims() {
+  const names = await fs.readdir(jobsDir()).catch(() => []);
+  for (const name of names) {
+    const match = /^(.*)\.claim-(\d+)$/.exec(name);
+    if (!match || processAlive(Number(match[2]))) continue;
+    await fs.rename(path.join(jobsDir(), name), path.join(jobsDir(), `${match[1]}.json`)).catch(() => {});
+  }
 }
 
 async function pendingJobs() {
@@ -95,17 +123,30 @@ async function runJob(job) {
   );
 }
 
+async function claimJob(name) {
+  const file = path.join(jobsDir(), name);
+  const claimed = `${file.slice(0, -".json".length)}.claim-${process.pid}`;
+  try {
+    await fs.rename(file, claimed);
+    return claimed;
+  } catch {
+    return null;
+  }
+}
+
 async function drain() {
+  await recoverOrphanClaims();
   for (let names = await pendingJobs(); names.length > 0; names = await pendingJobs()) {
     for (const name of names) {
-      const file = path.join(jobsDir(), name);
-      const job = await readJob(file);
+      const claimed = await claimJob(name);
+      if (!claimed) continue;
+      const job = await readJob(claimed);
       if (job) {
         await runJob(job).catch((err) => debugLog(`job ${name} failed: ${err?.message || err}`));
       } else {
         await debugLog(`discarded unreadable job ${name}`);
       }
-      await fs.unlink(file).catch(() => {});
+      await fs.unlink(claimed).catch(() => {});
     }
   }
 }

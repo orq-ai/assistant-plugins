@@ -15,7 +15,7 @@ export function workerLockPath() {
   return path.join(pluginDataDir(), "worker.lock");
 }
 
-function processAlive(pid) {
+export function processAlive(pid) {
   try {
     process.kill(pid, 0);
     return true;
