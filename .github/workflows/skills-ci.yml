@@ -57,6 +57,8 @@ jobs:
           fi
       - name: Validate skills (frontmatter, lock invariants + hash freshness, version sync, content patterns)
         run: node tests/scripts/validate-skills.mjs
+      - name: Claude plugin directory build (directory/orq/) is current and within limits
+        run: node tests/scripts/build-directory-plugin.mjs --check
       - name: Model and agent invocations use general Responses
         run: node tests/scripts/validate-agent-invocations.mjs
       - name: CHANGELOG has an entry for the manifest version

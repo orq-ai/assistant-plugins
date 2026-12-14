@@ -906,6 +906,10 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - `skills/orq-cli/resources/command-map.md`
 - `skills/orq-cli/resources/coding-agents.md`
 - `skills/orq-cli/resources/install.md`
+- `skills/orq-cli/resources/auth-and-workspaces.md`
+- `skills/orq-cli/resources/output-and-writes.md`
+- `skills/orq-cli/resources/traces.md`
+- `skills/orq-cli/resources/troubleshooting.md`
 - `skills/orq-simulate-agent/resources/simulation-loop.md`
 - `skills/orq-manage-skills/SKILL.md`
 - `skills/orq-manage-skills/resources/authoring-guide.md`
