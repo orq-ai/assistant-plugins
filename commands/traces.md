@@ -1,8 +1,8 @@
 ---
 name: traces
 description: Query and summarize traces with filters — debugging entry point before orq-analyze-traces
-argument-hint: "[--deployment <name>] [--last <duration>] [--limit <n>]"
-allowed-tools: AskUserQuestion, Bash(orq auth whoami:*), mcp__orq-workspace__list_traces
+argument-hint: "[--deployment <key>] [--last <duration>] [--limit <n>]"
+allowed-tools: AskUserQuestion, Bash(orq auth whoami:*), mcp__orq-workspace__list_traces, mcp__orq-workspace__query_analytics
 ---
 
 # Traces
@@ -15,13 +15,18 @@ Query production traces from the orq.ai platform and display a summary. Use this
 
 Extract filters from `$ARGUMENTS`. All are optional:
 
-- `--deployment <name>` — filter by deployment name or key
+- `--deployment <key>` — filter by deployment key (exact match)
 - `--last <duration>` — time window: `1h`, `6h`, `24h`, `7d`, `30d` (default: `24h`)
 - `--limit <n>` — max traces to return (default: `20`)
 
 If `$ARGUMENTS` is empty, use defaults (last 24h, limit 20, no filters).
 
-If the user provides plain text instead of flags (e.g., `/orq:traces errors from today`), interpret the intent and map to the appropriate filters. `list_traces` has no status filter: for a request like "errors", fetch traces for the time window and pick out the failed ones from the results.
+If the user provides plain text instead of flags (e.g., `/orq:traces errors from today`), interpret the intent and map to the appropriate filters. `list_traces` has no status filter, so for a request like "errors":
+
+1. Call `query_analytics` with `metric: "errors"`, the time window as `time_range` and `limit: 100`. `total_errors` is the exact count; use it in the summary. It covers the whole workspace: there is no deployment filter, so say so when the user asked for one.
+2. Find the newest hours with errors. Rows are per hour, or per day for windows over 48 hours. For a day, call it again with that day and `granularity: "1h"`.
+3. Call `list_traces` with `limit: 50` for those hours only, newest first, at most 5 calls in total. Failed traces have `attributes.otel.status_code` set to `ERROR`.
+4. Show up to 10 failed traces. Some counted errors have no failed trace in the list. If you found fewer than 10 after 5 calls, stop, show what you have and say so.
 
 ### 2. Map arguments to parameters
 
@@ -36,7 +41,7 @@ Pass only the parameters the user asked for. Other filters (`type`, `project_id`
 
 ### 3. Fetch traces
 
-Call the `list_traces` MCP tool with the parameters from step 2. Results come back newest first; if the response has a `cursor` and more traces are needed, pass it to fetch the next page.
+Call the `list_traces` MCP tool with the parameters from step 2. Results come back newest first; if `has_more` is true and more traces are needed, pass the returned `next_cursor` as `cursor` to fetch the next page.
 
 ### 4. Display the summary
 
@@ -49,6 +54,8 @@ Present traces in a scannable format, not raw JSON.
 
 Traces (last 24h): 47 total — 41 success, 4 error, 2 timeout
 ```
+
+`list_traces` returns no total. When `has_more` is true, word the overview as "of the N fetched" instead of "N total".
 
 Then add: `View and filter traces at **[Traces → my.orq.ai](https://my.orq.ai/)**.`
 
