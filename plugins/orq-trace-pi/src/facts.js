@@ -33,7 +33,30 @@ function resumeAttributes(payload) {
   ]);
 }
 
-export function startFactRecord(sessionId, payload, cwd) {
+// The coding subscription the agent is signed in with, as read by the plugin
+// from the agent itself. orq records it for the session's owner whichever way
+// the session bills. Windows are optional usage limits (used percent, reset
+// time in epoch seconds, window length in minutes).
+export function subscriptionAttributes(subscription) {
+  if (!subscription?.provider || !subscription.accountRef || !subscription.plan) return [];
+  const prefix = "orq.session.subscription.";
+  return compact([
+    attr(`${prefix}provider`, subscription.provider),
+    attr(`${prefix}product`, subscription.product),
+    attr(`${prefix}account_ref`, subscription.accountRef),
+    attr(`${prefix}plan`, subscription.plan),
+    attr(`${prefix}plan_tier`, subscription.planTier),
+    ...(subscription.windows ?? []).flatMap((window) => [
+      doubleAttr(`${prefix}window.${window.id}.used_percent`, window.usedPercent),
+      Number.isInteger(window.resetsAt) ? attr(`${prefix}window.${window.id}.resets_at`, window.resetsAt) : null,
+      Number.isInteger(window.windowMinutes)
+        ? attr(`${prefix}window.${window.id}.window_minutes`, window.windowMinutes)
+        : null,
+    ]),
+  ]);
+}
+
+export function startFactRecord(sessionId, payload, cwd, subscription = null) {
   return createLogRecord({
     eventName: SESSION_FACT_EVENT,
     attributes: compact([
@@ -45,6 +68,7 @@ export function startFactRecord(sessionId, payload, cwd) {
       attr("orq.session.permission_mode", payload.permission_mode),
       ...resumeAttributes(payload),
       ...vcsAttributes(cwd, { withRevision: true }),
+      ...subscriptionAttributes(subscription),
     ]),
   });
 }
