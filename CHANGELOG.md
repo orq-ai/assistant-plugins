@@ -5,13 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.5.2] - 2026-12-11
+## [6.5.3] - 2026-12-14
 
 ### Changed
 
 - `directory/orq/` (the Claude plugin directory build) now carries `orq-improve-agent` and `orq-generate-synthetic-dataset`, the skills the others hand off to most, and drops `orq-simulate-agent`, which needs the evaluatorq Python package. It has 13 skills. Each shipped skill and command ends with a "Skills not in this install" note naming the left-out skills it refers to, so Claude tells the user instead of looking for a skill that is not there.
 - `orq-quickstart`: a row for the Claude plugin directory install, which needs only the `/mcp` (or Cowork **Connectors**) sign-in.
 - `orq-analyze-traces`: when `scripts/decide.py` is missing, skip window decisions and count random picks by hand.
+
+## [6.5.2] - 2026-12-14
+
+### Changed
+
+- `orq-cli`: finding an entity by name now points to `orq search <query> --type <type>` (CLI 12.23.0 and later) as well as the MCP `search_entities`. The skill said the CLI had no way to do it. The command map describes `orq search` and its JSON output, and says `orq evals all` becomes `orq evals list` in 12.24.0, with `all` kept as an alias.
+- `orq-review-agent` and `orq-recommend-evaluators`: without the MCP, they find an agent by name with `orq search "<one word>" --type agent` instead of listing every agent. The query is one quoted word, because `orq search` takes a single argument and matches it as one substring.
 
 ## [6.5.1] - 2026-12-10
 
