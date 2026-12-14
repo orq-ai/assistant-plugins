@@ -10,6 +10,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 - Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support. (RES-2087)
 
+## [6.5.4] - 2026-12-14
+
+### Fixed
+
+- `/orq:traces`: the command no longer names `list_registry_keys` and `list_registry_values`, which the orq MCP server does not have, in its body or `allowed-tools`. Steps 2 and 3 now pass `list_traces`'s named parameters (`entity_key`, `start_time_after`, `limit`, `model`) instead of a `filter` / `sort_by` string the tool does not accept, and the unsupported `--status` flag is gone (RES-2080). A request for errors now takes the exact count from `query_analytics` and lists only the hours that had errors, and the overview says "of the N fetched" when there are more pages.
+
 ## [6.5.2] - 2026-12-14
 
 ### Changed
