@@ -4,7 +4,7 @@ import { attr, compact, nowUnixNano, toStringValue, truncateBytes } from "./comm
 import { getGitBranch, getGitCommit, getRepoRelativeCwd } from "./git.js";
 import { boundMessages, textPartsMessage, toolResponsePartsMessage } from "./messages.js";
 import { createSpan } from "./otlp.js";
-import { deepRedact, sanitizeContent } from "./redact.js";
+import { sanitizeContent } from "./redact.js";
 
 const ROOT_SPAN_NAME = "orq.antigravity.session";
 const FRAMEWORK_NAME = "antigravity";
@@ -60,8 +60,12 @@ function capToolPayload(value) {
 function errorStatus(message) {
   return {
     code: STATUS_CODE_ERROR,
-    message: truncateBytes(toStringValue(deepRedact(message)), STATUS_MESSAGE_MAX_BYTES),
+    message: truncateBytes(message, STATUS_MESSAGE_MAX_BYTES),
   };
+}
+
+function contentErrorStatus(content) {
+  return errorStatus(toStringValue(sanitizeContent(content)));
 }
 
 export function inputMessages(steps) {
@@ -126,7 +130,7 @@ function errorSpan(context, step) {
     kind: 1,
     startTimeUnixNano: step.time,
     endTimeUnixNano: step.time,
-    status: errorStatus(step.error || "error"),
+    status: contentErrorStatus(step.error || "error"),
     attributes: [
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
       attr("orq.coding_assistant.call", context.subagent ? "subagent" : "main"),
@@ -149,7 +153,7 @@ function chatSpan(context, call) {
     kind: 3,
     startTimeUnixNano: model.time,
     endTimeUnixNano: call.endTime,
-    status: model.status === "ERROR" ? errorStatus(model.text || "model call failed") : null,
+    status: model.status === "ERROR" ? errorStatus("model call failed") : null,
     attributes: [
       attr("orq.span.kind", "llm"),
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
@@ -177,7 +181,7 @@ function chatSpan(context, call) {
 
 function toolErrorStatus(result) {
   if (!result) return null;
-  if (result.status === "ERROR") return errorStatus(result.error || "tool call failed");
+  if (result.status === "ERROR") return contentErrorStatus(result.error || "tool call failed");
   if (result.exitCode !== null && result.exitCode !== 0) return errorStatus(`exit code ${result.exitCode}`);
   return null;
 }
