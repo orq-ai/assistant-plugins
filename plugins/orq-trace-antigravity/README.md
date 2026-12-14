@@ -6,9 +6,9 @@ It records the open-sessions entry, the start fact of a new conversation and the
 
 ## Configuration
 
-Install the plugin with `agy plugin install`, which copies it to `~/.gemini/config/plugins/orq-trace-antigravity/`.
+Install with `orq connect antigravity capture`, which copies the plugin to `~/.gemini/config/plugins/orq-trace-antigravity/` and writes `orq.json` there. Or run `agy plugin install <dir>` with `ORQ_API_KEY` set in the environment.
 
-The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without that pair, from `orq.json` in the plugin directory (`{"apiKey": "...", "endpoint": "..."}`, mode 0600); without the file, `ORQ_API_KEY` alone with the default endpoint (`ORQ_BASE_URL` overrides the host). With no key the hooks do nothing.
+The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without that pair, from `orq.json` in the plugin directory (`{"apiKey": "...", "endpoint": "..."}`, mode 0600, written by `orq connect antigravity capture`); without the file, `ORQ_API_KEY` alone with the default endpoint (`ORQ_BASE_URL` overrides the host). With no key the hooks do nothing.
 
 - `ORQ_TRACE_DISABLED=1` turns tracing off.
 - `ORQ_TRACE_MODE=facts` sends facts only.
@@ -26,3 +26,14 @@ State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$
 | PostInvocation, Stop | `flush`: sends the transcript steps written since the last flush |
 
 Each hook writes one job file and starts the detached worker if none runs, then prints `{}` and exits 0. A job that fails 3 times is dropped and logged to `debug.log`.
+
+A subagent's spans are sent when its reply arrives in the parent's transcript, nested under the parent's `execute_tool invoke_subagent` span as `subagent.<type>`.
+
+## Limits
+
+- No session-end fact: Antigravity has no end event.
+- Cost appears only for models in orq's catalog.
+- The Antigravity plan is not recorded yet.
+- Checked in the CLI only. The IDE and the App are not verified.
+- A subagent with no reply and no idle Stop (a killed process) leaves its spans without the parent span.
+- Installing mid-conversation loses that conversation's earlier subagent totals.
