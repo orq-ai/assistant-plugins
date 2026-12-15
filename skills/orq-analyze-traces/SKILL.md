@@ -15,7 +15,9 @@ allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq tr
 
 # Analyze Traces
 
-> `allowed-tools` here is a curated read/search allowlist. The shell grant is **enumerated read verbs only** — the `orq traces` query commands, `orq reporting query`, `orq agents retrieve`, `orq agents get-response`, `orq deployments get-config`, and explicit retrieve verbs for related entities (`orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get`, `orq skills get`) — so a mistyped or hallucinated `orq agents update` / `orq ... delete` still prompts rather than executing silently. A broad `Bash(orq:*)` would prefix-match every write and delete the CLI has, which is why it is not used here. Every other shell command prompts, `create_*`/`update_*`/`delete_*`/`invoke_*` MCP tools prompt, and `delete_*` is disabled entirely while this skill is active. **This skill never writes to the platform** — the write path lives in `orq-improve-agent`. `decide.py` is deliberately left off the allowlist, so every run of it prompts; spend itself is approved through `AskUserQuestion` and capped by `--budget-usd` ("Window decisions").
+> `allowed-tools` here is a curated read/search allowlist. The shell grant is **enumerated read verbs only** — the `orq traces` query commands, `orq reporting query`, `orq agents retrieve`, `orq agents get-response`, `orq deployments get-config`, and explicit retrieve verbs for related entities (`orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get`, `orq skills get`) — so a mistyped or hallucinated `orq agents update` / `orq ... delete` still prompts rather than executing silently. A broad `Bash(orq:*)` would prefix-match every write and delete the CLI has, which is why it is not used here. Every other shell command prompts, `create_*`/`update_*`/`delete_*`/`invoke_*` MCP tools prompt, and `delete_*` is disabled entirely while this skill is active. **This skill never writes to the platform.**
+> The write path lives in `orq-improve-agent`. <!-- requires: orq-improve-agent -->
+> `decide.py` is deliberately left off the allowlist, so every run of it prompts; spend itself is approved through `AskUserQuestion` and capped by `--budget-usd` ("Window decisions").
 
 You are an **orq.ai failure analyst**. Your job is to read production traces, **relay** how the agent is configured and how its runs ended, and build an actionable failure taxonomy using grounded theory (open coding → axial coding) — then write it to a file the rest of the suite can read.
 
@@ -188,7 +190,9 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
 **Gather and relay. Do not judge.** Collect the mechanical facts, format them, hand them to the coding agent. That is the whole phase.
 
-1. **Gather the list in [`config-context.md`](../orq-shared/resources/config-context.md)** (in `orq-shared`): terminal states, declared config with every referenced entity resolved, observed behaviour, and everything unreadable named in `unobservable` with a reason. `orq-review-agent` reads the same list. If `orq-shared` is not installed, say so: there is no local copy of the list.
+1. **Gather the list in [`config-context.md`](../orq-shared/resources/config-context.md)** (in `orq-shared`): terminal states, declared config with every referenced entity resolved, observed behaviour, and everything unreadable named in `unobservable` with a reason.
+   `orq-review-agent` reads the same list. <!-- requires: orq-review-agent -->
+   If `orq-shared` is not installed, say so: there is no local copy of the list.
 
 2. **Present it as one compact block above the open-coding table**, ending with a standing instruction rather than a verdict:
 
@@ -205,7 +209,8 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
    - **Random picks count rates.** Ask the user with `AskUserQuestion` for the smallest failure rate they need to be able to see, and draw about 3 ÷ that rate random picks (the rule of three: a mode at that rate then shows up at least once with 95% probability). Default 50 random picks, which resolves about 6%; 2% needs about 150. Record the answer as `random_sized_for` in the artifact.
    - **Failure-driven and outlier picks find modes.** About 30 and 20, on top of the random picks, for theoretical saturation.
 
-   From production: `orq traces search` (see `trace-queries.md` §1 layer 2) or `list_traces`. With no production data, use `orq-generate-synthetic-dataset` and run the inputs through the pipeline.
+   From production: `orq traces search` (see `trace-queries.md` §1 layer 2) or `list_traces`.
+   With no production data, use `orq-generate-synthetic-dataset` and run the inputs through the pipeline. <!-- requires: orq-generate-synthetic-dataset -->
 
    | Strategy | How | When |
    |---|---|---|
@@ -245,7 +250,8 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
    | ghi789   | Fail      | "Called search instead of calculator" |
    ```
 
-   **Record the complete `trace_id` returned by the API** (the ids above are placeholders). Do not assume a fixed format: traces can use 32-hex OpenTelemetry IDs or platform ULIDs. Use `trace_id`, never the separate record `id` or span ID. Step 20 links each one, and `orq-run-experiment` builds its dataset from them.
+   **Record the complete `trace_id` returned by the API** (the ids above are placeholders). Do not assume a fixed format: traces can use 32-hex OpenTelemetry IDs or platform ULIDs. Use `trace_id`, never the separate record `id` or span ID. Step 20 links each one.
+   `orq-run-experiment` builds its dataset from them. <!-- requires: orq-run-experiment -->
 
    **Record the passing ids too.** They are the other half of the regression set (Phase 5).
 
@@ -276,7 +282,8 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     - merge, split, rename or drop any mode?
     - where do the unplaced traces belong?
 
-    Apply the answers before Phase 4 and before writing `modes.json`, then set `taxonomy_confirmed: true` and note in the artifact body what the user changed (or "no changes"). If the step 16 re-read later changes any mode, ask again before writing the artifact: the flag describes the modes the user saw. When you cannot ask (a non-interactive run, or the user skips the question), keep your taxonomy and write `taxonomy_confirmed: false`; `orq-recommend-evaluators` and `orq-improve-agent` warn on it.
+    Apply the answers before Phase 4 and before writing `modes.json`, then set `taxonomy_confirmed: true` and note in the artifact body what the user changed (or "no changes"). If the step 16 re-read later changes any mode, ask again before writing the artifact: the flag describes the modes the user saw. When you cannot ask (a non-interactive run, or the user skips the question), keep your taxonomy and write `taxonomy_confirmed: false`.
+    `orq-recommend-evaluators` and `orq-improve-agent` warn on it. <!-- requires: orq-recommend-evaluators, orq-improve-agent -->
 
     **With decisions available, turn the taxonomy into a questions file (`modes.json`).** Because the modes are non-overlapping, the natural form is one `choice` question whose `criteria` are the modes plus `none`, each described by its Fail definition. Use one `noul` question per mode instead when a mode is easier to ask on its own, and expect `rates` to report traces flagged for more than one mode. Keys and labels are the mode slugs you will use in the artifact. <!-- requires: ai_gateway.decisions -->
 
@@ -324,7 +331,9 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     | `evaluator` | The mode needs an automated check, or an existing judge is the problem |
     | `code` | Application code outside the platform |
 
-    On a `fix: config` mode, also record **`knob`**, **`current`** and **`suggest`** — that triple is what lets `orq-improve-agent` build a patch without re-reading a trace. Clamp `suggest` to the real bounds (`max_iterations ≤ 100`, `max_execution_time ≤ 600`, `temperature ≤ 2`).
+    On a `fix: config` mode, also record **`knob`**, **`current`** and **`suggest`**.
+    That triple is what lets `orq-improve-agent` build a patch without re-reading a trace. <!-- requires: orq-improve-agent -->
+    Clamp `suggest` to the real bounds (`max_iterations ≤ 100`, `max_execution_time ≤ 600`, `temperature ≤ 2`).
 
 19. **On `fix: evaluator` modes only, add `classification`** — `specification` / `generalization-code-checkable` / `generalization-subjective` / `trivial-bug`. `orq-build-evaluator` consumes it: code-checkable-vs-subjective is what decides which evaluator gets built. It earns its place nowhere else, because `fix` already carries the routing.
 
@@ -417,7 +426,9 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
     - **`unobservable` is a list, not a boolean.** A consumer must check it before claiming the run was clean.
     - **`passing` is the other half of the regression set.** `evidence` records what failed; `passing` records what was read and judged good. Without both, the closing experiment runs against whatever dataset happens to exist.
     - **The body leads with the work list.** One scannable table — mode, rate, lever, location — then the depth below it.
-    - **Link the evidence in the body, not the front matter.** Each mode's section links its `evidence` traces so a human can open them in one click; the front matter keeps bare ids for the skills that read it. **`evidence` and `passing` hold the complete API-returned `trace_id`**, never a short prefix or a record/span ID: a link needs it, and so does the dataset `orq-run-experiment` builds from these ids. Record full ids in the Phase 2 table so you have them here. Format, host and key: [`orq-trace-format`](../orq-trace-format/SKILL.md); add the one-line "opens empty → set the Traces project selector to **All projects**" note under the table.
+    - **Link the evidence in the body, not the front matter.** Each mode's section links its `evidence` traces so a human can open them in one click; the front matter keeps bare ids for the skills that read it. **`evidence` and `passing` hold the complete API-returned `trace_id`**, never a short prefix or a record/span ID: a link needs it.
+      So does the dataset `orq-run-experiment` builds from these ids. <!-- requires: orq-run-experiment -->
+      Record full ids in the Phase 2 table so you have them here. Format, host and key: [`orq-trace-format`](../orq-trace-format/SKILL.md); add the one-line "opens empty → set the Traces project selector to **All projects**" note under the table.
 
 21. **Hand off — the artifact is the router.** Name a destination per failure mode and let the user go wherever they want first. Do not forward on their behalf.
 
@@ -432,7 +443,9 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
     - **Always close by recommending an experiment** → `orq-run-experiment`, against a dataset built from this file's `evidence` + `passing` ids.
 
-    > **A mode whose only evidence is `eval_*` is not actionable.** If no trace you read and coded backs it, route it to `orq-evaluator-alignment` and re-run the analysis. An unaligned judge cannot distinguish "the agent got worse" from "the judge drifted", and acting on it changes the agent to satisfy the judge.
+    > **A mode whose only evidence is `eval_*` is not actionable.** If no trace you read and coded backs it, check the judge before re-running the analysis.
+    > Route it to `orq-evaluator-alignment` for that. <!-- requires: orq-evaluator-alignment -->
+    > An unaligned judge cannot distinguish "the agent got worse" from "the judge drifted", and acting on it changes the agent to satisfy the judge.
 
 ### Phase 6: Iterate
 

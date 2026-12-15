@@ -655,6 +655,8 @@ for (const d of evalDirs)
 // only. The names are the license ids a 403 reports ("disabled by the deployment
 // license: <id>") where one exists, else a plain feature name. Downstream configs
 // key off these names, so a new one goes in this list on purpose, not by typo.
+// A marker may also name a skill: the part goes where that skill is not shipped,
+// for a sentence that hands off mid-paragraph (put it on its own source line).
 const CAPABILITIES = new Set([
   "managed_agents.agents", "managed_agents.deployments", "managed_agents.skills", "ai_gateway.decisions",
   "experiments", "knowledge_bases", "memory_stores", "annotations",
@@ -677,8 +679,8 @@ for (const f of tracked) {
     const m = line.match(REQ_ANY);
     if (!m) return;
     for (const cap of m[1].split(",").map((c) => c.trim()).filter(Boolean))
-      if (!CAPABILITIES.has(cap))
-        err(`${f}:${i + 1}: unknown capability '${cap}' in a requires marker — use one of ${[...CAPABILITIES].join(", ")}, or add it to CAPABILITIES`);
+      if (!CAPABILITIES.has(cap) && !skillDirs.includes(cap))
+        err(`${f}:${i + 1}: unknown capability '${cap}' in a requires marker — use a skill name or one of ${[...CAPABILITIES].join(", ")}, or add it to CAPABILITIES`);
     if (REQ_OPEN.test(line)) depth++;
   });
   if (depth > 0) err(`${f}: ${depth} <!-- requires --> block(s) never closed`);

@@ -107,7 +107,8 @@ ask the user to fix trust — install the proxy's CA certificate, or point
 it — then re-run the verified check above. The preflight is not complete until a
 verifying request succeeds.
 
-**Once the verified call succeeds, read the response body, not just the status code.** A 200 here returns the agent's entire config — model, `instructions`, and `settings`. `orq-improve-agent` opens by checking that config against those instructions, so parsing it now saves re-fetching it later.
+**Once the verified call succeeds, read the response body, not just the status code.** A 200 here returns the agent's entire config — model, `instructions`, and `settings`.
+`orq-improve-agent` opens by checking that config against those instructions, so parsing it now saves re-fetching it later. <!-- requires: orq-improve-agent -->
 
 ## MCP caveat — a miss is not proof of nonexistence
 
