@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process";
 import fs from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -24,13 +25,20 @@ export function processAlive(pid) {
   }
 }
 
+export function bootTimeMs() {
+  return Date.now() - os.uptime() * 1000;
+}
+
 export async function workerRunning() {
   let raw;
+  let stat;
   try {
     raw = await fs.readFile(workerLockPath(), "utf8");
+    stat = await fs.stat(workerLockPath());
   } catch {
     return false;
   }
+  if (stat.mtimeMs < bootTimeMs()) return false;
   const pid = Number.parseInt(raw, 10);
   return Number.isInteger(pid) && processAlive(pid);
 }

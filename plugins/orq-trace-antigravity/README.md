@@ -6,15 +6,17 @@ It records the open-sessions entry, the start fact of a new conversation and the
 
 ## Configuration
 
+Requires Node.js on PATH.
+
 Install with `orq connect antigravity capture`, which copies the plugin to `~/.gemini/config/plugins/orq-trace-antigravity/` and writes `orq.json` there. Or run `agy plugin install <dir>` with `ORQ_API_KEY` set in the environment.
 
 The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without that pair, from `orq.json` in the plugin directory (`{"apiKey": "...", "endpoint": "..."}`, mode 0600, written by `orq connect antigravity capture`); without the file, `ORQ_API_KEY` alone with the default endpoint (`ORQ_BASE_URL` overrides the host). With no key the hooks do nothing.
 
 - `ORQ_TRACE_DISABLED=1` turns tracing off.
 - `ORQ_TRACE_MODE=facts` sends facts only.
-- `TRACE_ORQ_REDACT_CONTENT` keeps the conversation title out of the start fact.
+- `TRACE_ORQ_REDACT_CONTENT` replaces conversation and tool content in spans (messages, reasoning, tool arguments and results, subagent prompts and replies, error text) with `[REDACTED]` and leaves the title out of the start fact.
 
-State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$PLUGIN_DATA` (`$PLUGIN_ROOT/data` when unset).
+State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$PLUGIN_DATA` (`$PLUGIN_ROOT/data` when unset). Under `agy` that is `~/.gemini/antigravity-cli/plugin_data/orq-trace-antigravity`; disconnecting the plugin leaves it in place, since it may hold queued payloads, and you can remove it by hand.
 
 ## Hooks
 

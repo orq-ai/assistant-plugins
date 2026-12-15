@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { pluginDataDir } from "./client.js";
 import { isFactsMode } from "./mode.js";
 import { sendLogRecords, sendSpans } from "./otlp.js";
-import { jobsDir, processAlive, workerLockPath } from "./queue.js";
+import { bootTimeMs, jobsDir, processAlive, workerLockPath } from "./queue.js";
 import { replayTranscript } from "./replay.js";
 import { newState, refreshConversation, resumeConversation, startConversation } from "./session.js";
 import { loadSessionState, saveSessionState, withSessionLock } from "./state.js";
@@ -41,7 +41,12 @@ async function flushConversation(input) {
   await withSessionLock(input.conversationId, async () => {
     const text = await readTranscript(input.transcriptPath);
     if (text === null) return;
-    const state = (await loadSessionState(input.conversationId)) ?? newState(input);
+    let state = (await loadSessionState(input.conversationId)) ?? newState(input);
+    const completeLines = text.split("\n").length - 1;
+    if (Math.max(state.cursor ?? 0, state.scannedLine ?? 0) > completeLines) {
+      await debugLog(`transcript of ${input.conversationId} has ${completeLines} lines, behind cursor ${state.cursor ?? 0}: re-reading from line 0`);
+      state = { ...state, cursor: 0, scannedLine: 0, lastModelIndex: -1, lastErrorIndex: -1, messageCount: 0 };
+    }
     batch = replayTranscript(text, state, input);
     await saveSessionState(input.conversationId, batch.next);
   });
@@ -89,8 +94,12 @@ async function lockHolder(lock) {
 async function breakStaleLock(lock) {
   const holder = await lockHolder(lock);
   const stat = await fs.stat(lock).catch(() => null);
-  if (!stat || (holder !== null && processAlive(holder))) return;
-  if (Date.now() - stat.mtimeMs < LOCK_STALE_MS) return;
+  if (!stat) return;
+  const beforeBoot = stat.mtimeMs < bootTimeMs();
+  if (!beforeBoot) {
+    if (holder !== null && processAlive(holder)) return;
+    if (Date.now() - stat.mtimeMs < LOCK_STALE_MS) return;
+  }
   const aside = `${lock}.stale-${process.pid}`;
   try {
     await fs.rename(lock, aside);
@@ -98,7 +107,7 @@ async function breakStaleLock(lock) {
     return;
   }
   const moved = await lockHolder(aside);
-  if (moved !== null && processAlive(moved)) await fs.link(aside, lock).catch(() => {});
+  if (!beforeBoot && moved !== null && processAlive(moved)) await fs.link(aside, lock).catch(() => {});
   await fs.unlink(aside).catch(() => {});
 }
 
