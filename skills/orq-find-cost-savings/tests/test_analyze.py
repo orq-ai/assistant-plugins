@@ -1,6 +1,7 @@
 """End to end: analyze and render against a fake `orq` CLI (the one external boundary), synthetic data only."""
 
 import json
+import re
 import sys
 
 import jsonschema
@@ -291,7 +292,7 @@ def test_a_model_without_a_smart_router_score_is_never_a_target(tmp_path):
 
 def test_report_has_no_quality_profile_and_a_minor_schema_version(tmp_path):
     _, rep = run(tmp_path)
-    assert rep["schema_version"] == "1.4"
+    assert rep["schema_version"] == "1.5"
     assert set(rep["routing"]["profiles"]) == {"balanced", "cost"}
     assert all(set(s["router"]) == {"balanced", "cost"} for s in rep["scenarios"])
 
@@ -499,8 +500,8 @@ def test_no_saving_means_no_recommended_lever(tmp_path):
 def test_render_reads_only_the_summary(tmp_path):
     _, rep = run(tmp_path)
     rep["caching"] = {"threads_scanned": 2, "savings_found": 9.0, "rows": [
-        {"thread": "thread-kept-1", "agent": None, "model": SOL, "turns": 4, "candidate": True, "savings": 9.0, "action": "a"},
-        {"thread": "thread-dropped-2", "agent": "x", "model": SOL, "turns": 3, "candidate": False, "savings": 0.0, "action": "b"}]}
+        {"thread": "thread-kept-1", "agent": None, "model": SOL, "turns": 4, "candidate": True, "savings": 9.0, "action": "a", "product": "agents"},
+        {"thread": "thread-dropped-2", "agent": "x", "model": SOL, "turns": 3, "candidate": False, "savings": 0.0, "action": "b", "product": "agents"}]}
     rep["summary"] = c.summary(rep)
     assert [r["thread"] for r in rep["summary"]["caching"]["rows"]] == ["thread-kept-1"]
     jsonschema.validate(rep, SCHEMA)
@@ -528,7 +529,7 @@ def test_render_redact_hides_thread_ids_in_caching_rows(tmp_path):
     _, rep = run(tmp_path)
     rep["caching"] |= {"savings_found": 9.0, "rows": [
         {"thread": "thread-secret-1", "agent": "support", "model": SOL, "turns": 4, "candidate": True,
-         "savings": 9.0, "action": "keep the prompt prefix stable"}]}
+         "savings": 9.0, "action": "keep the prompt prefix stable", "product": "agents"}]}
     rep["summary"] = c.summary(rep)
     (tmp_path / "report.json").write_text(json.dumps(rep))
     narrative = tmp_path / "narrative.md"
@@ -621,3 +622,65 @@ def test_a_code_bug_in_a_read_stops_the_run_instead_of_looking_like_flaky_data(t
     assert rep["status"] == "stopped" and rep["stop"]["check"] == "analyze failed"
     assert "KeyError" in rep["stop"]["numbers"]["detail"]
     assert not any(x["check"] == "read failed" for x in rep["checks"]["caveats"])
+
+
+# ---- review fixes (PR #111)
+
+
+def test_every_setup_command_on_the_rendered_page_names_the_workspace(tmp_path):
+    # the plans the page reads come from the summary, which used to drop the workspace: run, store, render
+    _, rep = run(tmp_path)
+    page = c.render(rep, {k: "x" for k in c.SLOTS}, redact=False)
+    blocks = re.findall(r"<pre class=(cmd|txt) id=\w+>(.*?)</pre>", page, re.S)
+    assert blocks and all("--workspace demo" in body for _, body in blocks)
+    S = c.Summary.model_validate(rep["summary"])
+    assert {p["workspace"] for p in c._stored_plans(S, "demo").values()} == {"demo"}
+
+
+def test_model_ids_are_shell_quoted_in_the_setup_commands():
+    odd = "acme/x$(touch pwned)"
+    plan = {"lever": "router", "enable": [odd], "workspace": "w",
+            "moves": [{"key": "savings-x", "model": "acme/y", "pool": [odd, "acme/z"]}], "replacements": []}
+    cmds = c._setup_commands(plan).splitlines()
+    assert f"enable '{odd}'" in cmds and f"router savings-x '{odd}' acme/z" in cmds
+
+
+def test_caching_counts_orq_agents_and_deployments_and_labels_the_upper_bound(tmp_path, monkeypatch):
+    an = c.Analyzer(ns(tmp_path))
+    an.orq = FakeOrq()
+    rows = [{"group": {"thread": t, "project": "p"}, "metrics": {"genai.cost:sum": 5.0, "genai.requests:count": 5}}
+            for t in ("t1", "t2", "t3")]
+    monkeypatch.setattr(an, "tq", lambda compute, groups, *a, **kw: rows)
+
+    def cand(thread, product, savings, upper):
+        return c.CacheCandidate(thread=thread, project="p", model=SOL, turns=4, candidate=True, reason="",
+                                savings=savings, upper_bound=upper, action="a", thread_spend=5.0, prompt_tokens=4000,
+                                cached_tokens=0, cache_saved=0.0, agent=None, product=product)
+    found = {"t1": cand("t1", "agents", 6.0, True), "t2": cand("t2", "deployments", 3.0, False),
+             "t3": cand("t3", None, 4.0, False)}
+    monkeypatch.setattr(an, "scan_thread", lambda t, p, s: [found[t]])
+    ca = an.caching()
+    assert (ca["savings_found"], ca["savings_upper_bound"], ca["savings_other"]) == (9.0, 6.0, 4.0)
+    assert "savings_orq" not in ca
+    _, rep = run(tmp_path / "r")
+    rep["caching"] = ca
+    rep["summary"] = c.summary(rep)
+    jsonschema.validate(rep, SCHEMA)
+    assert [r["thread"] for r in rep["summary"]["caching"]["rows"]] == ["t1", "t2"]
+    page = c.render(rep, {k: "x" for k in c.SLOTS}, redact=False)
+    assert "an upper bound" in page and "$6.00 of it is on automatic caching" in page
+    assert "outside orq agents and deployments would add $4.00" in page
+
+
+def test_redact_hides_thread_ids_in_the_narrative_and_the_scope_line(tmp_path):
+    _, rep = run(tmp_path)
+    secret = "thread-secret-9"
+    rep["params"]["filters"] = [{"field": "thread_id", "op": "eq", "values": [secret]}]
+    rep["caching"] |= {"savings_found": 9.0, "rows": [
+        {"thread": secret, "agent": "support", "model": SOL, "turns": 4, "candidate": True, "savings": 9.0,
+         "action": "a", "product": "agents"}]}
+    rep["summary"] = c.summary(rep)
+    n = {k: f"Thread {secret} misses the cache." for k in c.SLOTS}
+    assert secret in c.render(rep, n, redact=False)
+    page = c.render(rep, n, redact=True)
+    assert secret not in page and "Thread (hidden) misses the cache." in page and "thread_id eq (hidden)" in page

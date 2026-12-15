@@ -6,6 +6,7 @@ import random
 import subprocess
 import sys
 from datetime import UTC, datetime, timedelta
+from types import SimpleNamespace
 
 import httpx
 import jsonschema
@@ -250,16 +251,16 @@ def test_a_429_outside_the_decision_calls_is_a_jittered_retry(monkeypatch):
 def test_the_client_uses_the_cli_token_else_the_api_key(monkeypatch):
     seen = {}
     monkeypatch.setattr(c, "OrqSdk", lambda **kw: seen.update(kw) or "client")
-    monkeypatch.setenv("ORQ_API_KEY", "key-1")  # exported, yet the CLI reads with its login
+    monkeypatch.setenv("ORQ_API_KEY", "key-1")  # exported: the login still wins, and the run keeps the key out of the CLI
     monkeypatch.delenv("ORQ_API_BASE_URL", raising=False)
     out = {"token": "tok-1", "server": "https://srv", "expires_at": "2099-01-01T00:00:00Z"}
     monkeypatch.setattr(c.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(
         argv, 0, json.dumps(out), ""))
-    assert REAL_MAKE_CLIENT("ws")[0] == "client"
+    assert REAL_MAKE_CLIENT("ws")[::2] == ("client", "login")
     assert seen["api_key"]() == "tok-1" and seen["server_url"] == "https://srv"
     seen.clear()
     monkeypatch.setattr(c.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "no login"))
-    assert REAL_MAKE_CLIENT("ws")[0] == "client" and seen == {"api_key": "key-1", "server_url": None}
+    assert REAL_MAKE_CLIENT("ws")[::2] == ("client", "api_key") and seen == {"api_key": "key-1", "server_url": None}
     monkeypatch.delenv("ORQ_API_KEY")
     with pytest.raises(c.CredentialsError):
         REAL_MAKE_CLIENT("ws")
@@ -322,6 +323,7 @@ def test_draw_order_takes_every_minimum_first_then_interleaves():
 def test_a_run_stops_early_once_the_headline_range_is_tight(tmp_path, monkeypatch):
     monkeypatch.setattr(c, "ROUND", 10)
     monkeypatch.setattr(c, "STOP_MIN_DRAWS", 10)
+    monkeypatch.setattr(c, "STOP_MIN_CLUSTERS", 2)  # the fake has two clusters: thread th1 and trace tB
     monkeypatch.setattr(c, "stop_reason", lambda s, ci, spend: "relative_precision")
     an, rep = run(tmp_path, sample=40)
     sa = rep["sampling"]
@@ -335,6 +337,7 @@ def test_a_run_stops_early_once_the_headline_range_is_tight(tmp_path, monkeypatc
 def test_the_stop_rule_counts_traces_drawn_not_attempts(tmp_path, monkeypatch):
     monkeypatch.setattr(c, "ROUND", 10)
     monkeypatch.setattr(c, "STOP_MIN_DRAWS", 10)
+    monkeypatch.setattr(c, "STOP_MIN_CLUSTERS", 2)  # the fake has two clusters: thread th1 and trace tB
     monkeypatch.setattr(c, "stop_reason", lambda s, ci, spend: "relative_precision")
     an = c.Analyzer(ns(tmp_path, sample=40))
     an.orq = FakeOrq()
@@ -706,3 +709,124 @@ def test_a_rerun_with_other_filters_does_not_reuse_the_window(tmp_path):
     first.run()
     assert c.Analyzer(ns(tmp_path, filters=[FILTER])).previous_window() is not None
     assert c.Analyzer(ns(tmp_path)).previous_window() is None
+
+
+# ---- review fixes (PR #111)
+
+
+def test_with_a_login_every_call_uses_it_and_an_exported_key_is_kept_out_of_the_cli(tmp_path, monkeypatch):
+    # the CLI reads with an exported ORQ_API_KEY over its login and ignores --workspace: trace search would read the
+    # key's workspace while telemetry and decisions used the login's, so the key is removed from every CLI call
+    monkeypatch.setenv("ORQ_API_KEY", "key-of-workspace-a")
+    monkeypatch.delenv("ORQ_API_BASE_URL", raising=False)
+    monkeypatch.setattr(c, "OrqSdk", lambda **kw: "client")
+    envs = []
+    out = {"token": "tok-b", "expires_at": "2099-01-01T00:00:00Z"}
+
+    def fake_run(argv, **kw):
+        envs.append((argv[1:3], kw.get("env")))
+        return subprocess.CompletedProcess(argv, 0, json.dumps(out) if argv[1:3] == ["auth", "token"] else "{}", "")
+    monkeypatch.setattr(c.subprocess, "run", fake_run)
+    monkeypatch.setattr(c, "make_client", REAL_MAKE_CLIENT)
+    an = c.Analyzer(ns(tmp_path, workspace="ws-c"))
+    assert an.sdk() == "client" and an.report["params"]["credential"] == "login"
+    an.orq("traces", "search", cache=False)
+    assert [a for a, _ in envs] == [["auth", "token"], ["traces", "search"]]
+    assert all(e is not None and "ORQ_API_KEY" not in e for _, e in envs)
+    assert any(x["check"] == "credentials" and "not used" in x["detail"] for x in an.report["checks"]["caveats"])
+
+
+def test_without_a_login_every_call_uses_the_api_key_and_says_so(tmp_path, monkeypatch):
+    monkeypatch.setenv("ORQ_API_KEY", "key-1")
+    monkeypatch.setattr(c, "OrqSdk", lambda **kw: kw)
+    monkeypatch.setattr(c.subprocess, "run", lambda argv, **kw: subprocess.CompletedProcess(argv, 1, "", "no login"))
+    monkeypatch.setattr(c, "make_client", REAL_MAKE_CLIENT)
+    an = c.Analyzer(ns(tmp_path, workspace="ws-c"))
+    assert an.sdk()["api_key"] == "key-1" and an.report["params"]["credential"] == "api_key"
+    assert an.orq.env is None  # the CLI inherits the key, like the SDK
+    assert any(x["check"] == "credentials" and "ws-c" in x["detail"] for x in an.report["checks"]["caveats"])
+
+
+def test_web_search_and_fetch_fees_are_never_counted_as_router_savings():
+    # $10 of tokens saving $6.50 on the cheaper model: a fee raises the spend the rate is scaled to, not the saving
+    for fee in (0.0, 0.5, 10.0, 40.0):
+        e = c.estimate({"m": [c.Draw("m", 1.0, 10.0, {"k": 6.5}, "t1", fee)]}, {"m": 10.0 + fee}, "k",
+                       random.Random(0), boots=20)
+        assert e.savings == pytest.approx(6.5)
+    assert c.fees_of({"total": 3.0, "web_search": 0.5, "web_fetch": 0.25}) == pytest.approx(0.75)
+
+
+def test_sampled_fees_are_split_from_the_billed_cost(tmp_path):
+    class Fees(FakeOrq):
+        def __call__(self, *args, cache=True):
+            out = super().__call__(*args, cache=cache)
+            if list(args[:2]) == ["traces", "search"]:  # the search row is the trace's billed cost
+                for r in out["data"]:
+                    if "cost" in r:
+                        r["cost"] = {"total": r["cost"]["total"] + 0.75, "web_search": 0.5, "web_fetch": 0.25}
+            return out
+    an = c.Analyzer(ns(tmp_path))
+    an.orq = Fees()
+    rep = an.run()
+    assert rep["status"] == "ok", rep["stop"]
+    for r in rep["samples"]:
+        assert r["fees"] == pytest.approx(0.75) and r["billed"] == pytest.approx(r["cur_price"])
+    assert all(d.fee == pytest.approx(0.75) for ds in an.draws().values() for d in ds)
+
+
+def test_a_model_whose_token_totals_miss_its_spend_gets_no_pool_and_is_not_sampled(tmp_path, monkeypatch):
+    # 3% off: the change-model figure already refused it; the router must not sample it either
+    monkeypatch.setitem(AGG, "gen_ai.client.inference.usage.output_tokens", AGG[
+        "gen_ai.client.inference.usage.output_tokens"] + 20_000)
+    an, rep = run(tmp_path)
+    assert all(p.pool is None and "off spend" in p.reason for p in an.pools_of(SOL).values())
+    assert not [a for a in an.orq.calls if a[:2] == ["traces", "get-span"]]
+    assert any(x["check"] == "token totals" and SOL in x["detail"] for x in rep["checks"]["caveats"])
+
+
+def test_one_thread_never_stops_the_draw_early_on_a_zero_width_range(tmp_path, monkeypatch):
+    monkeypatch.setitem(LEAVES["s2"], "thread", "th1")  # both traces in one conversation: one cluster
+    monkeypatch.setattr(c, "ROUND", 10)
+    monkeypatch.setattr(c, "STOP_MIN_DRAWS", 10)
+    _, rep = run(tmp_path, sample=40)
+    sa = rep["sampling"]
+    assert sa["stop_reason"] == "sample_size" and sa["rounds"] > 1
+    sol = next(r for r in rep["summary"]["recommendations"]["router"] if r["model"] == SOL)
+    assert sol["sampled_threads"] == 1
+    assert sol["confidence"] in (None, "low")  # 40 calls of one thread are one observation, never "high"
+
+
+def test_fallback_checks_divide_by_the_asks_that_needed_a_decision(tmp_path):
+    an = c.Analyzer(ns(tmp_path))
+    an.pools = {"m": {sc: c.PoolInfo([1, 2], "", None, [], False) for sc in c.SCOPES},
+                "n": {sc: c.PoolInfo(None, "no pool", None, [], False) for sc in c.SCOPES}}
+
+    def row(model, fallback):
+        return SimpleNamespace(model=model, fallback=fallback, tier={}, source="user", to_json=lambda: {})
+    an.samples = [row("m", "error")] * 8 + [row("n", "no_pool")] * 92
+    with pytest.raises(c.Stop) as stop:
+        an.pilot_checks([])
+    assert stop.value.check == "fallbacks below 10%" and stop.value.numbers == {"fallbacks": 8, "n": 8}
+
+
+def test_sigterm_still_deletes_the_cached_prompts(tmp_path, monkeypatch):
+    import os
+    import signal
+    before = signal.getsignal(signal.SIGTERM)
+    an = c.Analyzer(ns(tmp_path, keep_cache=False))
+    an.orq.cached(["k"], lambda: {"prompt": "secret"})
+
+    def killed():
+        os.kill(os.getpid(), signal.SIGTERM)
+    monkeypatch.setattr(an, "_run", killed)
+    with pytest.raises(SystemExit):
+        an.run()
+    assert not (tmp_path / "cache" / "reads").exists()
+    assert signal.getsignal(signal.SIGTERM) == before
+
+
+def test_cached_reads_are_readable_by_the_user_only(tmp_path):
+    orq = c.Orq("ws", tmp_path / "reads")
+    orq.cached(["k"], lambda: {"prompt": "secret"})
+    (f,) = (tmp_path / "reads").iterdir()
+    assert (tmp_path / "reads").stat().st_mode & 0o777 == 0o700 and f.stat().st_mode & 0o777 == 0o600

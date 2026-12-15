@@ -3,13 +3,18 @@
   "title": "orq-find-cost-savings report.json",
   "$defs": {
     "Ask": {"properties": {"differs": {"type": "boolean"}}, "required": ["span_id", "used", "recommended", "differs"], "type": "object"},
-    "CacheRow": {"properties": {}, "required": ["thread", "agent", "model", "turns", "savings", "action"], "type": "object"},
+    "CacheRow": {
+      "properties": {"upper_bound": {"description": "Automatic caching (OpenAI): the saving is an upper bound.", "type": ["boolean", "null"]}},
+      "required": ["thread", "agent", "model", "turns", "savings", "action"],
+      "type": "object"
+    },
     "Caching": {
       "properties": {
         "threads_scanned": {"type": "integer"},
         "label": {"type": "string"},
-        "savings_found": {"type": "number"},
-        "savings_orq": {"type": "number"},
+        "savings_found": {"description": "Orq agents and deployments only (design.md, Caching).", "type": "number"},
+        "savings_upper_bound": {"description": "Part of savings_found on automatic caching: an upper bound.", "type": "number"},
+        "savings_other": {"description": "Scanned threads outside orq agents and deployments; not counted.", "type": "number"},
         "rows": {"items": {}, "type": "array"},
         "error": {"type": "string"},
         "cached_share": {"type": ["number", "null"]},
@@ -107,6 +112,11 @@
         "seed": {"type": "integer"},
         "counterfactual_test": {"type": "boolean"},
         "filters": {"description": "--filters: every trace read was scoped to these.", "items": {"type": "object"}, "type": "array"},
+        "credential": {
+          "description": "What every call of the run used: the CLI login (ORQ_API_KEY kept out of the CLI, so --workspace applies), else ORQ_API_KEY, which reads its own workspace.",
+          "enum": ["login", "api_key"],
+          "type": "string"
+        },
         "sample_source": {"description": "flag: --sample; plan: the default for the workspace's plan.", "enum": ["flag", "plan"], "type": "string"},
         "cell_grain": {
           "additionalProperties": {"enum": ["hour", "6h", "day"], "type": "string"},
@@ -164,6 +174,10 @@
         "saved_today_per_month": {"type": ["number", "null"]},
         "saved_after_enabling_per_month": {"type": ["number", "null"]},
         "sampled_calls": {"type": "integer"},
+        "sampled_threads": {
+          "description": "Distinct threads (a trace without one is its own) among the sampled calls; confidence counts the smaller of the two, since calls in one conversation are not independent.",
+          "type": ["integer", "null"]
+        },
         "confidence": {"anyOf": [{"enum": ["high", "medium", "low", "exact"], "type": "string"}, {"type": "null"}]},
         "share_hard": {"type": ["number", "null"]}
       },
@@ -263,6 +277,11 @@
         "cluster": {"description": "Bootstrap cluster: the thread, else the trace.", "type": "string"},
         "cur_price": {"type": "number"},
         "billed": {"type": "number"},
+        "fees": {
+          "description": "Web search and web fetch fees billed with the trace: in the saving rate's denominator, never in a saving.",
+          "minimum": 0,
+          "type": "number"
+        },
         "savings": {"$ref": "#/$defs/PerProfile"},
         "picks": {"type": "object"},
         "fallback": {"type": ["string", "null"]}
@@ -435,7 +454,18 @@
     "SummaryCaching": {
       "properties": {
         "threads_scanned": {"type": ["integer", "null"]},
-        "savings_found": {"type": ["number", "null"]},
+        "savings_found": {
+          "description": "Caching saving in the scanned threads of orq agents and deployments only, not scaled to the window.",
+          "type": ["number", "null"]
+        },
+        "savings_upper_bound": {
+          "description": "The part of savings_found on automatic caching (OpenAI): an upper bound, since it needs a stable prompt prefix.",
+          "type": ["number", "null"]
+        },
+        "savings_other": {
+          "description": "Caching saving in scanned threads outside orq agents and deployments: shown, not counted.",
+          "type": ["number", "null"]
+        },
         "error": {"type": ["string", "null"]},
         "rows": {"description": "Up to 20 candidate threads, largest saving first.", "items": {"$ref": "#/$defs/CacheRow"}, "type": "array"},
         "cached_share": {"description": "Share of input tokens in the scanned threads already read from cache.", "type": ["number", "null"]},
@@ -536,7 +566,7 @@
   ],
   "if": {"properties": {"status": {"const": "ok"}}, "required": ["status", "routing"]},
   "properties": {
-    "schema_version": {"const": "1.4", "type": "string"},
+    "schema_version": {"const": "1.5", "type": "string"},
     "generated_at": {"type": "string"},
     "workspace": {"type": ["string", "null"]},
     "status": {"enum": ["ok", "stopped"], "type": "string"},

@@ -9,13 +9,13 @@ Spec for `scripts/cost_savings_report.py`. Statements marked **V** were checked 
 | Who runs it | The customer, on their own workspace |
 | Form | The script does all arithmetic and writes `report.json`; the agent writes the narrative; `render` merges both into HTML |
 | Window | `to` = run start; `from` = `to` - min(`--window` days, default 30, workspace retention) |
-| Sample | `--sample N` leaf LLM spans, default and v1 maximum 100 |
+| Sample | `--sample N` traces, at most 500 (`MAX_SAMPLE`); the default follows the workspace's plan (free 15, growth 100, team, pro and custom 500) |
 | Excluded from the sample | `span.cache_retrieval` (response cache hits), embedding models, decision models (`typesafe/*`, `orq/decider-*`) |
 | Routing policy | The Smart Router's `jev-general-v1` decision, reproduced client-side and unchanged |
 | Profile | Balanced headline; cost as a scenario column |
 | Pool | Frontier pool from evaluatorq's `model_frontier` (no pool member dominated by another), in four scopes: same or any provider, enabled or all available; headline is same provider, all available |
 | Change model | Second lever (JSON key `switch`): move a model's traffic to the cheapest model that dominates it; never added to routing. The page says "change model", not "switch", so it is not confused with routing |
-| Transport | Reads shell out to the `orq` CLI with `-o json`, so they reuse the user's CLI login and workspace; decision calls use the `orq-ai-sdk` (`router.decisions.create`) with the CLI login's token from `orq auth token`, else `ORQ_API_KEY` |
+| Transport | Reads shell out to the `orq` CLI with `-o json`, so they reuse the user's CLI login and workspace; decision calls use the `orq-ai-sdk` (`router.decisions.create`) with the CLI login's token from `orq auth token`, else `ORQ_API_KEY`. Every call of a run uses that one credential: with a login the CLI runs with `ORQ_API_KEY` removed from its environment, because the CLI reads with an exported key over its login and then ignores `--workspace` |
 
 ## Layout
 
@@ -37,7 +37,7 @@ uv run <skill dir>/scripts/cost_savings_report.py analyze --workspace <key> --ou
 uv run <skill dir>/scripts/cost_savings_report.py render --out <dir> --narrative <dir>/narrative.md [--redact]
 ```
 
-`analyze` writes `report.json` and a `narrative-slots.md` listing the slots the agent fills (summary, routing, caching, caveats). `render` refuses to run if a slot is empty or the analysis stopped. Before the paid decision calls `analyze` prints their count and cost and asks; without a terminal it stops with check `confirmation` unless `--yes` is given. It also stops at once if `typesafe/jev-latest` is not enabled in the workspace (V: it is disabled in some workspaces, and the call then returns 403).
+`analyze` writes `report.json` and a `narrative-slots.md` listing the slots the agent fills (summary, routing, caching, caveats). `render` refuses to run if a slot is empty. A stopped analysis renders a short page without a narrative, saying which check stopped it, its numbers and what to do next. Before the paid decision calls `analyze` prints their count and cost and asks; without a terminal it stops with check `confirmation` unless `--yes` is given. It also stops at once if `typesafe/jev-latest` is not enabled in the workspace (V: it is disabled in some workspaces, and the call then returns 403).
 
 ## Field map (V)
 
@@ -124,7 +124,7 @@ The pool rule (below) decides only which models are in the pool. Band position a
 
 ### 5. Fallback
 
-Any decision failure (`decision_timeout`, error, `prompt_limit`, `empty_input`) serves the default model. The counterfactual uses the customer's current model as that default, so a failure counts as "no change". The real router uses the first model in its pool config; the report states this choice.
+Any decision failure (`decision_timeout`, error, `prompt_limit`, `empty_input`) serves the router's default model, the first model in its pool config: the top seat, as the real router does. A failure is therefore priced on the top seat, not counted as "no change".
 
 ### 6. Savings per trace
 
@@ -186,6 +186,8 @@ savings_s = rate_s * telemetry genai.cost_s
 headline  = sum_s savings_s
 ```
 
+The denominator is the trace's whole billed cost: the catalog price plus the web search and web fetch fees (`samples[].fees`, from `cost.web_search` and `cost.web_fetch`), because orq bills those fees into `genai.cost`, which the rate is scaled to. No model change saves a fee, so the numerator never includes one. The pricing check compares the catalog price with `billed`, the total less those fees.
+
 With p_i proportional to cost, rate_s is the mean of savings_i / cost_i over the draws: unbiased for the population ratio (tested on a toy population in `tests/test_sampling.py`).
 
 - Fallbacks, `prompt_limit` and traces already routed by a Smart Router (`auto_router.*` attributes) stay in the sample with savings 0.
@@ -196,7 +198,7 @@ With p_i proportional to cost, rate_s is the mean of savings_i / cost_i over the
 
 #### Adaptive stop
 
-Draws run in rounds of 25 (`ROUND`); decision calls for a round are made before the next round is read. After a round, once at least 50 traces are drawn (`STOP_MIN_DRAWS`, counting traces drawn, not attempts) and every stratum has its first 5 drawn, the headline router CI is recomputed (200 bootstrap resamples, `STOP_BOOTSTRAP`). Drawing stops when its half-width is at most 25% of the estimate (`STOP_REL_HALF_WIDTH`, `relative_precision`) or at most 1% of window spend (`STOP_ABS_HALF_WIDTH`, `absolute_precision`), when N is reached (`sample_size`), or past 15 minutes of wall time between rounds (`WALL_TIME_S`, `wall_time`). `report.json` `sampling` records the target, the draws, rounds, the stop reason and the half-width, which comes from the final 1,000-resample range, not the 200-resample stop check; the page states them under Method.
+Draws run in rounds of 25 (`ROUND`); decision calls for a round are made before the next round is read. After a round, once at least 50 traces are drawn (`STOP_MIN_DRAWS`, counting traces drawn, not attempts) and every stratum has its first 5 drawn, the headline router CI is recomputed (200 bootstrap resamples, `STOP_BOOTSTRAP`). Every allocated model also needs draws from at least 5 distinct threads (`STOP_MIN_CLUSTERS`): the bootstrap resamples threads, so a model drawn from one thread has a zero-width range that says nothing about its spread. Drawing stops when its half-width is at most 25% of the estimate (`STOP_REL_HALF_WIDTH`, `relative_precision`) or at most 1% of window spend (`STOP_ABS_HALF_WIDTH`, `absolute_precision`), when N is reached (`sample_size`), or past 15 minutes of wall time between rounds (`WALL_TIME_S`, `wall_time`). `report.json` `sampling` records the target, the draws, rounds, the stop reason and the half-width, which comes from the final 1,000-resample range, not the 200-resample stop check; the page states them under Method.
 
 #### Change model from token totals
 
@@ -230,7 +232,7 @@ Wait shown up front: reads at about 3 s per trace over 16 workers, plus decision
 
 ### Cache
 
-Trace and search reads are cached under `<out>/cache/reads`. They contain prompt texts, so they are deleted at the end of every run, a declined confirmation and Ctrl-C included, unless `--keep-cache` is given; a run stopped at `confirmation` outside a terminal keeps them so the approved `--yes` rerun reads the same sample for free. Decision probabilities are cached under `<out>/cache/decisions`, one file per sha256 of the routing input holding probabilities only, and kept until a run ends with status ok, so a stopped run's paid calls are not repeated.
+Trace and search reads are cached under `<out>/cache/reads`, in a 0700 directory with 0600 files. They contain prompt texts, so they are deleted at the end of every run, a declined confirmation, Ctrl-C, SIGTERM and SIGHUP included, unless `--keep-cache` is given; a run stopped at `confirmation` outside a terminal keeps them so the approved `--yes` rerun reads the same sample for free. Decision probabilities are cached under `<out>/cache/decisions`, one file per sha256 of the routing input holding probabilities only, and kept until a run ends with status ok, so a stopped run's paid calls are not repeated.
 
 ## Pilot checks
 
@@ -238,7 +240,7 @@ On the first min(100, N) scored asks; in v1 that is the whole sample.
 
 Stopping checks. On failure, write the check and its numbers to `report.json` and stop:
 - Tier mix is not a single tier.
-- Fallbacks below 10%; errors other than timeouts below 2%.
+- Fallbacks below 10%; errors other than timeouts below 2%. Both are shares of the asks that needed a decision: a trace already routed by a Smart Router, or whose model has no pool in any scope, never asks and is not in the denominator.
 - No routing input contains `<system-reminder>` text; fewer than 10% came from the system-prompt fallback.
 - Every recommended model is enabled and priced.
 
@@ -334,7 +336,7 @@ Action by provider:
 - Automatic caching (OpenAI): keep the prefix stable, with the static system prompt and tools first.
 - Reads-only reporting (Gemini): listed without a savings figure.
 
-Only agents and deployments on orq count toward caching savings.
+Only agents and deployments on orq count toward caching savings (`caching.savings_found`, search row `attributes.orq.product`): there orq holds the model parameters that turn caching on. What other scanned threads would save is reported beside it as `savings_other` and never added. `savings_upper_bound` is the part of the counted figure on automatic caching (OpenAI); the page says it is an upper bound, and each caching row carries `upper_bound`.
 
 ### Routing and caching together
 
@@ -386,11 +388,11 @@ Unit tests on synthetic fixtures, no network:
 - Scopes keep models to enable per lever: the router needs every disabled pool member and switch target, change model only the switch targets.
 - Setup: the Smart Router plan has `routers` and `replacements` (models with no pool, served on their switch target). Its card, prompt and commands create the routers, then change those models.
 - `render` reads only `summary` plus the run header (`workspace`, `generated_at`): the pool tables (`scopes[].models`), the moves table (`sampled_moves`) and the caching candidates (`caching.rows`) are in `summary` too.
-- What to do, confidence: each row that saves money carries `confidence`. A change-model row is `exact`: it is priced from the model's token totals over the whole window, not sampled (orquesta-web labels these low, which is wrong). A Smart Router row rests on N sampled calls, the sum of `routing.moves[].n` where `used` is the model: `high` from `CONFIDENCE_HIGH_MIN` (30), `medium` from `CONFIDENCE_MEDIUM_MIN` (15), else `low`; a model with no recorded moves (N = 0) is `low`. Keep and not-analysed rows have none. The page shows it as a badge whose tooltip states the thresholds, and a `medium` or `low` row adds "Try first: <the move> on a slice of traffic." It replaces the old "Small sample: N calls." note and the `small_sample` field (schema 1.4): `low` covers the same rows and the tooltip carries N.
+- What to do, confidence: each row that saves money carries `confidence`. A change-model row is `exact`: it is priced from the model's token totals over the whole window, not sampled (orquesta-web labels these low, which is wrong). A Smart Router row rests on N sampled calls, the sum of `routing.moves[].n` where `used` is the model, counted at most once per thread: the tier uses min(N, `routing.strata[].clusters`), recorded as `sampled_threads`, because calls of one conversation are not independent. `high` from `CONFIDENCE_HIGH_MIN` (30), `medium` from `CONFIDENCE_MEDIUM_MIN` (15), else `low`; a model with no recorded moves (N = 0) is `low`. Keep and not-analysed rows have none. The page shows it as a badge whose tooltip states the thresholds, and a `medium` or `low` row adds "Try first: <the move> on a slice of traffic." It replaces the old "Small sample: N calls." note and the `small_sample` field (schema 1.4): `low` covers the same rows and the tooltip carries N.
 - What to do, folding: rows that save less than `MINOR_SAVING_SHARE` (10%) of their model's spend, or fall beyond the first `MAX_ROWS` (10) rows, sit under a native `<details>` "Small savings (n)"; no script. Rows are ordered by saving.
 - What to do, "Mostly hard work": every row that saves money and whose model has `share_hard` of at least `HARD_SHARE` (0.5) carries the note and `share_hard`.
 - What to do diagram: shares are by sample weight (`routing.moves[].weight`, else `n`) over drawn targets only; unscored picks get no tier and show "+N unscored"; "enable" marks only drawn targets other than the model itself. Possible-now amounts come from the enabled scenario's `per_stratum` (kept in every scenario's router/switch estimate); old reports fall back to the reconciled split.
 - Call counts include fallback samples (asks with no routing decision) in every table; the moves table shows "N (incl. M fallback)". `underpowered[].n` counts all samples, `n_scored` only the scored ones.
-- `schema_version` is `1.4`: 1.1 dropped the quality profile; 1.2 adds `summary`, every number the page shows (headline, per-lever plan, per-model recommendations for both levers, scopes, spend not analysed). `analyze` computes it; `render` only formats it. 1.4 replaces `recommendations[].small_sample` with `confidence`.
+- `schema_version` is `1.5`: 1.1 dropped the quality profile; 1.2 adds `summary`, every number the page shows (headline, per-lever plan, per-model recommendations for both levers, scopes, spend not analysed). `analyze` computes it; `render` only formats it. 1.4 replaces `recommendations[].small_sample` with `confidence`. 1.5 limits `caching.savings_found` to orq agents and deployments, adds `savings_upper_bound`, `savings_other`, `samples[].fees`, `recommendations[].sampled_threads` and `params.credential`, and drops `caching.savings_orq`.
 - Stopped runs: `render` on `status` `stopped` writes a short page with no narrative (`render_stopped`): the stop check in plain words, its numbers and the next step, from the table `STOP_TEXT_BY_CHECK` (one entry per check the script raises; an unknown check gets a generic line). A finished run without `routing` (a `--counterfactual-test` run) still has no page, and a finished run needs `--narrative`.
 - Setup prompt: the coding-agent prompt tells the agent to match whole model ids only, so `gpt-4o` never matches `gpt-4o-mini`, and to split hits into called via orq (change), called directly through a provider SDK or API (list, do not change) and docs, changelogs or comments (leave).

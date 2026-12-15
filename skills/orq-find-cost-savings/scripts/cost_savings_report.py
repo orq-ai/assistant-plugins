@@ -36,6 +36,7 @@ import random
 import re
 import shlex
 import shutil
+import signal
 import subprocess
 import sys
 import itertools
@@ -61,7 +62,7 @@ from pydantic.config import JsonDict
 Json = dict[str, Any]  # an object as the orq CLI or report.json carries it
 T = TypeVar("T")
 
-SCHEMA_VERSION = "1.4"
+SCHEMA_VERSION = "1.5"
 MAX_SAMPLE = 500  # traces drawn, so decision calls at most
 MIN_PER_STRATUM = 5
 WINDOW_DAYS = 30
@@ -77,6 +78,7 @@ AGENT_HEAVY_CALLS = 3  # LLM calls per trace above which a model gets a caveat
 # adaptive stop: draw in rounds, stop once the headline router CI is tight enough (design.md, Sampling)
 ROUND = 25
 STOP_MIN_DRAWS = 50  # and every allocated model at its minimum, before the rule may stop early
+STOP_MIN_CLUSTERS = 5  # distinct threads per allocated model before the rule may stop early
 STOP_REL_HALF_WIDTH = 0.25  # of the estimate
 STOP_ABS_HALF_WIDTH = 0.01  # of window spend
 STOP_BOOTSTRAP = 200
@@ -618,10 +620,13 @@ class Draw:
     cur_price: float
     savings: dict[str, float] = field(default_factory=dict)  # per profile
     cluster: str = ""  # thread (or trace) id; "" makes the draw its own cluster
+    fee: float = 0.0  # web search and web fetch fees billed with the trace; no model change saves them
 
 
 def stratum_rate(draws: list[Draw], profile: str) -> float | None:
-    den = sum(d.weight * d.cur_price for d in draws)
+    """Saving per dollar of the stratum's spend. The denominator is the whole billed cost, fees included, because
+    the rate is scaled to spend that includes them (orq bills web search and web fetch into the total)."""
+    den = sum(d.weight * (d.cur_price + d.fee) for d in draws)
     if den <= 0:
         return None
     return sum(d.weight * d.savings.get(profile, 0.0) for d in draws) / den
@@ -709,7 +714,7 @@ def estimate(draws_by: dict[str, list[Draw]], spend: dict[str, float], profile: 
 
 def without_top(draws_by: dict[str, list[Draw]], spend: dict[str, float], profile: str, k: int = 3) -> float:
     flat = [(s, i, d) for s, ds in draws_by.items() for i, d in enumerate(ds)]
-    den = {s: sum(d.weight * d.cur_price for d in ds) for s, ds in draws_by.items()}
+    den = {s: sum(d.weight * (d.cur_price + d.fee) for d in ds) for s, ds in draws_by.items()}
 
     def share(x: tuple) -> float:  # a draw's contribution to the estimate: its stratum's spend over its priced cost
         s, _, d = x
@@ -882,12 +887,33 @@ def sdk_call(call: Callable[[], T], retries: int = 4, on_429: Callable[[float], 
         attempt += 1
 
 
+def without_api_key() -> dict[str, str]:
+    """This process's environment without `ORQ_API_KEY`: the CLI reads with an exported key over its login and then
+    ignores `--workspace`, so with a login every call runs without it."""
+    return {k: v for k, v in os.environ.items() if k != "ORQ_API_KEY"}
+
+
+def private_dir(path: Path) -> None:
+    """A directory only this user can read: the read cache holds prompt texts."""
+    path.mkdir(parents=True, exist_ok=True, mode=0o700)
+    path.chmod(0o700)
+
+
+def write_private(path: Path, text: str) -> None:
+    """Write `text` to a file only this user can read (0600), whatever the umask."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+    with os.fdopen(fd, "w") as f:
+        f.write(text)
+    path.chmod(0o600)
+
+
 class Orq:
     def __init__(self, workspace: str | None, cache_dir: Path | None, retries: int = 4):
         self.workspace, self.cache_dir, self.retries = workspace, cache_dir, retries
         self.calls = 0
+        self.env: dict[str, str] | None = None  # set by Analyzer.sdk: the environment that matches the SDK's credential
         if cache_dir:
-            cache_dir.mkdir(parents=True, exist_ok=True)
+            private_dir(cache_dir)
 
     def cached(self, key: list[Any], load: Callable[[], Json]) -> Json:
         """`load()`, read from the read cache when an earlier run of this window stored it."""
@@ -897,7 +923,7 @@ class Orq:
             return json.loads(path.read_text())
         out = load()
         if path:
-            path.write_text(json.dumps(out))
+            write_private(path, json.dumps(out))
         return out
 
     def __call__(self, *args: str, cache: bool = True) -> Any:
@@ -911,11 +937,11 @@ class Orq:
         attempt = 0
         while True:
             self.calls += 1
-            p = subprocess.run(["orq", *argv], capture_output=True, text=True, timeout=180)
+            p = subprocess.run(["orq", *argv], capture_output=True, text=True, timeout=180, env=self.env)
             if p.returncode == 0:
                 out = json.loads(p.stdout) if p.stdout.strip() else None
                 if path:
-                    path.write_text(json.dumps(out))
+                    write_private(path, json.dumps(out))
                 return out
             if re.search(r"HTTP (429|50[0-4])", p.stderr) and attempt < self.retries:
                 backoff(attempt)
@@ -928,10 +954,11 @@ class CredentialsError(Exception):
     """No credentials for decision calls: no CLI login (or no `orq` binary) and no `ORQ_API_KEY`."""
 
 
-def make_client(workspace: str | None) -> tuple[OrqSdk, Callable[[], None]]:
-    """The SDK client with the credentials the CLI reads with, and a function that gets a new token: the token of
-    the CLI login (it lasts about an hour, so it is asked for again when it expires), else `ORQ_API_KEY` when no
-    login is available. Raises CredentialsError when neither works."""
+def make_client(workspace: str | None) -> tuple[OrqSdk, Callable[[], None], str]:
+    """The SDK client, a function that gets a new token, and which credential it uses (`login` or `api_key`): the
+    token of the CLI login (it lasts about an hour, so it is asked for again when it expires), else `ORQ_API_KEY`
+    when no login is available. Raises CredentialsError when neither works. The caller runs the CLI with the same
+    credential (see Analyzer.sdk): one run never reads with one workspace's key and decides with another's login."""
     server = os.environ.get("ORQ_API_BASE_URL") or None
     argv = ["orq", "auth", "token", "-o", "json"] + (["--workspace", workspace] if workspace else [])
     tok: dict[str, Any] = {}
@@ -942,7 +969,7 @@ def make_client(workspace: str | None) -> tuple[OrqSdk, Callable[[], None]]:
             if force or not tok or tok["expires"] - time.time() < 60:
                 try:
                     p = subprocess.run(argv + (["--refresh"] if force else []), capture_output=True, text=True,
-                                       timeout=60)
+                                       timeout=60, env=without_api_key())
                     if p.returncode != 0:
                         raise OrqError(argv, p.returncode, p.stderr)
                     out = json.loads(p.stdout)
@@ -957,12 +984,12 @@ def make_client(workspace: str | None) -> tuple[OrqSdk, Callable[[], None]]:
         token()
     except CredentialsError:
         if key := os.environ.get("ORQ_API_KEY"):
-            return OrqSdk(api_key=key, server_url=server), lambda: None
+            return OrqSdk(api_key=key, server_url=server), lambda: None, "api_key"
         raise
 
     def refresh() -> None:
         token(True)
-    return OrqSdk(api_key=token, server_url=server or tok.get("server")), refresh
+    return OrqSdk(api_key=token, server_url=server or tok.get("server")), refresh, "login"
 
 
 # --------------------------------------------------------------------------------------------- helpers
@@ -983,6 +1010,11 @@ def iso_ms(d: datetime) -> str:
 
 def single_model(row: Json) -> bool:
     return len(row.get("models") or []) == 1
+
+
+def fees_of(cost: Json) -> float:
+    """Web search and web fetch fees in a cost breakdown: billed into `total`, but no model change saves them."""
+    return sum(max(0.0, float(cost.get(k) or 0)) for k in ("web_search", "web_fetch"))
 
 
 def trace_cost(row: Json) -> float:
@@ -1119,7 +1151,8 @@ class SampleRow:
     halvings: int
     cluster: str
     cur_price: float  # this trace re-priced from the catalog, on the model it used
-    billed: float  # what orq billed for it, web search excluded
+    billed: float  # what orq billed for it, web search and web fetch excluded
+    fees: float  # the web search and web fetch fees billed with it
     source: str
     ask_chars: int
     prompt_tokens: int
@@ -1139,7 +1172,7 @@ class SampleRow:
 
     def to_json(self) -> Json:
         out = {k: getattr(self, k) for k in ("trace_id", "span_id", "model", "project", "weight", "inclusion",
-                                             "halvings", "cluster", "cur_price", "billed", "source", "ask_chars", "prompt_tokens", "flags", "picks",
+                                             "halvings", "cluster", "cur_price", "billed", "fees", "source", "ask_chars", "prompt_tokens", "flags", "picks",
                                              "savings", "tier", "fallback", "scenario_savings", "unpriced")}
         if self.score is not None:
             out["score"] = self.score
@@ -1197,6 +1230,28 @@ class Scan:
         return sum(r["spend"] for r in self.spend) + self.multi_spend
 
 
+class Terminated(SystemExit):
+    """SIGTERM or SIGHUP during a run: raised so the run's `finally` deletes the cached prompt texts."""
+
+
+def on_termination() -> Callable[[], None]:
+    """Turn SIGTERM and SIGHUP into Terminated, like Ctrl-C into KeyboardInterrupt, so a killed run or a closed
+    terminal still deletes the read cache; returns a function that restores the previous handlers. A no-op off the
+    main thread, where Python cannot install handlers."""
+    if threading.current_thread() is not threading.main_thread():
+        return lambda: None
+
+    def stop(signum: int, _frame: Any) -> None:
+        raise Terminated(128 + signum)
+    sigs = [s for s in (getattr(signal, "SIGTERM", None), getattr(signal, "SIGHUP", None)) if s is not None]
+    old = {s: signal.signal(s, stop) for s in sigs}
+
+    def restore() -> None:
+        for s, h in old.items():
+            signal.signal(s, h)
+    return restore
+
+
 class Analyzer:
     def __init__(self, args: argparse.Namespace):
         self.args = args
@@ -1227,6 +1282,7 @@ class Analyzer:
         self.plan = plan_of({})
         self.pacer: Pacer | None = None
         self.agg: dict[str, Tokens] = {}  # window token totals per model
+        self.totals_off: dict[str, str] = {}  # models whose token totals fail the pricing check, with the reason
         # per model, per draw: (multi-model cost, whole cost, weight) of its first window; see multi_share
         self.multi_obs: dict[str, list[tuple[float, float, float]]] = defaultdict(list)
         self.multi_spend = 0.0  # window spend in multi-model traces; exact in a filtered run, else from multi_obs
@@ -1449,6 +1505,8 @@ class Analyzer:
             return PoolInfo(None, "no intelligence index or price", None, [], False)
         if m not in self.agg:
             return PoolInfo(None, "no token totals", None, [], False)
+        if m in self.totals_off:  # pools are chosen on the totals, so totals that miss the spend choose nothing
+            return PoolInfo(None, self.totals_off[m], None, [], False)
         cands = self.candidates(m, scope)
         cost = self.traffic_cost(m)
         sw = switch_target(inc, cands, cost)
@@ -1712,10 +1770,26 @@ class Analyzer:
         with self.lock:
             if self.client is None:
                 try:
-                    self.client, self.refresh = make_client(self.args.workspace)
+                    self.client, self.refresh, cred = make_client(self.args.workspace)
                 except CredentialsError as e:
                     raise self.no_credentials(e) from e
+                self.use_credential(cred)
             return self.client
+
+    def use_credential(self, cred: str) -> None:
+        """Run the CLI with the credential the SDK uses. The CLI reads with an exported `ORQ_API_KEY` over its login
+        and ignores `--workspace` then, so with a login the key is kept out of every CLI call; otherwise reads,
+        telemetry and decisions would go to two workspaces. Without a login the key is all there is: the run reads
+        the key's own workspace, which nothing can check against `--workspace`."""
+        self.report["params"]["credential"] = cred
+        if cred == "login":
+            self.orq.env = without_api_key()
+            if os.environ.get("ORQ_API_KEY"):
+                self.caveat("credentials", "ORQ_API_KEY is exported but not used: every call uses the CLI login, "
+                                           "so --workspace applies to all of them")
+        elif self.args.workspace:
+            self.caveat("credentials", "no CLI login: every call uses ORQ_API_KEY, which reads its own workspace; "
+                                       f"check that the key belongs to {self.args.workspace}")
 
     @staticmethod
     def no_credentials(e: CredentialsError) -> Stop:
@@ -1749,8 +1823,8 @@ class Analyzer:
             probs = (answers.get("difficulty") or {}).get("probabilities")
             res = Decision(score=score(probs)) if probs else Decision(error="error")
             if probs:
-                self.decision_dir.mkdir(parents=True, exist_ok=True)
-                (self.decision_dir / f"{key}.json").write_text(json.dumps({"probabilities": probs}))
+                private_dir(self.decision_dir)
+                write_private(self.decision_dir / f"{key}.json", json.dumps({"probabilities": probs}))
         except SdkError as e:
             if e.status_code == 429:
                 raise Stop("decision rate limit", {
@@ -1772,6 +1846,7 @@ class Analyzer:
 
     def run(self) -> Json:
         done = False
+        restore = on_termination()
         try:
             try:
                 self._run()
@@ -1793,7 +1868,10 @@ class Analyzer:
             self.write()
             done = True
         finally:
-            self.cleanup(done and self.report["status"] == "ok")
+            try:
+                self.cleanup(done and self.report["status"] == "ok")
+            finally:
+                restore()
         return self.report
 
     def cleanup(self, ok: bool) -> None:
@@ -1813,11 +1891,11 @@ class Analyzer:
 
     def _run(self) -> None:
         a = self.args
+        self.sdk()  # credentials first: a run without them stops before it reads anything, and the CLI uses the same
         if not a.workspace:  # pin the active workspace so the cache keys, the window reuse and the page name it
             key = (self.orq("status", cache=False) or {}).get("active_workspace_key")
             if key:
                 a.workspace = self.orq.workspace = self.report["workspace"] = key
-        self.sdk()  # credentials first: a run without them stops before it reads anything
         self.set_window()
         self.load_decisions()
         self.log(f"window {self.frm} .. {self.to} ({self.days} days)")
@@ -1849,7 +1927,10 @@ class Analyzer:
         if heavy := [f"{m} {self.cpt[m]:.0f}" for m, _ in chat if (self.cpt.get(m) or 0) > AGENT_HEAVY_CALLS]:
             self.caveat("agent-heavy traffic", f"LLM calls per trace: {', '.join(heavy)}; each sampled trace is "
                         "routed as a whole on its last user message")
-        alloc = allocate([x for x in chat if x[0] in self.agg], target)
+        self.totals_off = {m: why for m, sp in chat if m in self.agg and (why := self.totals_check(m, sp))}
+        for m, why in self.totals_off.items():
+            self.caveat("token totals", f"{m}: {why}; no pool, no change-model figure, not sampled")
+        alloc = allocate([x for x in chat if x[0] in self.agg and x[0] not in self.totals_off], target)
         self.log(f"strata: {json.dumps(alloc)}")
         cells: dict[str, list[Cell]] = {}
         for m in alloc:
@@ -1891,8 +1972,11 @@ class Analyzer:
             if reason == "decision budget":
                 break
             have = Counter(d.model for d in drawn)
+            threads = {m: len({d.cluster for d in drawn if d.model == m}) for m in floor}
+            # a stratum drawn from fewer than STOP_MIN_CLUSTERS threads has a bootstrap range that understates its
+            # spread (one thread: zero width), so the precision stop waits for them
             if len(drawn) >= max(sum(floor.values()), STOP_MIN_DRAWS) and all(have[m] >= n for m, n in floor.items()) \
-                    and start + len(batch) < len(jobs):
+                    and all(threads[m] >= STOP_MIN_CLUSTERS for m in floor) and start + len(batch) < len(jobs):
                 ci = self.headline_ci(dict(chat), STOP_BOOTSTRAP)
                 if ci and (why := stop_reason(ci.savings, ci.ci90, total)):
                     reason = why
@@ -2040,7 +2124,7 @@ class Analyzer:
             row = SampleRow(trace_id=d.trace_id, span_id=d.span_id, model=m, project=d.project, weight=d.weight,
                             inclusion=d.inclusion, halvings=d.halvings, cluster=d.cluster,
                             cur_price=price_tokens(toks, cur.prices),
-                            billed=float(cost.get("total") or 0) - float(cost.get("web_search") or 0),
+                            billed=float(cost.get("total") or 0) - fees_of(cost), fees=fees_of(cost),
                             source=d.source, ask_chars=len(d.input or ""), prompt_tokens=toks.prompt,
                             tokens=toks, env=env)
             if cur.flag:
@@ -2104,15 +2188,20 @@ class Analyzer:
         rows = self.samples
         n = len(rows)
         scored = [r for r in rows if r.tier]
-        fb = sum(1 for r in rows if r.fallback in ("decision_timeout", "error", "empty_input", "prompt_limit"))
-        err = sum(1 for r in rows if r.fallback == "error")
+        # the fallback rates are of the asks that needed a decision (design.md, pilot checks): a trace already routed,
+        # or whose model has no pool in any scope, never asks, and counting it would dilute the failures
+        asked = [r for r in rows if r.fallback not in ("already_routed", "no_pool")
+                 and any(p.pool for p in self.pools_of(r.model).values())]
+        na = len(asked)
+        fb = sum(1 for r in asked if r.fallback in ("decision_timeout", "error", "empty_input", "prompt_limit"))
+        err = sum(1 for r in asked if r.fallback == "error")
         sysfb = sum(1 for r in rows if r.source in ("system", "instructions"))
         leaked = sum(1 for d in drawn if d.input and "<system-reminder>" in d.input)
         tiers = {r.tier["balanced"] for r in scored}
         checks = [
             ("tier mix is not a single tier", len(tiers) > 1 or len(scored) < 2, {"tiers": sorted(tiers)}),
-            ("fallbacks below 10%", fb / n < 0.10, {"fallbacks": fb, "n": n}),
-            ("errors other than timeouts below 2%", err / n < 0.02, {"errors": err, "n": n}),
+            ("fallbacks below 10%", not na or fb / na < 0.10, {"fallbacks": fb, "n": na}),
+            ("errors other than timeouts below 2%", not na or err / na < 0.02, {"errors": err, "n": na}),
             ("no system-reminder text in routing inputs", leaked == 0, {"inputs": leaked}),
             ("system-prompt fallback below 10%", sysfb / n < 0.10, {"system_fallback": sysfb, "n": n}),
         ]
@@ -2142,7 +2231,7 @@ class Analyzer:
     def draws(self) -> dict[str, list[Draw]]:
         by: dict[str, list[Draw]] = defaultdict(list)
         for r in self.samples:
-            by[r.model].append(Draw(r.model, r.weight, r.cur_price, dict(r.scenario_savings), r.cluster))
+            by[r.model].append(Draw(r.model, r.weight, r.cur_price, dict(r.scenario_savings), r.cluster, r.fees))
         return by
 
     def priced_ok(self, by: dict[str, list[Draw]], spend: dict[str, float]
@@ -2167,14 +2256,22 @@ class Analyzer:
             if agg is None or s <= 0:
                 miss[m] = "no token totals"
                 continue
-            own = price_tokens(agg, self.agg_price(m).prices)
-            gap = abs(own - s) / s
-            if gap > PRICING_GAP:
-                miss[m] = f"token totals priced {gap:.1%} off spend"
+            if why := self.totals_check(m, s):
+                miss[m] = why
                 continue
+            own = price_tokens(agg, self.agg_price(m).prices)
             sw = self.pools_of(m)[sc].switch
             per[m] = s * (own - price_tokens(agg, self.agg_price(sw).prices)) / own if sw else 0.0
         return per, miss
+
+    def totals_check(self, m: str, spend: float) -> str | None:
+        """Why `m`'s token totals cannot be used, or None: priced at the catalog they must land within PRICING_GAP of
+        its spend. Pools, switch targets and the change-model figure all come from them."""
+        agg = self.agg.get(m)
+        if agg is None or spend <= 0:
+            return None
+        gap = abs(price_tokens(agg, self.agg_price(m).prices) - spend) / spend
+        return f"token totals priced {gap:.1%} off spend" if gap > PRICING_GAP else None
 
     def estimate(self, spend: dict[str, float], total: float) -> None:
         by = self.draws()
@@ -2203,7 +2300,8 @@ class Analyzer:
                            "switch_source": "totals" if m in head_exact else None})
         for row in self.report["spend"]["by_model"]:
             if row["key"] not in by:
-                why = ("no token totals" if row["key"] not in self.agg else "not sampled") if row["key"] in spend \
+                why = ("no token totals" if row["key"] not in self.agg else self.totals_off.get(row["key"], "not sampled")) \
+                    if row["key"] in spend \
                     else "not a chat model (decision, embedding or media)"
                 not_covered.append({"model": row["key"], "spend": row["spend"], "reason": why})
         k = 30 / self.days
@@ -2306,7 +2404,7 @@ class Analyzer:
                 continue
             nxt = self.next_stronger(m)
             extra = None
-            den = sum(r.weight * r.cur_price for r in rows)
+            den = sum(r.weight * (r.cur_price + r.fees) for r in rows)  # a rate of spend, which includes fees
             if nxt and hard and den:
                 num = sum(r.weight * (price_tokens(r.tokens, self.price_on(nxt, r.env).prices) - r.cur_price)
                           for r in hard)
@@ -2358,12 +2456,16 @@ class Analyzer:
             results = list(ex.map(lambda t: self._safe(lambda: self.scan_thread(*t)), threads))
         cands = [c for res in results if res for c in res]
         prompt = sum(c.prompt_tokens for c in cands)
+        # only agents and deployments on orq count (design.md, Caching): there orq holds the model parameters that
+        # turn caching on; the rest is listed beside the figure, not in it
+        counted = [c for c in cands if c.candidate and c.product in ORQ_PRODUCTS]
         return {"threads_scanned": len(threads), "label": "found in scanned threads, not scaled to the window",
-                "savings_found": sum(c.savings for c in cands if c.candidate),
+                "savings_found": sum(c.savings for c in counted),
+                "savings_upper_bound": sum(c.savings for c in counted if c.upper_bound),
+                "savings_other": sum(c.savings for c in cands if c.candidate and c.product not in ORQ_PRODUCTS),
                 "cached_share": sum(c.cached_tokens for c in cands) / prompt if prompt else None,
                 "saved_by_cache": sum(c.cache_saved for c in cands),
                 "threads_caching": len({c.thread for c in cands if c.cached_tokens >= 0.2 * c.prompt_tokens > 0}),
-                "savings_orq": sum(c.savings for c in cands if c.candidate and c.product in ("agents", "deployments")),
                 "rows": [asdict(c) for c in sorted(cands, key=lambda c: -c.savings)[:50]]}
 
     def scan_thread(self, thread: str, project: str, spend: float) -> list[CacheCandidate]:
@@ -2532,8 +2634,31 @@ def _day(iso: str) -> str:
     return f"{d.day} {d:%b %Y}"
 
 
-def _filter_text(f: Json) -> str:
-    return f"{f.get('field')} {f.get('op')} {', '.join(str(v) for v in f.get('values') or [])}"
+def _filter_text(f: Json, redact: bool = False) -> str:
+    vals = ["(hidden)" if redact and "thread" in str(f.get("field") or "") else str(v) for v in f.get("values") or []]
+    return f"{f.get('field')} {f.get('op')} {', '.join(vals)}"
+
+
+HIDDEN = "(hidden)"
+
+
+def _thread_ids(report: Json) -> list[str]:
+    """Every thread id report.json holds (caching rows, sample clusters, thread filters), longest first so a
+    shorter id inside a longer one is not replaced first."""
+    ids = {str(r.get("thread")) for r in (report.get("caching") or {}).get("rows") or [] if r.get("thread")}
+    ids |= {str(r.get("thread")) for r in ((report.get("summary") or {}).get("caching") or {}).get("rows") or []
+            if r.get("thread")}
+    ids |= {str(r["cluster"]) for r in report.get("samples") or [] if r.get("cluster")}
+    for f in ((report.get("params") or {}).get("filters") or []):
+        if "thread" in str(f.get("field") or ""):
+            ids |= {str(v) for v in f.get("values") or []}
+    return sorted((i for i in ids if len(i) >= 4), key=lambda i: (-len(i), i))
+
+
+def _redacted(text: str, ids: list[str]) -> str:
+    for i in ids:
+        text = text.replace(i, HIDDEN)
+    return text
 
 
 def _txt(x: Any) -> str:
@@ -3094,8 +3219,8 @@ def _move(info: Json | None) -> Move | None:
 
 def _confidence(lever: str, n: int) -> Literal["high", "medium", "low", "exact"]:
     """How far to trust one row's saving. Change model is priced from the model's token totals over the whole window,
-    not from a sample, so it is exact. A Smart Router saving rests on the model's n sampled calls: 30 or more is high,
-    15 or more medium, fewer low."""
+    not from a sample, so it is exact. A Smart Router saving rests on the model's n independent sampled calls (calls
+    in one conversation count once, see _rec_rows): 30 or more is high, 15 or more medium, fewer low."""
     if lever == "switch":
         return "exact"
     return "high" if n >= CONFIDENCE_HIGH_MIN else "medium" if n >= CONFIDENCE_MEDIUM_MIN else "low"
@@ -3118,6 +3243,10 @@ def _rec_rows(report: Json, per_month: float, lever: str, keys: dict[str, str]) 
         saved = max(0.0, f["strata"].get(m, 0))
         now = min(saved, max(0.0, today.get(m, 0.0)))
         n = sum(mv.get("n") or 0 for mv in moves if mv.get("used") == m)
+        # draws of one conversation are not independent: 50 draws of one thread are one observation, and their
+        # bootstrap range is zero-width, so confidence counts distinct threads when the stratum records them
+        threads = st.get("clusters")
+        independent = min(n, threads) if isinstance(threads, int) else n
         spend = (st.get("spend") or 0) * per_month
         head, today_move = f["h_info"].get(m, {}), f["e_info"].get(m)
         fl = _flow(m, head, moves)
@@ -3127,7 +3256,8 @@ def _rec_rows(report: Json, per_month: float, lever: str, keys: dict[str, str]) 
             today_move=_move(today_move), targets=fl.targets, enable=fl.enable, spend_per_month=spend,
             saved_per_month=saved, pct_of_model_spend=_of(saved, spend), saved_today_per_month=now,
             saved_after_enabling_per_month=saved - now, sampled_calls=n,
-            confidence=_confidence(lever, n) if saved > 0 else None,
+            sampled_threads=threads if isinstance(threads, int) else None,
+            confidence=_confidence(lever, independent) if saved > 0 else None,
             share_hard=hard.get(m) if saved > 0 else None))
     return out
 
@@ -3214,9 +3344,11 @@ def summary(report: Json) -> Json:
             "not_analysed": _not_analysed(report, per_month, rec).model_dump(),
             "sampled_moves": [{k: mv.get(k) for k in MOVE_FIELDS} for mv in (report.get("routing") or {}).get("moves") or []],
             "caching": {"threads_scanned": ca.get("threads_scanned"), "savings_found": ca.get("savings_found"),
+                        "savings_upper_bound": ca.get("savings_upper_bound"), "savings_other": ca.get("savings_other"),
                         "cached_share": ca.get("cached_share"), "saved_by_cache": ca.get("saved_by_cache"),
                         "threads_caching": ca.get("threads_caching"), "error": ca.get("error"),
-                        "rows": [{k: r.get(k) for k in CACHE_FIELDS} for r in ca.get("rows") or [] if r.get("candidate")][:20]}}
+                        "rows": [{k: r.get(k) for k in CACHE_FIELDS} for r in ca.get("rows") or []
+                                 if r.get("candidate") and r.get("product") in ORQ_PRODUCTS][:20]}}
 
 
 def _summary_sampling(report: Json) -> Json | None:
@@ -3232,7 +3364,8 @@ def _summary_sampling(report: Json) -> Json | None:
 
 
 MOVE_FIELDS = ("used", "pick", "tier", "n", "fallback", "costs_more", "weighted_savings")
-CACHE_FIELDS = ("thread", "agent", "model", "turns", "savings", "action")
+CACHE_FIELDS = ("thread", "agent", "model", "turns", "savings", "upper_bound", "action")
+ORQ_PRODUCTS = ("agents", "deployments")  # the traffic the caching figure counts
 
 
 def _ranges_overlap(head: Json) -> bool:
@@ -3266,6 +3399,8 @@ def _confidence_tip(r: Recommendation) -> str:
         return ("Exact: priced from this model's token totals over the whole window, not from a sample, "
                 "so there is no sampling error.")
     calls = _plural(r.sampled_calls, "sampled call")
+    if r.sampled_threads is not None and r.sampled_threads < r.sampled_calls:
+        calls += f" from {_plural(r.sampled_threads, 'conversation')} (calls in one conversation count once)"
     base = f"based on {calls} of this model, each compared with the candidate."
     need = {"high": f"High needs {CONFIDENCE_HIGH_MIN} or more.",
             "medium": f"High needs {CONFIDENCE_HIGH_MIN} or more.",
@@ -3458,9 +3593,17 @@ def _caching_body(cs: SummaryCaching) -> str:
     now = (f"{_pct(share)} of input tokens in {scope} were read from cache, saving "
            f"{_usd(cs.saved_by_cache or 0)} in those threads." if share else
            f"No input tokens in {scope} were read from cache.")
+    upper, other = cs.savings_upper_bound or 0, cs.savings_other or 0
+    notes = ""
+    if upper > 0:
+        notes += (f" {_usd(upper)} of it is on automatic caching (OpenAI), an upper bound: it is saved only if the "
+                  "prompt prefix stays the same between turns.")
+    if other >= 1:
+        notes += (f" Threads outside orq agents and deployments would add {_usd(other)}; they are not counted, "
+                  "because orq does not hold their model parameters.")
     if found >= 1:
-        return (f"<p>{now}</p><p><b>Turning caching on where it is missing:</b> {_usd(found)} more in those threads, "
-                "not scaled to the window.</p>")
+        return (f"<p>{now}</p><p><b>Turning caching on where it is missing</b> in orq agents and deployments: "
+                f"{_usd(found)} more in those threads, not scaled to the window.{notes}</p>")
     head = "Caching already works here." if share else "No caching change needed."
     tail = (f"Turning it on where it is missing would add {_usd(found)}." if share else
             f"Caching would save {_usd(found)}: the turns are too short or too far apart for the cache to pay off.")
@@ -3550,9 +3693,9 @@ def _setup_commands(plan: Json) -> str:
                   "-o json -j model_ref --raw) && echo \"$k created: use $ref\"",
                   "}"]
     if plan["enable"]:
-        lines += [f"enable {m}" for m in plan["enable"]]
+        lines += [f"enable {shlex.quote(m)}" for m in plan["enable"]]
     if router:
-        lines += [f"router {m['key']} {' '.join(m['pool'])}" for m in plan["moves"]]
+        lines += [shlex.join(["router", m["key"], *m["pool"]]) for m in plan["moves"]]
         lines += ["echo " + shlex.quote(f"then change {m['model']} to {m['to']} in your code and deployments")
                   for m in plan.get("replacements") or []]
     return "\n".join(lines)
@@ -3646,14 +3789,16 @@ def _copy_id(text: str) -> str:
     return "cp" + hashlib.sha1(text.encode()).hexdigest()[:10]
 
 
-def _stored_plans(summ: Summary) -> dict[str, Json]:
-    """The setup plans (see _setup_plan) as the summary stores them."""
+def _stored_plans(summ: Summary, workspace: Any) -> dict[str, Json]:
+    """The setup plans (see _setup_plan) as the summary stores them, for `workspace`: every command on the page
+    names it, so it is never applied to whichever workspace the reader's CLI happens to be on."""
     def dump(xs: list[RouterSetup] | list[Replacement]) -> list[Json]:
         return [x.model_dump() for x in xs]
 
     return {"router": {"lever": "router", "enable": summ.router.enable, "moves": dump(summ.router.routers),
-                       "replacements": dump(summ.router.replacements)},
-            "switch": {"lever": "switch", "enable": summ.switch.enable, "moves": dump(summ.switch.replacements)}}
+                       "replacements": dump(summ.router.replacements), "workspace": workspace},
+            "switch": {"lever": "switch", "enable": summ.switch.enable, "moves": dump(summ.switch.replacements),
+                       "workspace": workspace}}
 
 
 def _and(moves: list[Json]) -> str:
@@ -3752,6 +3897,9 @@ def render(report: Json, narrative: dict[str, str], redact: bool) -> str:
     cs = report["summary"]["caching"]  # the caching slot is only used when the caching card is shown
     if not cs.get("error") and (cs["savings_found"] or 0) >= 1 and not narrative.get("caching"):
         raise SystemExit("narrative slots empty: caching")
+    if redact:  # thread ids leave the page everywhere, not only the caching table: the narrative and Scope line too
+        ids = _thread_ids(report)
+        narrative = {k: _redacted(v, ids) for k, v in narrative.items()}
     S = Summary.model_validate(report["summary"])
     cs, win = S.caching, S.window
     ws = str(report.get("workspace") or "your workspace")
@@ -3806,7 +3954,7 @@ def render(report: Json, narrative: dict[str, str], redact: bool) -> str:
                     "Test answer quality before moving traffic.</p>")
             + "</section>")
 
-    setup = _setup_card(_stored_plans(S), rec, report.get("workspace"))
+    setup = _setup_card(_stored_plans(S, report.get("workspace")), rec, report.get("workspace"))
     toc = [("do", "What to do"), ("setup", "Set it up"), ("scopes", "Other model choices"), ("details", "Details")]
     nav = ("<nav class=toc aria-label='On this page'><span>On this page</span><ul>"
            + "".join(f"<li><a href='#{k}'>{t}</a></li>" for k, t in toc if k != "setup" or setup) + "</ul></nav>")
@@ -3815,7 +3963,8 @@ def render(report: Json, narrative: dict[str, str], redact: bool) -> str:
     cap = ""
     if (win.requested or 0) > win.days:
         cap = f"; you asked for {win.requested}, the workspace keeps traces for {win.retention} days"
-    scope = (f"<p class=m>Scope: {html.escape('; '.join(_filter_text(f) for f in S.filters))}</p>" if S.filters else "")
+    scope = (f"<p class=m>Scope: {html.escape('; '.join(_filter_text(f, redact) for f in S.filters))}</p>"
+             if S.filters else "")
     head = (f"<header class=top><div><h1>Where you can save on LLM spend</h1>"
             f"<p class=m>{html.escape(ws)} · {html.escape(_day(win.from_))} to {html.escape(to_day)} "
             f"({win.days} days{cap}), scaled to a month: {_usd0(spend_pm)}/mo LLM spend.</p>{scope}</div>{theme}</header>")
@@ -3857,9 +4006,11 @@ def render(report: Json, narrative: dict[str, str], redact: bool) -> str:
     if not caching_small and not caching_error:
         dets.append(_details("Caching candidates", f"{cs.threads_scanned} threads scanned",
                              _table([r.model_dump() for r in cs.rows],
-                                    [("Thread", "thread", lambda t: "(hidden)" if redact else t),
+                                    [("Thread", "thread", lambda t: HIDDEN if redact else t),
                                      ("Agent", "agent", lambda a: a or "no agent"), ("Model", "model", str),
-                                     ("Turns", "turns", str), ("Saving", "savings", _usd), ("Action", "action", str)],
+                                     ("Turns", "turns", str), ("Saving", "savings", _usd),
+                                     ("Upper bound", "upper_bound", lambda b: "yes" if b else "no"),
+                                     ("Action", "action", str)],
                                     "Caching candidates")))
     intro = ""
     if caching_error:
@@ -4020,12 +4171,19 @@ class CacheRow(_Obj):
     model: Any
     turns: Any
     savings: Any
+    upper_bound: bool | None = Field(None, description="Automatic caching (OpenAI): the saving is an upper bound.")
     action: Any
 
 
 class SummaryCaching(_Obj):
     threads_scanned: int | None
-    savings_found: float | None
+    savings_found: float | None = Field(description="Caching saving in the scanned threads of orq agents and "
+                                                    "deployments only, not scaled to the window.")
+    savings_upper_bound: float | None = Field(
+        None, description="The part of savings_found on automatic caching (OpenAI): an upper bound, since it needs a "
+                          "stable prompt prefix.")
+    savings_other: float | None = Field(
+        None, description="Caching saving in scanned threads outside orq agents and deployments: shown, not counted.")
     error: str | None
     rows: list[CacheRow] = Field(description="Up to 20 candidate threads, largest saving first.")
     cached_share: float | None = Field(description="Share of input tokens in the scanned threads already read from cache.")
@@ -4111,6 +4269,9 @@ class Recommendation(_Obj):
     saved_today_per_month: float | None
     saved_after_enabling_per_month: float | None
     sampled_calls: int
+    sampled_threads: int | None = Field(
+        None, description="Distinct threads (a trace without one is its own) among the sampled calls; confidence "
+                          "counts the smaller of the two, since calls in one conversation are not independent.")
     confidence: Literal["high", "medium", "low", "exact"] | None
     share_hard: float | None
 
@@ -4192,6 +4353,9 @@ class Params(_Obj):
     seed: int
     counterfactual_test: bool
     filters: list[dict[str, Any]] = Field(_ABSENT, description="--filters: every trace read was scoped to these.")
+    credential: Literal["login", "api_key"] = Field(
+        _ABSENT, description="What every call of the run used: the CLI login (ORQ_API_KEY kept out of the CLI, so "
+                             "--workspace applies), else ORQ_API_KEY, which reads its own workspace.")
     sample_source: Literal["flag", "plan"] = Field(
         _ABSENT, description="flag: --sample; plan: the default for the workspace's plan.")
     cell_grain: dict[str, Literal["hour", "6h", "day"]] = Field(
@@ -4285,6 +4449,8 @@ class Sample(_Obj):
     cluster: str = Field(_ABSENT, description="Bootstrap cluster: the thread, else the trace.")
     cur_price: float
     billed: float
+    fees: float = Field(_ABSENT, ge=0, description="Web search and web fetch fees billed with the trace: in the "
+                                                   "saving rate's denominator, never in a saving.")
     savings: PerProfile
     picks: dict[str, Any]
     fallback: str | None
@@ -4412,8 +4578,9 @@ class CounterfactualTest(_Obj):
 class Caching(_Obj):
     threads_scanned: int = _ABSENT
     label: str = _ABSENT
-    savings_found: float = _ABSENT
-    savings_orq: float = _ABSENT
+    savings_found: float = Field(_ABSENT, description="Orq agents and deployments only (design.md, Caching).")
+    savings_upper_bound: float = Field(_ABSENT, description="Part of savings_found on automatic caching: an upper bound.")
+    savings_other: float = Field(_ABSENT, description="Scanned threads outside orq agents and deployments; not counted.")
     rows: list[Any] = _ABSENT
     error: str = _ABSENT
     cached_share: float | None = None
@@ -4440,7 +4607,7 @@ REPORT_RULES: JsonDict = {  # the JSON Schema form of Report._finished_run_parts
 
 class Report(_Obj):
     model_config = ConfigDict(extra="allow", title="orq-find-cost-savings report.json", json_schema_extra=REPORT_RULES)
-    schema_version: Literal["1.4"]
+    schema_version: Literal["1.5"]
     generated_at: str
     workspace: str | None
     status: Literal["ok", "stopped"]
@@ -4547,7 +4714,8 @@ def main(argv: list[str] | None = None) -> int:
     rn = sub.add_parser("render", help="merge narrative.md into report.html; a stopped run gets a page that says why")
     rn.add_argument("--out", required=True)
     rn.add_argument("--narrative", help="narrative.md; not needed for a stopped run, whose page has no narrative")
-    rn.add_argument("--redact", action="store_true", help="hide thread ids in the caching table")
+    rn.add_argument("--redact", action="store_true", help="hide thread ids everywhere on the page: the caching "
+                    "table, the Scope line and the narrative")
     sub.add_parser("schema", help="print the JSON Schema of report.json, generated from the Report model")
     a = ap.parse_args(argv)
     if a.cmd == "schema":

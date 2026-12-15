@@ -165,7 +165,7 @@ REAL_MAKE_CLIENT = c.make_client
 
 @pytest.fixture(autouse=True)
 def fake_sdk(monkeypatch):
-    monkeypatch.setattr(c, "make_client", lambda workspace: (FakeOrq.last.client, lambda: None))
+    monkeypatch.setattr(c, "make_client", lambda workspace: (FakeOrq.last.client, lambda: None, "login"))
 
 
 def ns(tmp_path, **kw):
