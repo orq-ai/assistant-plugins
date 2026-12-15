@@ -119,8 +119,8 @@ Python evals return `bool` (for boolean output type) or a numeric value (for num
 > The last `def` in the code editor is the entry-point. You can define helper functions above it.
 
 - Choose judge model from the Model Garden
-- Evaluators can be used as **guardrails** on deployments (block responses below threshold)
-- Also supports **function** (`type: "function_eval"` with `function_params.type` — `exact_match`, `contains_any`, `contains_none`, `is_valid_json`, `bert_score`, `bleu_score`, `cosine_similarity`) and **RAGAS** (`type: "ragas"`) evaluator types, both outside this skill's scope; see orq docs and `orq-cli`
+- Evaluators can be used as **guardrails** on deployments (block responses below threshold) <!-- requires: managed_agents.deployments -->
+- Also supports **function** (`type: "function_eval"` with `function_params.type` — `exact_match`, `contains_any`, `contains_none`, `is_valid_json`, `bert_score`, `bleu_score`, `cosine_similarity`) and **RAGAS** (`type: "ragas"`) evaluator types, both outside this skill's scope; see orq docs
 
 ### orq MCP Tools
 
@@ -269,17 +269,20 @@ Your JSON Evaluation:
 
 8. **If labels are insufficient, set up human labeling:**
 
+   <!-- requires: annotations -->
    **Using orq.ai Annotation Queues (recommended):**
    - Create an annotation queue for the target criterion in the orq.ai platform
    - Configure it to show: input, output, and any relevant context (retrievals, reference)
    - Assign domain experts as reviewers
    - Prefer binary Pass/Fail labels (scales need more calibration data)
    - See: https://docs.orq.ai/docs/administer/annotation-queue
+   <!-- /requires -->
 
    **Using orq.ai Human Review:**
    - Attach human review directly to individual spans in traces
    - Reviewers see full trace context (not just input/output summaries)
-   - Create the Human Review definition inside the project, not at workspace level: a definition without a project shows as Legacy in the UI. How: [`orq-cli` command map](../orq-cli/resources/command-map.md), "Annotation definitions". If `orq-cli` is not installed, say so; the short version is `orq request POST /v2/human-evals` with `project_id` in the body, and `PATCH /v2/human-evals/<id>` with the full definition plus `project_id` to fix a Legacy one
+   - Create the Human Review definition inside the project, not at workspace level: a definition without a project shows as Legacy in the UI. The short version is `POST /v2/human-evals` with `project_id` in the body, and `PATCH /v2/human-evals/<id>` with the full definition plus `project_id` to fix a Legacy one.
+     The full commands are in the [`orq-cli` command map](../orq-cli/resources/command-map.md), "Annotation definitions"; if `orq-cli` is not installed, say so. <!-- requires: orq-cli -->
    - See: https://docs.orq.ai/docs/evaluators/human-review
 
    **Labeling guidelines for reviewers:**
@@ -392,8 +395,10 @@ Your JSON Evaluation:
     - Test-set metrics from step 12, with the number of examples: TPR/TNR for binary, per-label plus macro precision/recall for categorical, error and correlation for numeric
     - Known limitations or edge cases
 
+<!-- requires: orq-evaluator-alignment -->
 16. **Recommend evaluator alignment** (LLM-as-Judge only):
     After creating an LLM evaluator, suggest running `orq-evaluator-alignment` to measure cross-model stability and judge-human agreement on production traces. This validates the evaluator beyond the held-out test set and catches drift over time. Not applicable to Python/code-based evaluators.
+<!-- /requires -->
 
 ### Phase 7: Ongoing Maintenance
 
