@@ -14,6 +14,8 @@ const SESSION_HEADER = "x-session-id";
 const SHUTDOWN_DEADLINE_MS = 1500;
 const START_SOURCES = { startup: "startup", new: "startup", resume: "resume", fork: "fork" };
 const END_REASONS = { quit: "prompt_input_exit", new: "clear", resume: "resume", fork: "other" };
+// After these Pi keeps running, so the outbox worker finishes on its own.
+const CONTINUING_REASONS = new Set(["new", "resume", "fork", "reload"]);
 
 function warnFailure(action, err) {
   process.stderr.write(`[orq-trace] WARN: ${action} failed: ${err?.message || err}\n`);
@@ -51,8 +53,10 @@ function createOutbox() {
     worker ??= run();
   }
 
-  // Waits for the worker up to the deadline. What has not been confirmed by
-  // then goes to the on-disk queue, which the next session's first send drains.
+  // For a shutdown that ends the process. Waits for the worker up to the
+  // deadline; what has not been confirmed by then goes to the on-disk queue,
+  // which the next session's first send drains. Not for a shutdown Pi survives:
+  // the request still in flight would queue its own data again when it fails.
   async function settle(deadlineMs) {
     let timer;
     const expired = new Promise((resolve) => {
@@ -235,7 +239,7 @@ export function setup(pi) {
     }
     const reason = END_REASONS[event?.reason];
     if (reason) outbox.add({ records: [endFactRecord(closing.sessionId, reason)] });
-    await outbox.settle(SHUTDOWN_DEADLINE_MS);
+    if (!CONTINUING_REASONS.has(event?.reason)) await outbox.settle(SHUTDOWN_DEADLINE_MS);
   }
 
   pi.on("session_start", (event, ctx) =>
