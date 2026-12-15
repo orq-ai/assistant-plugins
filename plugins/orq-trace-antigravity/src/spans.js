@@ -172,6 +172,7 @@ function chatSpan(context, call) {
       attr("orq.conversation.message_from", call.messageFrom),
       attr("orq.conversation.message_to", call.messageTo),
       attr("orq.conversation.input_count", call.inputCount),
+      attr("orq.conversation.user_turn", call.userTurn === true),
       attr("gen_ai.input.messages", JSON.stringify(input)),
       attr("gen_ai.output.messages", JSON.stringify([output])),
       ...usageAttrs(model.usage),

@@ -41,6 +41,13 @@ function withToolCallIds(conversationId, steps) {
 // step are its input, and the steps after it are its tool results. A model
 // step whose results are not all written yet ends the batch; it is read again
 // on the next flush.
+// Same rule the processor applies to routed calls: the input ends with a typed
+// user message once trailing system messages are skipped.
+function isUserTurn(inputs) {
+  const last = inputs.findLast((step) => step.kind !== "system");
+  return last?.kind === "user" && Boolean(last.text?.trim());
+}
+
 function groupCalls(steps, lastModelIndex) {
   const byIndex = new Map(steps.map((step) => [step.index, step]));
   const lastIndex = steps.at(-1)?.index ?? -1;
@@ -57,9 +64,11 @@ function groupCalls(steps, lastModelIndex) {
         const result = byIndex.get(step.index + 1 + position);
         return result?.kind === "tool_result" ? result : null;
       });
+      const inputs = before.filter((entry) => entry.kind !== "error");
       calls.push({
         model: step,
-        inputs: before.filter((entry) => entry.kind !== "error"),
+        inputs,
+        userTurn: isUserTurn(inputs),
         results,
         endTime: results[0]?.time ?? step.time,
       });
