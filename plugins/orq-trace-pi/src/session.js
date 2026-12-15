@@ -5,13 +5,13 @@ import { endFactRecord, linkRecord, startFactRecord } from "./facts.js";
 import { getCheckedOutBranch, getGitDirectory, resolveCommitSha } from "./git.js";
 import { commandMatchesKind, commitShortShas, pullRequestUrl } from "./links.js";
 import { isFactsMode } from "./mode.js";
-import { sendLogRecords, sendSpans } from "./otlp.js";
+import { buildBatchPayload, buildLogsPayload, currentDestination, sendLogRecords, sendSpans } from "./otlp.js";
 import { chatSpan, contentText, partsMessages, rootSpan, toolCallCount, toolSpan } from "./spans.js";
-import { loadSessionState, pruneStaleFiles, saveSessionState } from "./state.js";
+import { enqueuePayload, loadSessionState, pruneStaleFiles, saveSessionState } from "./state.js";
 
 const ORQ_PROVIDER = "orq";
 const SESSION_HEADER = "x-session-id";
-const SESSION_END_TIMEOUT_MS = 1500;
+const SHUTDOWN_DEADLINE_MS = 1500;
 const START_SOURCES = { startup: "startup", new: "startup", resume: "resume", fork: "fork" };
 const END_REASONS = { quit: "prompt_input_exit", new: "clear", resume: "resume", fork: "other" };
 
@@ -25,6 +25,52 @@ async function safely(action, fn) {
   } catch (err) {
     warnFailure(action, err);
   }
+}
+
+// Pi awaits every extension handler, so a handler that posted to orq would hold
+// the turn, the tool call or the quit for as long as the request takes. Handlers
+// only add to this outbox; one worker posts in order, off Pi's path.
+function createOutbox() {
+  const items = [];
+  let worker = null;
+
+  async function run() {
+    while (items.length > 0) {
+      const item = items[0];
+      await safely("sending session data", () =>
+        item.spans ? sendSpans(item.spans) : sendLogRecords(item.records),
+      );
+      if (items[0] === item) items.shift();
+    }
+    worker = null;
+  }
+
+  function add(item) {
+    if ((item.spans ?? item.records).length === 0) return;
+    items.push(item);
+    worker ??= run();
+  }
+
+  // Waits for the worker up to the deadline. What has not been confirmed by
+  // then goes to the on-disk queue, which the next session's first send drains.
+  async function settle(deadlineMs) {
+    let timer;
+    const expired = new Promise((resolve) => {
+      timer = setTimeout(resolve, deadlineMs);
+    });
+    await Promise.race([worker ?? Promise.resolve(), expired]);
+    clearTimeout(timer);
+    for (const item of items.splice(0)) {
+      await safely("queueing unsent session data", () =>
+        enqueuePayload({
+          orqDestination: currentDestination(),
+          payload: item.spans ? buildBatchPayload(item.spans) : buildLogsPayload(item.records),
+        }),
+      );
+    }
+  }
+
+  return { add, settle };
 }
 
 function sessionIdOf(ctx) {
@@ -63,6 +109,7 @@ export function setup(pi) {
   pruneStaleFiles().catch(() => {});
 
   let open = null;
+  const outbox = createOutbox();
 
   async function onStart(event, ctx) {
     const sessionId = sessionIdOf(ctx);
@@ -76,7 +123,7 @@ export function setup(pi) {
     }
     const source = START_SOURCES[event?.reason];
     if (!source) return;
-    await sendLogRecords([startFactRecord(sessionId, { source, model: ctx.model?.id }, cwd)]);
+    outbox.add({ records: [startFactRecord(sessionId, { source, model: ctx.model?.id }, cwd)] });
   }
 
   function onContext(event) {
@@ -127,7 +174,7 @@ export function setup(pi) {
     open.tools.set(event.toolCallId, { args: event.args, startMs: Date.now() });
   }
 
-  async function onToolEnd(event) {
+  function onToolEnd(event) {
     const session = open;
     if (!session || typeof event?.toolCallId !== "string") return;
     const started = session.tools.get(event.toolCallId);
@@ -153,11 +200,11 @@ export function setup(pi) {
     const command = started?.args?.command;
     if (typeof command !== "string") return;
     const refs = linkRefs(command, resultText, event.isError === true, session.cwd);
-    await sendLogRecords(
-      refs.map((link) =>
+    outbox.add({
+      records: refs.map((link) =>
         linkRecord(session.sessionId, { ...link, toolUseId: event.toolCallId, cwd: session.cwd }),
       ),
-    );
+    });
   }
 
   async function flush(session) {
@@ -173,25 +220,22 @@ export function setup(pi) {
       totalTurns: session.state.total_turns ?? 0,
       totalToolCalls: session.state.total_tool_calls ?? 0,
     });
-    await sendSpans([root, ...spans]);
+    outbox.add({ spans: [root, ...spans] });
   }
 
   async function onShutdown(event) {
     const closing = open;
     open = null;
     if (!closing) return;
-    await safely("sending the session spans", () => flush(closing));
+    await safely("building the session spans", () => flush(closing));
     if (closing.gitDir) {
       await safely("removing the open session", () =>
         removeActiveThread(closing.gitDir, closing.sessionId),
       );
     }
     const reason = END_REASONS[event?.reason];
-    if (!reason) return;
-    await sendLogRecords([endFactRecord(closing.sessionId, reason)], {
-      drain: false,
-      timeoutMs: SESSION_END_TIMEOUT_MS,
-    });
+    if (reason) outbox.add({ records: [endFactRecord(closing.sessionId, reason)] });
+    await outbox.settle(SHUTDOWN_DEADLINE_MS);
   }
 
   pi.on("session_start", (event, ctx) =>
@@ -207,8 +251,14 @@ export function setup(pi) {
     }
   });
   pi.on("tool_execution_start", onToolStart);
-  pi.on("tool_execution_end", (event) => safely("recording a tool call", () => onToolEnd(event)));
-  pi.on("agent_settled", () => safely("sending the session spans", () => flush(open)));
+  pi.on("tool_execution_end", (event) => {
+    try {
+      onToolEnd(event);
+    } catch (err) {
+      warnFailure("recording a tool call", err);
+    }
+  });
+  pi.on("agent_settled", () => safely("building the session spans", () => flush(open)));
   pi.on("session_shutdown", (event) =>
     safely("recording the session end", () => onShutdown(event)),
   );
