@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.6.0] - 2026-12-15
+
+### Added
+
+- `orq-trace-antigravity`: a new plugin that captures Google Antigravity (`agy`) sessions as coding threads. Its hooks queue jobs for a background worker, which replays each conversation's transcript into chat, tool, subagent and error spans, sends start and resume facts and commit, push and pull request links, and keeps undelivered payloads queued until **Orq.ai** is reachable. Chat spans set `orq.conversation.user_turn`, so a thread counts prompts rather than model calls. `orq connect antigravity capture` installs it; `TRACE_ORQ_REDACT_CONTENT=1` redacts content and `ORQ_TRACE_DISABLED=1` turns it off.
+- `orq-cli` skill: the coding-agents reference lists Antigravity, its plugin directory and where its key is stored.
+
 ## [6.5.4] - 2026-12-14
 
 ### Fixed
