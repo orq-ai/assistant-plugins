@@ -54,7 +54,7 @@ Then the template, grounded in the current evaluatorq API:
 import asyncio
 from evaluatorq import DatasetIdInput, evaluatorq, exact_match_evaluator, job, llm_jury
 
-CANDIDATES = ['openai/gpt-5', 'anthropic/claude-opus-4-1', 'google-ai/gemini-2.5-pro']
+CANDIDATES = ['openai/gpt-6-sol', 'anthropic/claude-sonnet-5-5', 'google/gemini-3.5-flash']
 
 def make_job(model: str):
     @job(model)

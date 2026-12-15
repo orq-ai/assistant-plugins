@@ -8,4 +8,6 @@ cd "$(dirname "$0")/../.."
 for f in plugin.json .claude-plugin/plugin.json .codex-plugin/plugin.json .cursor-plugin/plugin.json; do
   sed -E -i.bak "s/^([[:space:]]*\"version\"[[:space:]]*:[[:space:]]*)\"[^\"]*\"/\1\"$v\"/" "$f" && rm "$f.bak"
 done
+# directory/orq/ carries the version too; it is generated from plugin.json.
+node tests/scripts/build-directory-plugin.mjs
 echo "set $v; add a CHANGELOG.md '## [$v] - $(date +%F)' entry"

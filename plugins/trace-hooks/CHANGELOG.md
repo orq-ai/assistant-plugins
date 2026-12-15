@@ -2,6 +2,11 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
+## [0.8.0] - 2026-12-09
+
+### Added
+- The session start fact carries the Claude subscription this machine is signed in with, as `orq.session.subscription.provider`, `product`, `account_ref` (the Claude organization id), `plan` and `plan_tier`, read from `claude auth status --json`. orq records it on the session owner's My activity whichever way the session bills. The orq routing variables (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`, `ANTHROPIC_BASE_URL`, `ANTHROPIC_CUSTOM_HEADERS`) are removed for that read, so it describes the stored claude.ai login. Nothing is sent for an API-key login, and no credential is read.
+
 ## [0.7.1] - 2026-12-03
 
 ### Changed

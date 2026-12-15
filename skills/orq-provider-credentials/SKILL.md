@@ -49,7 +49,7 @@ Probed 2026-11-24 with CLI 12.13.0, prod and staging. What a management key gets
 
 - **NEVER** ask for, accept or repeat a secret in chat. If the user pastes one, tell them to rotate it at the provider.
 - **NEVER** Read, `cat` or print a body file after the user has put a secret in it, and never print a response's `configuration` block.
-- **ALWAYS** pass secrets through a file the user fills in, with `--from-file <path>`, never on the command line (see [`orq-cli`](../orq-cli/SKILL.md), profile section). Tell them to `chmod 600` the file and to delete it afterwards.
+- **ALWAYS** pass secrets through a file the user fills in, with `--from-file <path>`, never on the command line (see the profile commands under "Authenticate" in [`orq-cli/resources/auth-and-workspaces.md`](../orq-cli/resources/auth-and-workspaces.md#authenticate)). Tell them to `chmod 600` the file and to delete it afterwards.
 - **ALWAYS** confirm with AskUserQuestion before each create, and twice before a delete; then run the delete with `--force`.
 - **ALWAYS** follow the credential rules in [`orq-cli`](../orq-cli/SKILL.md) (never expand `$ORQ_API_KEY`; `ORQ_API_KEY` wins over a login) and [`coding-agents.md`](../orq-cli/resources/coding-agents.md).
 

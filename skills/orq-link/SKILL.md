@@ -26,7 +26,7 @@ Probed 2026-11-24 with CLI 12.13.0 on prod, research workspace, project API key.
 
 - **Routes take the id, never the key or name.** `datasets/<display_name>` opens nothing. The id field differs per group; the routes file names it per row.
 - **Datasets, experiments, skills and annotation queues have no `key`.** Match the user's name against `display_name`. Names are not unique: two datasets can share one, so ask when the match is not a single row.
-- **Lists page.** Pass each group's maximum `--limit` from the [`orq-cli`](../orq-cli/SKILL.md) "Lists truncate silently" table (`deployments` stops at 50); when `has_more` is `true`, page with `--starting-after <last id>` before saying an entity does not exist.
+- **Lists page.** Pass each group's maximum `--limit` from the "Lists truncate silently" table in [`orq-cli/resources/output-and-writes.md`](../orq-cli/resources/output-and-writes.md#lists-truncate-silently) (`deployments` stops at 50); when `has_more` is `true`, page with `--starting-after <last id>` before saying an entity does not exist.
 - **A project-scoped key lists only its project.** An entity in another project of the same workspace is missing from the list, not deleted.
 
 ## When to use

@@ -1,6 +1,6 @@
 ---
 name: orq-build-benchmark
-description: Turn a team's own work into a custom orq benchmark. Interview the user, stage real task instances, then build an orq dataset, orq evaluators, and run candidate models graded against known answers. Use when the user says "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to compare existing agents or configurations on an existing or quickly generated dataset (use orq-run-experiment).
+description: Turn a team's own work into a custom orq benchmark. Interview the user, stage real task instances, then build an orq dataset, orq evaluators, and run candidate models graded against known answers, or ranked head to head by a judge panel (arena mode) when there is no single right answer. Use when the user says "make an eval", "build a benchmark from my codebase / docs / tickets / this chat", "which model is best at [our task]", or "turn our work into a benchmark". Do NOT use to compare existing agents or configurations on an existing or quickly generated dataset (use orq-run-experiment).
 ---
 
 # orq build benchmark
@@ -95,6 +95,11 @@ Two things fail it:
 - Anything needing bespoke tools or systems (an internal API, a live database)
   has to be restated around supplied files.
 
+When no fixed answer exists but a judge can tell the better of two answers apart
+(tone, clarity, the quality of a plan), offer arena mode instead of a
+reformulation: candidates are ranked head to head, not graded against an answer.
+It is set up in intake and run with [resources/arena-path.md](resources/arena-path.md).
+
 An answer that moves over time is not gradeable ("what is the share price
 today"). An answer that is fixed once the inputs are attached is fine
 ("summarise this filing" when you attach the filing and grade against it).
@@ -122,6 +127,9 @@ Pin down:
      reply (a spreadsheet, a document, a slide deck, code files, any produced file).
    When in doubt, `qa`: it is the easiest to grade, and `agentic` is the hardest.
    Record the type; it drives how the dataset and evaluators are built below.
+8. The mode: `graded` when a fixed right answer exists, `arena` when it does
+   not but a judge can pick the better of two answers. In arena mode, record the
+   "good vs bad" observations as "better vs worse"; they become the judges' criteria.
 
 When working from a repo or chat, name the repeating unit of work ("review one
 pull request", not "do what this conversation did"). Find more instances of that
@@ -272,6 +280,8 @@ Use the Experiments API through `orq experiments`, following [experiments-api.md
 - Keep every candidate in this one run. Adding a candidate later means a new column and `EXECUTE_SCOPE_PARTIAL`, which runs only the new and failed cells.
 
 An orq.ai agent candidate fits the same run as an `agent` task column, as in `orq-run-experiment` (Comparing Agents Head-to-Head, platform path). Use evaluatorq instead when a candidate is neither a prompt nor an orq.ai agent: an external agent, a task that needs custom code to load files or produce an `agentic` artifact, or a judge only `llm_jury` can express. The template for that path is in [resources/evaluatorq-path.md](resources/evaluatorq-path.md).
+
+In arena mode, steps 4 and 5 are replaced by [resources/arena-path.md](resources/arena-path.md): a judge panel compares every pair of candidates, and the result is a ranking in tiers, with tied candidates sharing a tier.
 
 ### 5. Read the results
 

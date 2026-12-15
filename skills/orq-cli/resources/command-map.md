@@ -51,7 +51,7 @@ curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml -o
 | `--no-color` | Disable colour (`NO_COLOR` is honoured too) |
 | `--no-input` | Never prompt; fail instead of asking |
 | `--verbose` | Verbose log output. Writes the whole profile config to stderr; **on 8.6.9 the keys in it are masked (`**HIDDEN**`), on 5.1.0 they were plaintext.** Still not for shared output |
-| `-v, --version` | Print the version. Takes no `-o` |
+| `-v, --version` | Print the version. From 12.20.1, `-o json` prints the same object as `orq version -o json` |
 
 Each flag has an env-var twin, and `orq --help` prints it next to the flag:
 `ORQ_OUTPUT_FORMAT`, `ORQ_JMESPATH`, `ORQ_RAW`, `ORQ_COLUMNS`, `ORQ_PROFILE`,
@@ -368,7 +368,16 @@ Use `orq <group> --help` and then `orq <group> <operation> --help` to discover t
 unified-annotation model (annotation review workflows); its subcommands were
 listed from `--help` and not called on either version.
 
-Note `orq evals all` (not `list`) is the evaluator listing command, and
+`orq search [query] --type <type>` (12.23.0 and later) finds projects, agents,
+deployments, prompts, datasets, experiments, evaluators, knowledge bases, memory
+stores and skills by a case-insensitive substring of display name, key or
+description. It takes one argument, so quote it: more than one unquoted word is a
+usage error. `-o json` gives `{data: [{type, id, key, description, project_id,
+path}], truncated}`. A type named in `incomplete` was not fully scanned (it stops
+after 2,000 items); `--strict` then exits 1.
+
+Note `orq evals all` lists evaluators. From 12.24.0 the command is `orq evals
+list`, with `all` kept as an alias, so `all` works on both. And
 `orq traces annotate` / `orq traces remove-annotation` add and remove **span
 annotations**. `orq traces create` / `orq traces delete` are deprecated aliases
 of them (verified on 12.17.2: their `--help` says `Deprecated: use orq traces
@@ -409,7 +418,7 @@ project with `PATCH`, keys unchanged. `GET` re-checked 2026-11-25 on orq
 
 | Claim | Detail |
 |-------|--------|
-| `orq evals all` is the listing command | `list` does not exist. Pages with `has_more` + `--starting-after <last _id>`; `--limit` is 1 to 200 |
+| `orq evals all` is the listing command | Up to 12.23.x `list` does not exist. From 12.24.0 `list` is the name and `all` an alias. Pages with `has_more` + `--starting-after <last _id>`; `--limit` is 1 to 200 |
 | `--project-id` is unusable | Every project id, including ones holding evaluators, returns `HTTP 404 {"code":5,"message":"Project not found"}`. Filter by `project_id` client side |
 | `--search` matches the key only | Not the description |
 | `evals get` has no `key` field | The key created with comes back as `display_name`; `evals all` returns it as `key` |
