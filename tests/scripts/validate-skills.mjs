@@ -659,11 +659,12 @@ for (const d of evalDirs)
 // for a sentence that hands off mid-paragraph (put it on its own source line).
 const CAPABILITIES = new Set([
   "managed_agents.agents", "managed_agents.deployments", "managed_agents.skills", "ai_gateway.decisions",
-  "experiments", "knowledge_bases", "memory_stores", "annotations",
+  "experiments", "knowledge_bases", "memory_stores", "annotations", "evaluatorq",
 ]);
 const REQ_OPEN = /^\s*<!-- requires: ([\w., -]+?) -->\s*$/;
 const REQ_CLOSE = /^\s*<!-- \/requires -->\s*$/;
 const REQ_ANY = /<!-- requires: ([\w., -]+?) -->/;
+const REQ_ANY_G = /<!-- \/?requires\b[^>]*-->/g;
 for (const f of tracked) {
   if (!f.startsWith("skills/") || !f.endsWith(".md")) continue;
   let text;
@@ -677,7 +678,15 @@ for (const f of tracked) {
       return;
     }
     const m = line.match(REQ_ANY);
-    if (!m) return;
+    if (!m) {
+      if (/<!-- \/requires -->/.test(line))
+        err(`${f}:${i + 1}: <!-- /requires --> must be alone on its line`);
+      return;
+    }
+    // A marker is either alone on its line (opens a block) or the last thing on it (gates
+    // the line). Text after it, or a second marker, is read by neither form.
+    if ((line.match(REQ_ANY_G) || []).length > 1 || line.slice(m.index + m[0].length).trim() !== "")
+      err(`${f}:${i + 1}: a requires marker must be alone on its line or at the end of it, with nothing after it`);
     for (const cap of m[1].split(",").map((c) => c.trim()).filter(Boolean))
       if (!CAPABILITIES.has(cap) && !skillDirs.includes(cap))
         err(`${f}:${i + 1}: unknown capability '${cap}' in a requires marker — use a skill name or one of ${[...CAPABILITIES].join(", ")}, or add it to CAPABILITIES`);
