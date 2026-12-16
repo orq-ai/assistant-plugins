@@ -5,19 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.7.0] - 2026-12-16
+## [6.8.0] - 2026-12-16
 
 ### Changed
 
 - `orq-trace-antigravity`: when `orq launch antigravity` routes the model calls through **Orq.ai** (it sets `ORQ_ANTIGRAVITY_THREAD_ID`), the plugin's facts, open-sessions entry and commit links use the launch's thread id instead of the conversation id, so they land on the same thread as the routed calls. A conversation resumed in a later launch moves to that launch's thread. Unrouted sessions are unchanged.
 - `orq-trace-antigravity`: each queued job carries its own session's launch thread and `ORQ_TRACE_MODE`, so the shared background worker no longer applies the environment of whichever session started it to the others.
 
-## [6.6.0] - 2026-12-15
+## [6.7.0] - 2026-12-16
 
 ### Added
 
 - `orq-trace-antigravity`: a new plugin that captures Google Antigravity (`agy`) sessions as coding threads. Its hooks queue jobs for a background worker, which replays each conversation's transcript into chat, tool, subagent and error spans, sends start and resume facts and commit, push and pull request links, and keeps undelivered payloads queued until **Orq.ai** is reachable. Chat spans set `orq.conversation.user_turn`, so a thread counts prompts rather than model calls. `orq connect antigravity capture` installs it; `TRACE_ORQ_REDACT_CONTENT=1` redacts content and `ORQ_TRACE_DISABLED=1` turns it off.
 - `orq-cli` skill: the coding-agents reference lists Antigravity, its plugin directory and where its key is stored.
+
+## [6.6.0] - 2026-12-14
+
+### Changed
+
+- `orq-shared`: `resources/trace-queries.md` gains §9, the MCP tool and HTTP route for each CLI read (`list-fields`, `search`, `aggregate`, `list-spans`, `get-span`, `conversation`, reporting and telemetry, `agents retrieve`). It also covers what the CLI hid: search rows repeat a trace per span, and the MCP server is rate-limited. The skills can now read traces where the `orq` CLI is not installed.
+- Parts that need a capability a gateway-only deployment does not have are marked with `<!-- requires: <capability> -->` (renders as nothing): managed agents, deployments, window decisions, experiments and annotation queues, in `orq-analyze-traces`, `orq-quickstart`, `orq-instrumentation-health`, `orq-build-evaluator` and `orq-shared` (`trace-queries.md`, `run-key-preflight.md`). `validate-skills.mjs` check 15 keeps the markers balanced and their names known.
+- A marker may also name a skill (`<!-- requires: orq-improve-agent -->`). A handoff that sits inside a paragraph now goes on its own source line with such a marker, which renders the same: in `orq-analyze-traces`, `orq-build-evaluator` and `orq-shared` (`trace-queries.md`, `config-context.md`, `doc-resolution.md`, `run-key-preflight.md`). `orq-build-evaluator`'s Human Review step gives the `/v2/human-evals` calls directly, with the `orq-cli` command map as the longer reference.
+- `orq-quickstart`, `orq-analyze-traces`, `orq-trace-format`, `orq-build-evaluator`: handoffs that were written as prose are now one line each (a bullet that opens with the skill, or points to it with `→`). Nothing changes for orq users. A distribution that ships only some of these skills can now drop a handoff to a skill it does not ship without rewriting the paragraph around it.
 
 ## [6.5.4] - 2026-12-14
 
