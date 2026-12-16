@@ -1,6 +1,8 @@
 # Trace Queries — the `orq` CLI contract
 
-Shared reference for `orq-analyze-traces` and `orq-improve-agent`. Everything here was probed live against `orq` CLI 4.13.1 on 2026-08-26, and re-verified against **4.14.0** the same day with no behavioural drift observed. The agent-target, reporting-scoping and sampling-filter claims dated 2026-10-14 were probed on **CLI 11.4.1** (API 4.14.20) against an orq-hosted agent.
+Shared reference for `orq-analyze-traces`.
+`orq-improve-agent` reads it too. <!-- requires: orq-improve-agent -->
+Everything here was probed live against `orq` CLI 4.13.1 on 2026-08-26, and re-verified against **4.14.0** the same day with no behavioural drift observed. The agent-target, reporting-scoping and sampling-filter claims dated 2026-10-14 were probed on **CLI 11.4.1** (API 4.14.20) against an orq-hosted agent.
 
 **Read this before your first `orq traces` call. The invocation details below are not optional** — three of them (`--from-file`, the required sort, the null-safe projection) fail loudly, and two (a stale field name, a mid-deploy empty result) fail *silently* by returning a confident empty answer.
 
@@ -17,14 +19,18 @@ The CLI and MCP overlap on most read operations but differ in two critical ways:
 
 **Default rule: MCP for discovery and content, CLI for projection and aggregation.**
 
-- **Agent discovery:** `mcp__orq-workspace__search_entities type=agent query="..."` — fuzzy-matches name, key, and description across the workspace. Then `mcp__orq-workspace__get_agent key=...` for the full config (model, instructions, tools, KBs, memory stores, settings, URL).
+- **Agent discovery:** `mcp__orq-workspace__search_entities type=agent query="..."` — fuzzy-matches name, key, and description across the workspace. Then `mcp__orq-workspace__get_agent key=...` for the full config (model, instructions, tools, KBs, memory stores, settings, URL). <!-- requires: managed_agents.agents -->
 - **Trace aggregates and search:** CLI `orq traces aggregate` / `search` with `--from-file` — the only path that supports `group_by`, `compute`, and arbitrary filters.
 - **Span tree (compact):** CLI `orq traces list-spans -j "data[].{...}"` — the projection keeps 83-span traces under 10 KB.
 - **Span detail (projected):** CLI `orq traces get-span -j 'span.summary'` for metadata, `span.attributes.*` for config knobs.
-- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `mcp__orq-workspace__get_span span_id=... mode=full`. `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`); see `orq-cli/resources/traces.md`, "Reading a conversation", for span selection, the filter flags and their fixed order. **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full`; for the run as a whole, `agents get-response` (§3.5).
-- **Related entities:** CLI `orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get` — resolve the IDs from the agent config into full definitions. **`orq tools retrieve` only resolves custom tools.** A built-in tool in `settings.tools[]` (one carrying `action_type`, e.g. `current_date`) returns `HTTP 404 Tool collection not found` for its `id` (CLI 11.4.1, 2026-10-14). Its schema is on any chat-completion span instead: `get-span … -j 'span.attributes.gen_ai.tool.definitions'` (§4).
+- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `mcp__orq-workspace__get_span span_id=... mode=full`. `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`).
+  See `orq-cli/resources/traces.md`, "Reading a conversation", for span selection, the filter flags and their fixed order. <!-- requires: orq-cli -->
+  **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full`; for the run as a whole, `agents get-response` (§3.5).
+- **Related entities:** CLI `orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get` — resolve the IDs from the agent config into full definitions. **`orq tools retrieve` only resolves custom tools.** A built-in tool in `settings.tools[]` (one carrying `action_type`, e.g. `current_date`) returns `HTTP 404 Tool collection not found` for its `id` (CLI 11.4.1, 2026-10-14). Its schema is on any chat-completion span instead: `get-span … -j 'span.attributes.gen_ai.tool.definitions'` (§4). <!-- requires: managed_agents.agents -->
 
 Each consuming skill states what it is **best for** on top of this; the scope and projection rows above do not change per skill.
+
+**No CLI?** Every read in this file also has an MCP tool or a plain HTTP route: see §9. Use it when the `orq` CLI is not installed, or when a script should not depend on it.
 
 ## Shared vocabulary
 
@@ -45,7 +51,7 @@ orq traces list-fields -o json     # the queryable fields
 orq traces list-facets -o json     # the facetable subset
 ```
 
-> **Canonical source: `skills/orq-cli/resources/traces.md`, "The trace filter contract" onward.** That skill owns the CLI's general query constraints — field discovery, the `end_time desc` sort, the 30-day retention `400`. This file states each as a one-line rule because it is read at call time, and links there for the detail. **Correct them there first**; a rule fixed in one file and missed in the other is exactly the stale guidance §0 is about.
+> **Canonical source: `skills/orq-cli/resources/traces.md`, "The trace filter contract" onward.** That skill owns the CLI's general query constraints — field discovery, the `end_time desc` sort, the 30-day retention `400`. This file states each as a one-line rule because it is read at call time, and links there for the detail. **Correct them there first**; a rule fixed in one file and missed in the other is exactly the stale guidance §0 is about. <!-- requires: orq-cli -->
 
 **ALWAYS** resolve names from those two commands before building a query body. **NEVER** copy a field name out of this document into a query. When a name you expected is absent, say so and stop — do not fall back to a filter that silently matches nothing.
 
@@ -70,7 +76,7 @@ This document has twice described behaviour that was never run: a capability cel
 | **3. Config detail** | `orq traces get-span <trace-id> <span-id> -o json -j '<projection>'` | one call/span, **projected** | Per-span knobs layers 1–2 cannot see |
 | **3a. Span order** | `orq traces list-spans <trace-id> -o json -j '<projection>'` | one call/trace, **projected** | The ordered state sequence, for `where` |
 | **3b. Conversation** | `orq traces conversation <trace-id> [<span-id>]` (7.4.0+) | one call/trace, normalized | What was actually said — messages, tool calls, tool results, reasoning |
-| **4. Content + terminal state** | `orq agents get-response <agent-key> <agent_execution_span_id> -o json -j '<projection>'` | one call/trace, **projected** | **Agent targets only.** The run-level `finish_reason` (`max_iterations`, `max_time`, `length`, `stop`), which no span carries at trace level and `aggregate` therefore cannot sweep — see §3.5 |
+| **4. Content + terminal state** | `orq agents get-response <agent-key> <agent_execution_span_id> -o json -j '<projection>'` | one call/trace, **projected** | **Agent targets only.** The run-level `finish_reason` (`max_iterations`, `max_time`, `length`, `stop`), which no span carries at trace level and `aggregate` therefore cannot sweep — see §3.5 | <!-- requires: managed_agents.agents -->
 
 **Handing a trace or span to the user:** link it, `<host>/<workspace-key>/traces/(trace:<trace_id>//span:<span_id>)` (drop `//span:…` for the trace alone). Use `trace_id` from the row, never its `id`. Host, key and the "opens empty → Traces project selector to **All projects**" note: [`orq-trace-format`](../../orq-trace-format/SKILL.md).
 
@@ -183,6 +189,7 @@ The response is `{data[], has_more, next_page_token, object}`. Each row is a **f
 
 ---
 
+<!-- requires: managed_agents.agents -->
 ## 3.5. `agents get-response` — the layer that is not a span
 
 **On an orq Agent target, the agent-level terminal state is not in the trace store.** It lives on the agents endpoint. The message text and tool calls *are* readable from traces now, through `orq traces conversation` (§1 layer 3b); and each model turn's own `finish_reasons` is on its `span.chat_completion` span (§4). What only this endpoint gives is the reason the **run** ended, which is how `max_iterations` and `max_time` show up:
@@ -218,6 +225,7 @@ The final assistant text is reliable: `output[0].parts[?kind=='text'].text` retu
 **Every bad id returns the same 404.** `{"message":"Agent response not found for this task"}` comes back identically for a trace id, a root span id, a chat-completion span id, the correct span id with the wrong agent key, and a garbage string. The error cannot tell you which mistake you made — re-derive the id from `list-spans` rather than guessing.
 
 **Project it.** A full response embeds every scraped page and one observed run carried 176k tokens in a single turn. `-j 'finish_reason'` is a few bytes; an unprojected `-o json` is not. **Never call this without `-j`.**
+<!-- /requires -->
 
 ## 4. Where the config knobs live
 
@@ -377,10 +385,11 @@ Live-probed 2026-10-08 with CLI 11.5.0-rc.6 against production API 4.16: the sev
 |---|---|
 | `orq traces query-oql` | **Grammar is a stub.** `fetch traces \| limit N` works; `stats`, `summarize`, `aggregate`, and `filter <field> = "<v>"` are all rejected 400. Nothing here needs it. |
 | MCP `query_analytics` / `get_analytics_overview` as the sweep | **Does not cover it.** `group_by` is a closed five-value enum (`provider`, `model`, `project_id`, `http_status_code`, `agent_name`) — **no `finish_reason`, no span `status`**, so the terminal-state distribution is unreachable. It also demands a single `project_id` on a workspace-scoped key and returns time-bucketed rollups. Keep it for cost / latency / error *volume* per `agent_name` as a supplement. |
-| `orq deployments update` / `create` | **Does not exist.** `orq deployments` exposes only `get-config`, `invoke`, `list`, `stream`. Deployment prompt writes go through `POST /v2/prompts/<id>/versions`; non-prompt deployment config is read-only — recommend in prose. |
+| `orq deployments update` / `create` | **Does not exist.** `orq deployments` exposes only `get-config`, `invoke`, `list`, `stream`. Deployment prompt writes go through `POST /v2/prompts/<id>/versions`; non-prompt deployment config is read-only — recommend in prose. | <!-- requires: managed_agents.deployments -->
 
 ---
 
+<!-- requires: managed_agents.agents -->
 ## 7. Write path — `orq agents update`
 
 `orq agents update <agent-key>` does partial updates of `model`, `instructions`, `system_prompt`, `settings`, `skills`, `knowledge_bases`, `memory_stores`, `fallback_models`, `team_of_agents`, `variables`, `role`, and takes `--version-increment` and `--version-description`.
@@ -442,6 +451,7 @@ If it replaces, `{"settings":{"max_iterations":20}}` destroys `tools[]`, `max_co
 A `--version-description` longer than **300 characters** is reported as rejected — `untested`, no probe was run. Keep descriptions short regardless; the field is a changelog line, not a report.
 
 ---
+<!-- /requires -->
 
 ## 8. Quick reference
 
@@ -465,7 +475,44 @@ orq traces get-span   <trace> <span> -o json -j '{temp:span.attributes.gen_ai.re
 
 orq reporting query   --from-file body.json -o json       # same file, overwritten
 orq telemetry list-capabilities -o json                # only when `orq telemetry --help` succeeds (§5.4)
+# clean up: delete body.json when done
+```
+
+<!-- requires: managed_agents.agents -->
+```bash
 orq agents retrieve   <key> -o json
 orq agents update     <key> --from-file patch.json --version-increment patch --version-description "..."
-# clean up: delete body.json and patch.json when done
+# clean up: delete patch.json when done
+```
+<!-- /requires -->
+
+## 9. Without the CLI — MCP and HTTP equivalents
+
+The HTTP routes take `Authorization: Bearer $ORQ_API_KEY` against `$ORQ_API_BASE_URL` (default `https://api.orq.ai`, the host `orq-analyze-traces/scripts/decide.py` reads traces from). The §2 rules carry over to the HTTP bodies unchanged: an RFC3339 `from` / `to`, the one legal sort, string-typed filter `values`. The MCP parameter lists are from the server's `tools/list`; the HTTP shapes are from live calls against the same API on a gateway deployment *(2026-11-17)*.
+
+| CLI | MCP (`mcp__orq-workspace__*`) | HTTP |
+|---|---|---|
+| `orq traces list-fields` | — | `GET /v3/traces/fields`: each field's `name`, `operators` and `sortable` |
+| `orq traces search --from-file body.json` | `list_traces`: named parameters only (`model`, `type`, `project_id`, `trace_id`, `thread_id`, `identity_id`, `search`, `start_time_after` / `start_time_before`, `evaluator_key`, `eval_passed`). **No status filter and no arbitrary field filter**; with no time bounds it searches the last 24 hours. Items carry no `status`. | `POST /v3/traces/search` with the same body file. Page by copying `next_page_token` into the body as `page_token` until `has_more` is false. |
+| `orq traces aggregate --from-file body.json` | — | No plain route tested. Page `v3/traces/search` and count distinct `trace_id`s on the client, or group trace metrics with `POST /v3/telemetry/query`. |
+| `orq traces list-spans <trace>` | `list_spans trace_id=…`: full attributes for every span and no projection, so one trace at a time | — |
+| `orq traces get-span <trace> <span>` | `get_span span_id=… mode=compact` for metadata and config knobs, `mode=full` for the content | — |
+| `orq traces conversation <trace> [<span>]` | `get_span span_id=… mode=full` on the model-call span | `GET /v3/traces/{trace_id}/conversation`, optionally `?span_id=…`: `{trace_id, span_id, items[]}`, ordered Responses-style items. No `finish_reason`, as with the CLI. |
+| `orq reporting query` / `orq telemetry query` | `get_analytics_overview period=7d`; `query_analytics metric=cost time_range={"start":"7d"} group_by=["model"]` | `POST /v3/telemetry/query` after reading `GET /v3/telemetry/capabilities`. `POST /v2/reporting` is deprecated but still served. |
+| `orq agents retrieve <key>` | `get_agent key=…` | — | <!-- requires: managed_agents.agents -->
+
+Two things the CLI hid from you:
+
+- **Search rows repeat a trace once per matching span.** Dedupe on `trace_id` before counting, and **use `trace_id`, never `id`**: on a search row `id` is a span id.
+- **The MCP server is rate-limited** (20 requests a minute on the key tested). Do discovery over MCP and paged sweeps over HTTP.
+
+```bash
+set -o pipefail
+BASE="${ORQ_API_BASE_URL:-https://api.orq.ai}"
+AUTH=(-H "Authorization: Bearer $ORQ_API_KEY" -H "Content-Type: application/json")
+
+curl --fail-with-body -sS "${AUTH[@]}" "$BASE/v3/traces/fields" | jq -r '.data[].name'
+curl --fail-with-body -sS -X POST "${AUTH[@]}" "$BASE/v3/traces/search" -d @body.json \
+  | jq '{ids: ([.data[].trace_id] | unique), has_more, next_page_token}'
+curl --fail-with-body -sS "${AUTH[@]}" "$BASE/v3/traces/<trace_id>/conversation" | jq '.items | length'
 ```
