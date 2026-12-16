@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.7.0] - 2026-12-16
+
+### Changed
+
+- `orq-trace-antigravity`: when `orq launch antigravity` routes the model calls through **Orq.ai** (`AGY_LLM_GATEWAY_URL` and `ORQ_THREAD_ID` both set), the plugin's facts, open-sessions entry and commit links use the launch's thread id instead of the conversation id, so they land on the same thread as the routed calls. Unrouted sessions are unchanged.
+- `orq-trace-antigravity`: each queued job carries its own session's launch thread and `ORQ_TRACE_MODE`, so the shared background worker no longer applies the environment of whichever session started it to the others.
+
 ## [6.6.0] - 2026-12-15
 
 ### Added

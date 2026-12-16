@@ -7,8 +7,9 @@ import { loadSessionState, saveSessionState, withSessionLock } from "./state.js"
 const TITLE_MAX_CHARS = 200;
 const USER_REQUEST_TAG = /<\/?USER_REQUEST>/g;
 
+// A routed `orq launch antigravity` run is one thread, shared with the gateway calls.
 export function rootIdOf(input) {
-  return input.rootConversationId || input.conversationId;
+  return input.launchThreadId || input.rootConversationId || input.conversationId;
 }
 
 function isSubagent(input) {

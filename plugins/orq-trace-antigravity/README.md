@@ -14,6 +14,7 @@ The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without t
 
 - `ORQ_TRACE_DISABLED=1` turns tracing off.
 - `ORQ_TRACE_MODE=facts` sends facts only.
+- Under `orq launch antigravity`, the model calls go through **Orq.ai** and the plugin runs in facts mode: its facts and links join the launch's thread (`ORQ_THREAD_ID`), so the routed calls and the commits land on one thread.
 - `TRACE_ORQ_REDACT_CONTENT` replaces conversation and tool content in spans (messages, reasoning, tool arguments and results, subagent prompts and replies, error text) with `[REDACTED]` and leaves the title out of the start fact.
 
 State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$PLUGIN_DATA` (`$PLUGIN_ROOT/data` when unset). Under `agy` that is `~/.gemini/antigravity-cli/plugin_data/orq-trace-antigravity`; disconnecting the plugin leaves it in place, since it may hold queued payloads, and you can remove it by hand.
