@@ -58,7 +58,7 @@ Two cases are a smoke test, not validation, and say nothing about accuracy. A re
 For a deployment, stop after smoke-invoke and give the evaluator key and id for attachment in the deployment's settings in orq.ai. The steps below apply only to an orq agent.
 
 1. Read-modify-write `settings` whole, appending `{"id": "<id>", "execute_on": "output", "sample_rate": 100}` to `settings.evaluators`, or to `settings.guardrails` for an input guardrail.
-2. Follow [`trace-queries.md` §10](../../orq-shared/resources/trace-queries.md#10-write-path--orq-agents-update) exactly. `settings.tools[]` does not round-trip and must be translated, never dropped.
+2. Follow [`trace-queries.md` §9](../../orq-shared/resources/trace-queries.md#9-write-path--orq-agents-update) exactly. `settings.tools[]` does not round-trip and must be translated, never dropped.
 3. Pass `--version-increment patch` and `--version-description "attach <key>: <one-line reason>"`.
 4. Re-read the agent. The evaluator is listed, and `settings.tools[]` is unchanged.
 

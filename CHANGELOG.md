@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `orq-analyze-traces`: a "router / direct model calls" target mode for an app that calls the router itself, scoped by `project_id`, `model`, `name` or metadata and identity.
 - `orq-build-evaluator`: a batch-validation loop over `POST /v3/evaluators/{id}/invoke` that passes every label-row context field, so the refinement loop works without an experiment.
 - `orq-shared`: `run-key-preflight.md` gains a key-only check (`GET /v2/models`) that needs no agent or deployment.
+- `orq-instrumentation-health`: `health_sweep.py` also reads the Responses-items conversation shape (`{trace_id, span_id, items: [...]}`, with `input_text` / `output_text` message parts), besides `messages[]`, so `GET /v3/traces/{id}/conversation` output is checked instead of reported unreadable.
 - `validate-skills.mjs` check 15 rejects a requires marker that is mid-line, a close marker that is not alone on its line, and a second marker on one line. `evaluatorq` is a new capability name for clauses that recommend or require the evaluatorq package.
 
 ### Changed
@@ -20,8 +21,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Capability markers now cover text that a deployment without that capability would still have shown: agent and deployment sentences in `run-key-preflight.md`, `config-context.md`, `trace-queries.md`, the `orq-shared` contents table, `orq-quickstart`, `orq-setup-observability`, `orq-trace-format`, `orq-build-evaluator` and `orq-analyze-traces` (target modes, permissions prose, artifact front matter, window decisions, knowledge-base and memory-store reads).
 - `orq-analyze-traces`: `read-rates` has its own section outside the decisions block; the example artifact is valid without decisions, with the decisions variant in a marked block; the hand-off table has an unmarked row that reports the fix for the user to apply, and the closing re-run recommendation is unmarked. Phase steps are renumbered with no gap.
 - `orq-quickstart`: the connection check reads `prompt` entities, which every workspace has, instead of agents.
-- `orq-shared`: `trace-queries.md` moves the `orq agents update` write path to §10 so section numbers do not skip when it is removed; `model-slugs.md` lists its implementers as self-contained bullets instead of a table.
+- `orq-shared`: `trace-queries.md` moves the `orq agents update` write path to the last section (§9) and renumbers the sections after §6, so section numbers do not skip when it is removed; `model-slugs.md` lists its implementers as self-contained bullets instead of a table.
 - `orq-instrumentation-health`: gotchas are bullets rather than a numbered list, and the trace-hook gotcha no longer cites a repo path.
+- `orq-shared`: the "Skills that require it" column holds only skill names again, so a subset distribution can prune unshipped ones; `trace-queries.md` sections are numbered without a gap (the CLI-free reads are §8 and the write path is §9), with every reference updated.
+- `orq-build-evaluator`: the "Using orq.ai Human Review" block is marked as needing `annotations`.
+- `orq-analyze-traces`: `decide.py` docstrings no longer name a ticket, another skill or a stale section heading; a code comment says "no platform entity".
+- The `notify-skills-sync` workflow reads the target repository from `secrets.SKILLS_SYNC_REPO` (falling back to `vars.SKILLS_SYNC_REPO`) and never prints it.
 - `orq-build-evaluator`: the alignment recommendation is no longer a numbered step, so steps do not skip when it is removed.
 
 ### Removed

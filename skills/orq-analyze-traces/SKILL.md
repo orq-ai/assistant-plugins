@@ -368,7 +368,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
     ````markdown
     ---
-    target: { mode: local, key: support-bot }    # local: any target with no orq entity
+    target: { mode: local, key: support-bot }    # local: any target with no platform entity
     window: { from: 2026-08-12T00:00:00Z, to: 2026-08-26T00:00:00Z }
     traces: { swept: 3412, read: 80, random: 40, failed: 20, random_failed: 8 }
     taxonomy_confirmed: true              # false: nobody confirmed the modes (non-interactive run)

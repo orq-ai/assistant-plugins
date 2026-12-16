@@ -278,12 +278,14 @@ Your JSON Evaluation:
    - See: https://docs.orq.ai/docs/administer/annotation-queue
    <!-- /requires -->
 
+   <!-- requires: annotations -->
    **Using orq.ai Human Review:**
    - Attach human review directly to individual spans in traces
    - Reviewers see full trace context (not just input/output summaries)
    - Create the Human Review definition inside the project, not at workspace level: a definition without a project shows as Legacy in the UI. The short version is `POST /v2/human-evals` with `project_id` in the body, and `PATCH /v2/human-evals/<id>` with the full definition plus `project_id` to fix a Legacy one.
      The full commands are in the [`orq-cli` command map](../orq-cli/resources/command-map.md), "Annotation definitions"; if `orq-cli` is not installed, say so. <!-- requires: orq-cli -->
    - See: https://docs.orq.ai/docs/evaluators/human-review
+   <!-- /requires -->
 
    **Labeling guidelines for reviewers:**
    - Provide the exact Pass/Fail definition from the evaluator criterion

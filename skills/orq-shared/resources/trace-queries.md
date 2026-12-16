@@ -31,7 +31,7 @@ The CLI and MCP overlap on most read operations but differ in two critical ways:
 
 Each consuming skill states what it is **best for** on top of this; the scope and projection rows above do not change per skill.
 
-**No CLI?** Every read in this file also has an MCP tool or a plain HTTP route: see §9. Use it when the `orq` CLI is not installed, or when a script should not depend on it.
+**No CLI?** Every read in this file also has an MCP tool or a plain HTTP route: see §8. Use it when the `orq` CLI is not installed, or when a script should not depend on it.
 
 ## Shared vocabulary
 
@@ -391,7 +391,7 @@ Live-probed 2026-10-08 with CLI 11.5.0-rc.6 against production API 4.16: the sev
 
 ---
 
-## 8. Quick reference
+## 7. Quick reference
 
 ```bash
 # window (compute it — never hard-code; 30-day retention)
@@ -424,7 +424,7 @@ orq agents update     <key> --from-file patch.json --version-increment patch --v
 ```
 <!-- /requires -->
 
-## 9. Without the CLI — MCP and HTTP equivalents
+## 8. Without the CLI — MCP and HTTP equivalents
 
 The HTTP routes take `Authorization: Bearer $ORQ_API_KEY` against `$ORQ_API_BASE_URL` (default `https://api.orq.ai`). The §2 rules carry over to the HTTP bodies unchanged: an RFC3339 `from` / `to`, the one legal sort, string-typed filter `values`. The MCP parameter lists are from the server's `tools/list`; the HTTP shapes are from live calls against the same API on a gateway deployment *(2026-11-17)*.
 
@@ -458,7 +458,7 @@ curl --fail-with-body -sS "${AUTH[@]}" "$BASE/v3/traces/<trace_id>/conversation"
 ---
 
 <!-- requires: managed_agents.agents -->
-## 10. Write path — `orq agents update`
+## 9. Write path — `orq agents update`
 
 `orq agents update <agent-key>` does partial updates of `model`, `instructions`, `system_prompt`, `settings`, `skills`, `knowledge_bases`, `memory_stores`, `fallback_models`, `team_of_agents`, `variables`, `role`, and takes `--version-increment` and `--version-description`.
 

@@ -14,10 +14,10 @@ router's decision models (`POST /v3/router/decisions`), which costs money but ch
 A trace goes whole to the short model when its estimated size fits that model's budget, and whole to the long model
 otherwise; a short call the router still rejects as too long is retried long. Traces are never chunked or trimmed:
 max-pooled chunks flag long traces more often, trimming flags them less, and either makes what the model finds
-depend on trace length. This is also why the script does not build on evaluatorq's labelling pass, which chunks;
-its state shape differs from evaluatorq's `jev_state` too, and calibration measures the instrument as built here.
+depend on trace length. This is also why the script does not build on a chunked labelling pass: its state shape would differ too, and
+calibration measures the instrument as built here.
 
-Subcommands and the files they share are described in the skill's "Window decisions" section. Requires
+Subcommands and the files they share are described in the skill's "Read rates" section and its decisions section. Requires
 `ORQ_API_KEY`; `ORQ_API_BASE_URL` overrides the host (default https://api.orq.ai).
 """
 
@@ -91,8 +91,8 @@ def base_url() -> str:
 
 
 def tls_verify() -> bool | ssl.SSLContext:
-    """Same policy as orq-evaluator-alignment's `lib/orq_client.tls_verify` (RES-1387): verify always, and on
-    Windows through the OS trust store. Never fall back to unverified TLS: the API key rides these connections."""
+    """Verify TLS always, and on Windows through the OS trust store. Never fall back to unverified TLS:
+    the API key rides these connections."""
     if sys.platform == 'win32':
         try:
             import truststore

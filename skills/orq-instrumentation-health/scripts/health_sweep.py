@@ -244,11 +244,34 @@ def part_text(part: dict) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
+def conversation_messages(conv: dict) -> list | None:
+    """The conversation as `[{"role", "content": [part, ...]}]`, or None when it has neither known shape.
+
+    Two shapes are read: `{"messages": [...]}` with `text` / `json` parts (`orq traces conversation -o json`), and
+    the Responses-items conversation shape `{"trace_id", "span_id", "items": [...]}`, where a message item carries a
+    role and either a string or parts of type `input_text` / `output_text` / `text`. Items that are not messages
+    (function calls and their outputs, reasoning) are skipped: they are neither the input nor the answer."""
+    if isinstance(conv.get("messages"), list):
+        return conv["messages"]
+    if not isinstance(conv.get("items"), list):
+        return None
+    messages = []
+    for item in conv["items"]:
+        if not isinstance(item, dict) or item.get("type", "message") != "message":
+            continue
+        content = item.get("content")
+        if isinstance(content, str):
+            content = [{"type": "text", "text": content}]
+        messages.append({"role": item.get("role"), "content": [c for c in content or [] if isinstance(c, dict)]})
+    return messages
+
+
 def conversation_gap(conv: dict) -> str | None:
+    messages = conversation_messages(conv) or []
+
     def has_text(role: str) -> bool:
         return any(
-            m.get("role") == role and any(part_text(c).strip() for c in m.get("content") or [])
-            for m in conv.get("messages") or []
+            m.get("role") == role and any(part_text(c).strip() for c in m.get("content") or []) for m in messages
         )
 
     if not has_text("user"):
@@ -260,7 +283,7 @@ def conversation_gap(conv: dict) -> str | None:
 
 def conversation_text(conv: dict) -> str:
     return "\n".join(
-        t for m in conv.get("messages") or [] for c in m.get("content") or [] if (t := part_text(c)).strip()
+        t for m in conversation_messages(conv) or [] for c in m.get("content") or [] if (t := part_text(c)).strip()
     )
 
 
@@ -379,9 +402,13 @@ def cmd_score(run: Path) -> dict:
                 content_unobservable.append({"check": "content", **where(g), "reason": f"conversation/{tid}.json not saved"})
                 continue
             conv = load_obj(conv_path)
-            if conv is None or not isinstance(conv.get("messages"), list):
+            if conv is None or conversation_messages(conv) is None:
                 content_unobservable.append(
-                    {"check": "content", **where(g), "reason": f"conversation/{tid}.json unreadable or has no messages list"}
+                    {
+                        "check": "content",
+                        **where(g),
+                        "reason": f"conversation/{tid}.json unreadable or has no messages or items list",
+                    }
                 )
                 continue
             gap = conversation_gap(conv)
