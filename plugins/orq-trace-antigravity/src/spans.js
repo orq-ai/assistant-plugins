@@ -163,6 +163,7 @@ function chatSpan(context, call) {
       attr("gen_ai.request.model", modelName),
       attr("gen_ai.response.model", modelName),
       attr("gen_ai.response.finish_reasons", [output.finish_reason]),
+      attr("orq.billing.caller_credentials", context.callerCredentials || null),
       attr("orq.coding_assistant.call", context.subagent ? "subagent" : "main"),
       attr("gen_ai.agent.id", context.subagent ? context.conversationId : null),
       attr("vcs.repository.url.full", context.originUrl),
@@ -249,6 +250,7 @@ export function buildSpans({
   traceId,
   parentSpanId,
   originUrl = null,
+  callerCredentials = false,
 }) {
   const context = {
     traceId,
@@ -257,6 +259,7 @@ export function buildSpans({
     parentSpanId,
     subagent: conversationId !== rootConversationId,
     originUrl,
+    callerCredentials,
   };
   return [
     ...calls.flatMap((call) => [

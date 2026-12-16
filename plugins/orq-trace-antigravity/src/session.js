@@ -62,19 +62,23 @@ export function newState(input) {
     rootConversationId: rootIdOf(input),
     subagent: isSubagent(input),
     agyPid: input.agyPid ?? null,
+    billingMode: input.billing?.mode ?? null,
     cursor: 0,
     startedAt: new Date().toISOString(),
   };
 }
 
-async function rememberAgyPid(state, input) {
-  if (input.agyPid == null || state.agyPid === input.agyPid) return;
-  await saveSessionState(input.conversationId, { ...state, agyPid: input.agyPid });
+// A resumed session may run in a new process with a different billing mode.
+async function rememberLaunch(state, input) {
+  const agyPid = input.agyPid ?? state.agyPid ?? null;
+  const billingMode = input.billing?.mode ?? state.billingMode ?? null;
+  if (agyPid === (state.agyPid ?? null) && billingMode === (state.billingMode ?? null)) return;
+  await saveSessionState(input.conversationId, { ...state, agyPid, billingMode });
 }
 
 async function startLocked(input) {
   const state = await loadSessionState(input.conversationId);
-  if (state) return rememberAgyPid(state, input);
+  if (state) return rememberLaunch(state, input);
   const subagent = isSubagent(input);
   if (!subagent) await sendLogRecords([factRecord(input, "startup", await subscriptionOf(input))]);
   await saveSessionState(input.conversationId, newState(input));
@@ -89,7 +93,7 @@ async function resumeLocked(input) {
   const state = await loadSessionState(input.conversationId);
   if (!state) return startLocked(input);
   const newProcess = state.agyPid != null && input.agyPid != null && state.agyPid !== input.agyPid;
-  await rememberAgyPid(state, input);
+  await rememberLaunch(state, input);
   if (newProcess && !state.subagent) await sendLogRecords([factRecord(input, "resume")]);
 }
 
@@ -101,7 +105,7 @@ export async function resumeConversation(input) {
 export async function refreshConversation(input) {
   await withSessionLock(input.conversationId, async () => {
     const state = await loadSessionState(input.conversationId);
-    if (state) await rememberAgyPid(state, input);
+    if (state) await rememberLaunch(state, input);
   });
   await registerOpenSession(input);
 }

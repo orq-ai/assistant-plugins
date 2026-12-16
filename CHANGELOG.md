@@ -10,6 +10,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - `orq-trace-antigravity`: the start fact of a new conversation signed in with a Google account carries the Antigravity plan quota from `agy usage --json` (provider `google`, product `antigravity`, up to two windows), so **Orq.ai** can show it on My activity. Start and resume facts carry `orq.session.billing_mode` (`orq`, `gateway`, `gemini_api_key`, `cloud_project` with its project and location, or `google_account`). The plugin reads no credential file and calls no Google API.
+- `orq-trace-antigravity`: in a conversation signed in with a Google account, model-call spans carry `orq.billing.caller_credentials=true`, so their tokens count as subscription usage on My activity.
 
 ## [6.8.0] - 2026-12-16
 
