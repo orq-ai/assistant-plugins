@@ -12,7 +12,7 @@ import {
   toolCallIdFor,
   traceIdFor,
 } from "./spans.js";
-import { rootIdOf } from "./session.js";
+import { isSubagent, rootIdOf } from "./session.js";
 import { parseTranscript } from "./transcript.js";
 
 const SUBAGENT_CONVERSATION_ID = /"conversationId"\s*:\s*"([^"]+)"/g;
@@ -173,8 +173,8 @@ function numberCalls(calls, messageCount) {
 
 export function replayTranscript(text, state, input) {
   const { conversationId } = input;
-  const rootConversationId = state.rootConversationId || rootIdOf(input);
-  const subagent = conversationId !== rootConversationId;
+  const rootConversationId = input.launchThreadId || state.rootConversationId || rootIdOf(input);
+  const subagent = state.subagent ?? isSubagent(input);
   const cwd = cwdOf(input);
   const lastModelIndex = state.lastModelIndex ?? -1;
 

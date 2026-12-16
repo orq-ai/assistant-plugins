@@ -12,7 +12,7 @@ export function rootIdOf(input) {
   return input.launchThreadId || input.rootConversationId || input.conversationId;
 }
 
-function isSubagent(input) {
+export function isSubagent(input) {
   return Boolean(input.rootConversationId) && input.conversationId !== input.rootConversationId;
 }
 
