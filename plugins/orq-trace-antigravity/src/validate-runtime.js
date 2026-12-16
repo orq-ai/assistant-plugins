@@ -25,6 +25,7 @@ const required = [
   "src/redact.js",
   "src/mode.js",
   "src/routing.js",
+  "src/subscription.js",
   "src/facts.js",
   "src/git.js",
   "src/links.js",

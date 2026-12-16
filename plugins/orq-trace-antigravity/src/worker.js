@@ -169,6 +169,7 @@ async function runJob(job) {
         agyPid: job.agyPid ?? null,
         launchThreadId: job.launchThreadId ?? null,
         factsMode: job.factsMode ?? isFactsMode(),
+        billing: job.billing ?? null,
       });
       return;
     } catch (err) {

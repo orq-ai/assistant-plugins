@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.9.0] - 2026-12-16
+
+### Added
+
+- `orq-trace-antigravity`: the start fact of a new conversation signed in with a Google account carries the Antigravity plan quota from `agy usage --json` (provider `google`, product `antigravity`, up to two windows), so **Orq.ai** can show it on My activity. Start and resume facts carry `orq.session.billing_mode` (`orq`, `gateway`, `gemini_api_key`, `cloud_project` with its project and location, or `google_account`). The plugin reads no credential file and calls no Google API.
+
 ## [6.8.0] - 2026-12-16
 
 ### Changed

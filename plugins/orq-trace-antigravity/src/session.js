@@ -3,6 +3,7 @@ import { startFactRecord } from "./facts.js";
 import { getGitDirectory } from "./git.js";
 import { sendLogRecords } from "./otlp.js";
 import { loadSessionState, saveSessionState, withSessionLock } from "./state.js";
+import { billingAttributes, readAntigravitySubscription, withAttributes } from "./subscription.js";
 
 const TITLE_MAX_CHARS = 200;
 const USER_REQUEST_TAG = /<\/?USER_REQUEST>/g;
@@ -44,9 +45,15 @@ async function registerOpenSession(input) {
   }
 }
 
-function factRecord(input, source) {
+function factRecord(input, source, subscription = null) {
   const payload = { source, model_name: input.modelName, session_title: titleOf(input) };
-  return startFactRecord(rootIdOf(input), payload, cwdOf(input), null);
+  const record = startFactRecord(rootIdOf(input), payload, cwdOf(input), subscription);
+  return withAttributes(record, billingAttributes(input.billing));
+}
+
+// Only a Google sign-in bills against a plan quota; the other modes are metered.
+async function subscriptionOf(input) {
+  return input.billing?.mode === "google_account" ? readAntigravitySubscription() : null;
 }
 
 export function newState(input) {
@@ -69,7 +76,7 @@ async function startLocked(input) {
   const state = await loadSessionState(input.conversationId);
   if (state) return rememberAgyPid(state, input);
   const subagent = isSubagent(input);
-  if (!subagent) await sendLogRecords([factRecord(input, "startup")]);
+  if (!subagent) await sendLogRecords([factRecord(input, "startup", await subscriptionOf(input))]);
   await saveSessionState(input.conversationId, newState(input));
 }
 
