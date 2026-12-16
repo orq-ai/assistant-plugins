@@ -64,7 +64,7 @@
     "orq-instrumentation-health": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "c2cb81f40407d98515c68039330160b42ff8e20d949fa3d02461f49c1bf89d84"
+      "computedHash": "2f1776a17cde6f8d0757ca1fe261b41a2640b678ad6e5ffbb1e96766ce5e0111"
     },
     "orq-invoke-deployment": {
       "source": "orq-ai/assistant-plugins",
@@ -134,7 +134,7 @@
     "orq-trace-format": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "f7ea33263cde2fec5aefa5b0f1da198bd7ea0b2eb5e36f5349eeeb740ee4eeec"
+      "computedHash": "a1351ed4376feaea2ef40f1830f9dce080bd06aeddffd840e9273fc6133a9165"
     }
   }
 }

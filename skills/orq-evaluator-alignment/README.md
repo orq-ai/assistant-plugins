@@ -33,8 +33,8 @@ as late and as narrowly as possible:
 2. **Group, then ask once per group.** The grey-zone stage clusters the unstable
    examples by what makes them hard and puts a bounded payload in the conductor's
    context, so the user answers ~5 questions instead of labelling ~20 rows
-   (RES-980). The per-row annotation UI remains as a fallback for the case the
-   ticket itself names: when nothing clusters.
+   The per-row annotation UI remains as a fallback for the case where nothing
+   clusters.
 3. **Rewrite from the answers, and prove it moved.** The rewrite preserves the
    verdict space, and the retest has to clear *two* bars — the judge got steadier
    **and** it now agrees with the user. Steadiness alone is worthless; a judge
@@ -214,7 +214,7 @@ blind spot below on demand.
 - **Multi-type.** The whole flow — measurement (stability → instability → confuser
   ranking) and the improve half (grey zone → recommend → rewrite → create → retest)
   — supports **boolean, categorical, and numeric** judges on one 0..1 instability
-  scale (RES-978 / RES-980). The rewrite preserves the verdict space (label set /
+  scale. The rewrite preserves the verdict space (label set /
   numeric scale), and numeric rewriting is deliberately shallow (anchor-nudge, not
   calibration). Step 1 accepts those three types and fails fast on anything else.
 - **No free-form `string` judges.** orq's API accepts a `string` output type; this
@@ -239,6 +239,6 @@ blind spot below on demand.
   all; the payload flags that (`reasoning_available`) rather than passing the
   tie-break notice off as the judge's reasoning.
 - **Local annotation store.** Annotations persist to disk (ADR-14 `human_review`
-  shape). orq-native human-review-column persistence lands with RES-843.
+  shape). orq-native human-review-column persistence is not available yet.
 - **Step 8 is a retest, not a scheduler.** The resumable run directory is the
   hook a future cadence would re-enter.

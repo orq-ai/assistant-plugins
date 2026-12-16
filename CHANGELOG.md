@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.10.0] - 2026-12-17
+
+### Added
+
+- `orq-instrumentation-health`: a "Without the CLI" section that runs the audit through MCP `list_traces`, `list_spans`, `get_span` and `query_analytics`, or `POST /v3/traces/search`, when the `orq` CLI is not installed. It says which count checks cannot be exact without `aggregate` and reports them `unobservable`. The four read-only MCP tools are added to `allowed-tools`.
+- `orq-analyze-traces`: a "router / direct model calls" target mode for an app that calls the router itself, scoped by `project_id`, `model`, `name` or metadata and identity.
+- `orq-build-evaluator`: a batch-validation loop over `POST /v3/evaluators/{id}/invoke` that passes every label-row context field, so the refinement loop works without an experiment.
+- `orq-shared`: `run-key-preflight.md` gains a key-only check (`GET /v2/models`) that needs no agent or deployment.
+- `validate-skills.mjs` check 15 rejects a requires marker that is mid-line, a close marker that is not alone on its line, and a second marker on one line. `evaluatorq` is a new capability name for clauses that recommend or require the evaluatorq package.
+
+### Changed
+
+- Capability markers now cover text that a deployment without that capability would still have shown: agent and deployment sentences in `run-key-preflight.md`, `config-context.md`, `trace-queries.md`, the `orq-shared` contents table, `orq-quickstart`, `orq-setup-observability`, `orq-trace-format`, `orq-build-evaluator` and `orq-analyze-traces` (target modes, permissions prose, artifact front matter, window decisions, knowledge-base and memory-store reads).
+- `orq-analyze-traces`: `read-rates` has its own section outside the decisions block; the example artifact is valid without decisions, with the decisions variant in a marked block; the hand-off table has an unmarked row that reports the fix for the user to apply, and the closing re-run recommendation is unmarked. Phase steps are renumbered with no gap.
+- `orq-quickstart`: the connection check reads `prompt` entities, which every workspace has, instead of agents.
+- `orq-shared`: `trace-queries.md` moves the `orq agents update` write path to §10 so section numbers do not skip when it is removed; `model-slugs.md` lists its implementers as self-contained bullets instead of a table.
+- `orq-instrumentation-health`: gotchas are bullets rather than a numbered list, and the trace-hook gotcha no longer cites a repo path.
+- `orq-build-evaluator`: the alignment recommendation is no longer a numbered step, so steps do not skip when it is removed.
+
+### Removed
+
+- Internal ticket ids from skill markdown and `orq-evaluator-alignment/config.toml`.
+
 ## [6.9.0] - 2026-12-17
 
 ### Added
