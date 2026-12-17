@@ -169,3 +169,5 @@ Three steps, in this order. The user sees the findings before any fix is offered
 ## Documentation & Resolution
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live reads first (`orq agents retrieve`, `orq models list`, `orq traces …`), then the `orq-shared` files named above.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

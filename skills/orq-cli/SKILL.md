@@ -213,3 +213,5 @@ The upstream CHANGELOG is the authority on behaviour changes between releases â€
 **API:** [API reference](https://docs.orq.ai/reference) Â· [Agents](https://docs.orq.ai/reference/agents)
 
 **Shorthand syntax:** [bartolo shorthand](https://github.com/orq-ai/bartolo/tree/main/shorthand#readme)
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

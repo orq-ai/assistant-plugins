@@ -394,3 +394,5 @@ Environment variables:
 **Library docs** (the authority on everything in this skill): [Evaluation reference](https://orq-ai.github.io/evaluatorq/evaluation-reference/) · [LLM as a jury](https://orq-ai.github.io/evaluatorq/llm-as-a-jury/) · [Jury presets](https://orq-ai.github.io/evaluatorq/jury-presets/) · [Pairwise judging](https://orq-ai.github.io/evaluatorq/pairwise-judging/) · [Tuning](https://orq-ai.github.io/evaluatorq/tuning/) · [Configuration](https://orq-ai.github.io/evaluatorq/configuration/)
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
