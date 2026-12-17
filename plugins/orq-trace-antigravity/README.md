@@ -29,7 +29,8 @@ The start and resume facts carry `orq.session.billing_mode`, read from the sessi
 | `gateway` | another `AGY_LLM_GATEWAY_URL` | |
 | `gemini_api_key` | `"modelProvider": "gemini"` | |
 | `cloud_project` | `AGY_ADC_AUTH=true` or a `gcp` project | `orq.session.cloud_project`, `orq.session.cloud_location` |
-| `google_account` | none of the above | the plan quota, on a new conversation's start fact; `orq.billing.caller_credentials=true` on model-call spans |
+| `google_account` | none of the above, with a readable or missing settings file and no `modelProvider` | the plan quota, on a new conversation's start fact; `orq.billing.caller_credentials=true` on model-call spans |
+| `unknown` | an unreadable settings file, or another `modelProvider` | |
 
 For a Google sign-in, the worker runs `agy usage --json` (10 s timeout) and sends its quota as the start fact's `orq.session.subscription.*`: provider `google`, product `antigravity`, plan `antigravity`, account `google-account`, and up to two windows (the shorter as `primary`), each the bucket of that length closest to its limit. Antigravity exposes no plan name or account id, and Google's terms forbid using its credentials outside the official runtime, so the plugin reads no credential file and calls no Google API.
 

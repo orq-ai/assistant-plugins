@@ -20,17 +20,21 @@ function settingsPath() {
   return path.join(os.homedir(), ".gemini", "antigravity-cli", "settings.json");
 }
 
+// A missing settings file is agy's default setup, a Google sign-in; a file
+// that cannot be read leaves the billing mode unknown.
 function readSettings() {
+  let settings;
   try {
-    const settings = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
-    return {
-      modelProvider: typeof settings?.modelProvider === "string" ? settings.modelProvider : null,
-      gcpProject: typeof settings?.gcp?.project === "string" ? settings.gcp.project : null,
-      gcpLocation: typeof settings?.gcp?.location === "string" ? settings.gcp.location : null,
-    };
-  } catch {
-    return {};
+    settings = JSON.parse(fs.readFileSync(settingsPath(), "utf8"));
+  } catch (err) {
+    return { readable: err?.code === "ENOENT" };
   }
+  return {
+    readable: true,
+    modelProvider: typeof settings?.modelProvider === "string" ? settings.modelProvider : null,
+    gcpProject: typeof settings?.gcp?.project === "string" ? settings.gcp.project : null,
+    gcpLocation: typeof settings?.gcp?.location === "string" ? settings.gcp.location : null,
+  };
 }
 
 function envValue(env, name) {
@@ -40,7 +44,9 @@ function envValue(env, name) {
 
 // How this agy session is billed. ORQ_ANTIGRAVITY_THREAD_ID is set only by
 // `orq launch antigravity`; any other AGY_LLM_GATEWAY_URL is someone else's
-// gateway. Either way the Google plan is not used.
+// gateway. Either way the Google plan is not used. Only a readable settings
+// file with no model provider is a Google sign-in; anything else unrecognised
+// is unknown, so metered usage is never reported as plan usage.
 export function billingOf(env, settings) {
   if (envValue(env, "ORQ_ANTIGRAVITY_THREAD_ID")) return { mode: "orq" };
   if (envValue(env, "AGY_LLM_GATEWAY_URL")) return { mode: "gateway" };
@@ -52,7 +58,8 @@ export function billingOf(env, settings) {
       cloudLocation: settings.gcpLocation || envValue(env, "GOOGLE_CLOUD_LOCATION"),
     };
   }
-  return { mode: "google_account" };
+  if (settings.readable && !settings.modelProvider) return { mode: "google_account" };
+  return { mode: "unknown" };
 }
 
 // Read in the hook, where the env is this session's own: the worker is shared.
@@ -75,6 +82,8 @@ export function withAttributes(record, attributes) {
 
 function windowMinutes(window) {
   const name = String(window || "").toLowerCase();
+  const days = name.match(/(\d+)\s*[-_ ]?\s*days?\b/);
+  if (days) return Number(days[1]) * MINUTES_PER_DAY;
   if (/week/.test(name)) return MINUTES_PER_WEEK;
   if (/day|daily/.test(name)) return MINUTES_PER_DAY;
   const hours = name.match(/(\d+)\s*[-_ ]?\s*h/) || (/five[-_ ]?hour/.test(name) ? [null, "5"] : null);
@@ -128,6 +137,13 @@ function usageEnv() {
   return env;
 }
 
+// The worker's stderr goes to debug.log, so each reason the quota is missing
+// is recorded there.
+function noQuota(reason) {
+  process.stderr.write(`[orq-trace] no Antigravity quota: agy usage ${reason}\n`);
+  return null;
+}
+
 export function readAntigravitySubscription() {
   return new Promise((resolve) => {
     let child;
@@ -137,25 +153,28 @@ export function readAntigravitySubscription() {
         env: usageEnv(),
         windowsHide: true,
       });
-    } catch {
-      resolve(null);
+    } catch (err) {
+      resolve(noQuota(`could not start: ${err?.message || err}`));
       return;
     }
     let stdout = "";
     let settled = false;
-    const finish = (value) => {
+    const finish = (value, reason) => {
       if (settled) return;
       settled = true;
       clearTimeout(timer);
       child.kill();
-      resolve(value);
+      resolve(value ?? noQuota(reason));
     };
-    const timer = setTimeout(() => finish(null), TIMEOUT_MS);
-    child.on("error", () => finish(null));
+    const timer = setTimeout(() => finish(null, `timed out after ${TIMEOUT_MS} ms`), TIMEOUT_MS);
+    child.on("error", (err) => finish(null, `failed: ${err?.message || err}`));
     child.stdout.on("data", (chunk) => {
       stdout += chunk;
-      if (stdout.length > MAX_OUTPUT_BYTES) finish(null);
+      if (stdout.length > MAX_OUTPUT_BYTES) finish(null, `printed more than ${MAX_OUTPUT_BYTES} bytes`);
     });
-    child.on("close", (code) => finish(code === 0 ? antigravitySubscription(stdout) : null));
+    child.on("close", (code) => {
+      if (code !== 0) return finish(null, `exited with code ${code}`);
+      finish(antigravitySubscription(stdout), "printed no usable quota");
+    });
   });
 }
