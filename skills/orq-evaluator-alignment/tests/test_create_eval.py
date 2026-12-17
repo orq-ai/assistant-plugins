@@ -1,4 +1,4 @@
-"""Tests for the type-parameterized create request body (RES-978 Part 2, §2.4).
+"""Tests for the type-parameterized create request body.
 
 Workstream C: `OrqClient.create_boolean_evaluator` generalises to
 `create_evaluator(..., output_type, categorical_labels=None, scale=None)` over
@@ -272,7 +272,7 @@ def test_create_does_not_forward_display_name(monkeypatch):
     assert 'display_name' not in _FakeClient.captured
 
 
-# --- create-time guards: all three checks, not just var_check_passed (RES-978 §5.1) ---
+# --- create-time guards: all three checks, not just var_check_passed ---
 
 
 def test_enforce_create_guards_refuses_on_a_failed_check_not_covered_by_var_check():

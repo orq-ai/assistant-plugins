@@ -1,4 +1,4 @@
-"""Pure helpers for data seeding (RES-980 §11) — orq datapoint ↔ trace row.
+"""Pure helpers for data seeding — orq datapoint ↔ trace row.
 
 When a run is starved (< 10 usable datapoints, or a flat instability profile),
 the conductor can pull rows from an orq dataset or from conductor-generated

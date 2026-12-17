@@ -1,4 +1,4 @@
-"""Shared library for the Evaluator Alignment skill (RES-930).
+"""Shared library for the Evaluator Alignment skill.
 
 Deliberately exports nothing at package level: `judge` and `model_backend`
 pull in evaluatorq / orq, and importing those eagerly can abort the process on

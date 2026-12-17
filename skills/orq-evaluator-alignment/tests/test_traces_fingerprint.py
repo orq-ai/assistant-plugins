@@ -65,7 +65,7 @@ def test_judged_input_key_handles_unhashable_messages():
     assert 'hi' in key
 
 
-# ── reference_is_judge_input (RES-978 review §1.2) ────────────────────────────
+# ── reference_is_judge_input ────────────────────────────
 # A `{{log.reference}}` variable in an evaluator's prompt means the judge is
 # shown the answer before it answers — `metrics._correctness` must not then
 # grade the verdict against `reference` as if it were independent ground truth.

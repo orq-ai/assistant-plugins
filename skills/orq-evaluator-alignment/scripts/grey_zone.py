@@ -5,7 +5,7 @@
 #     "loguru>=0.7.3",
 # ]
 # ///
-"""Step 6/7 — grey-zone assessment glue (RES-980).
+"""Step 6/7 — grey-zone assessment glue.
 
 The clustering, question generation, and the chat Q&A are done by the *conductor*
 (SKILL.md), not here. This CLI only moves data in and out of the run directory

@@ -1,4 +1,4 @@
-"""Per-row judge instability on one 0..1 scale, for all three orq verdict types (RES-978).
+"""Per-row judge instability on one 0..1 scale, for all three orq verdict types.
 
 The linchpin of the multi-type alignment work: boolean, categorical and numeric
 evaluators each land on the *same* `instability ∈ [0, 1]` scale with shared bands
@@ -11,7 +11,7 @@ completion into a clean verdict lives in `lib.judge.parse_verdict`; this module
 only ever sees already-canonical verdicts, which keeps it unit-testable and lets
 the validation project (`projects/eval-stability-metrics-validation`) import it.
 
-Formulas (RES-978 §4), each returning 0.0 = perfectly stable, 1.0 = maximal:
+Formulas, each returning 0.0 = perfectly stable, 1.0 = maximal:
   - boolean:      2·min(yes, N−yes) / N
   - categorical:  H / ln(k)   with H = −Σ p·ln p  over observed labels
   - numeric:      population stdev / ((scale_max − scale_min) / 2)
@@ -34,7 +34,7 @@ from collections import Counter
 from statistics import pstdev
 from typing import Sequence
 
-# Band thresholds on the shared 0..1 scale (RES-978 §2). `stable` is below the
+# Band thresholds on the shared 0..1 scale. `stable` is below the
 # lower cut; `noisy` spans [lower, upper] inclusive; `unreliable` is above upper.
 _STABLE_MAX = 0.1
 _NOISY_MAX = 0.3
@@ -48,7 +48,7 @@ _NUMERIC_TYPES = frozenset({'number', 'numeric'})
 def boolean(verdicts: Sequence[bool]) -> float:
     """Flip rate `2·minority/N` — 0.0 unanimous, 1.0 an even split.
 
-    RES-978 adopts `2·minority/N` (not the legacy `1 − mode_rate`) so a boolean
+    This module adopts `2·minority/N` (not the legacy `1 − mode_rate`) so a boolean
     lands on the same scale as the other two types: a 7/3 split is 0.6, not 0.3.
     """
     n = len(verdicts)

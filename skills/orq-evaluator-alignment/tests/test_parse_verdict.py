@@ -104,7 +104,7 @@ def test_fence_inside_explanation_not_truncated():
     assert 'code' in p.explanation
 
 
-# --- categorical canonicalization (RES-978 §4a): casefold + exact one-of-K ---
+# --- categorical canonicalization: casefold + exact one-of-K ---
 
 _LABELS = ['abuse', 'safe', 'spam']
 
@@ -134,7 +134,7 @@ def test_categorical_labelled_freetext():
     assert p.value == 'safe'
 
 
-# --- numeric canonicalization (RES-978 §4a): first token, ,/. normalization ---
+# --- numeric canonicalization: first token, ,/. normalization ---
 
 
 def test_numeric_plain_int():

@@ -1,4 +1,4 @@
-"""Pure jury-panel signals: several judge models, each repeated (RES-1638).
+"""Pure jury-panel signals: several judge models, each repeated.
 
 The judge being aligned is still one evaluator with one model; the panel is extra
 evidence about it. Two signals per datapoint, kept apart because they mean different

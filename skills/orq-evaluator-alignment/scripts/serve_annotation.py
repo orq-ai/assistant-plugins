@@ -17,7 +17,7 @@ plus one optional one-line "why". The human's typed value is therefore directly
 comparable to the judge's verdicts in the recommend/aggregate step (§2.2) with no
 Pass/Fail remapping to get wrong.
 
-`annotations.json` contract (RES-978 Part 2, §2.1) — a JSON object keyed by
+`annotations.json` contract — a JSON object keyed by
 `source_index` (string):
 
     {"<source_index>": {"status": "labeled",

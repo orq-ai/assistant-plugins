@@ -28,7 +28,7 @@ CONTEXT_FLOOR = 300_000  # 1M -> 300k is fine for most non-coding agents
 # Version suffixes seen on catalogue refIds that agent slugs omit: -20251001, -0731.
 DATE_SUFFIX = re.compile(r"-(20\d{6}|(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01]))$")
 RULE = (
-    "RES-1338 A1, guardrails agreed on RES-887 (2026-10-12): the model is dominated when "
+    "Guardrails agreed 2026-10-12: the model is dominated when "
     "another enabled chat model has an intelligence index at least as high at a blended "
     "price at least 20% lower, and: handles text in and out, plus image input where the "
     "current model has it or does not report it; has tool calling where the current model "

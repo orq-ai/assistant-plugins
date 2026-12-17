@@ -1,4 +1,4 @@
-"""Pure per-datapoint cross-model disagreement (RES-980 §11.3, option 4).
+"""Pure per-datapoint cross-model disagreement.
 
 When the primary judge is unanimous everywhere (flat instability, empty confuser
 queue), re-judging the same datapoints with a *different* model and comparing the

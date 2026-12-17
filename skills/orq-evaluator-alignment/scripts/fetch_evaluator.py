@@ -13,7 +13,7 @@
 """Step 1 — fetch the evaluator under audit and pin its config.
 
 GET /v2/evaluators/{id}, assert it is a single-judge evaluator of a supported
-output type — boolean | categorical | number (RES-978) — then extract the judge
+output type — boolean | categorical | number — then extract the judge
 prompt, judge model, output type, the declared categorical label set (K), the
 resolved numeric scale (override-only), and the declared `{{...}}` variables, and
 write `evaluator.json` into a fresh run directory. The declared variable set is

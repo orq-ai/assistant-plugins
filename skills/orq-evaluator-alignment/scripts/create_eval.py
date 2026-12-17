@@ -175,7 +175,7 @@ async def _create(evaluator: dict[str, Any], prompt: str, key: str, path: str) -
             path=path,
             prompt=prompt,
             model=evaluator['judge_model'],
-            description=f'Human-aligned rewrite of evaluator {evaluator["id"]} (RES-978).',
+            description=f'Human-aligned rewrite of evaluator {evaluator["id"]}.',
             output_type=output_type,
             categorical_labels=_source_labels(evaluator) if output_type == 'categorical' else None,
             # 'number' and 'numeric' are both accepted spellings across the codebase

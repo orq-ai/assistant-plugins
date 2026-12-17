@@ -9,7 +9,7 @@
 #     "tenacity>=8.0",
 # ]
 # ///
-"""Step 8 — retest / validation of the human-aligned evaluator (RES-978 §2.5).
+"""Step 8 — retest / validation of the human-aligned evaluator.
 
 Part 1 could only tell whether a judge was *stable*, not whether it was *right*:
 a judge that is consistently wrong but never flips scores a perfect instability of
@@ -514,7 +514,7 @@ def _panel_agreement(
     stability: dict[str, Any], labels: dict[str, Any], output_type: str, tol: float,
     scope: set[int], index_map: dict[int, int] | None = None,
 ) -> dict[str, dict[str, Any]] | None:
-    """Each jury model's agreement with the human labels (RES-1638), or None without a panel.
+    """Each jury model's agreement with the human labels, or None without a panel.
 
     Reads the per-model votes stability.py already recorded, so it costs no calls.
     It is the check the panel aggregate hides: a model that catches the failures the
@@ -1170,7 +1170,7 @@ def main(
             'before': agreement_before,
             'after_on_shared_rows': agreement_after_shared,
             'regressed_vs_before': regressed_vs_before,
-            # Per jury model, old prompt and new, when the runs had a panel (RES-1638).
+            # Per jury model, old prompt and new, when the runs had a panel.
             'panel_before': panel_before,
             'panel_after': panel_after,
         },

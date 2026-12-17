@@ -1,4 +1,4 @@
-"""build_queue's confuser-queue bugs (RES-978 PR #63 review, §3.2/§3.3/§3.4/§4.6).
+"""build_queue's confuser-queue bugs.
 
 Four defects in `main()`, all around the confuser-list build:
   1. `low_pool` didn't exclude rows already queued as `wrong_vs_reference`, so a

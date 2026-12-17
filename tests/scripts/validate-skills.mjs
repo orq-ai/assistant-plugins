@@ -12,9 +12,10 @@
 //  10. tests/skills.md <-> skills/
 //  11. no legacy orq template variables in skill markdown
 //  12. no hardcoded reasoning-effort value in skill markdown
-//  13. tests/factual/<skill>.csv <-> skills/ (warning only, RES-1076)
-//  14. tests/evals/<skill>/*-fires.yaml <-> skills/ (error for new skills, RES-1076)
+//  13. tests/factual/<skill>.csv <-> skills/ (warning only)
+//  14. tests/evals/<skill>/*-fires.yaml <-> skills/ (error for new skills)
 //  15. <!-- requires: … --> capability markers are balanced and name a known capability
+//  16. no internal ticket ids (RES-<number>) in any tracked text file
 // Errors fail the run; warnings don't. Run from anywhere in the repo.
 
 import { createHash } from "node:crypto";
@@ -603,7 +604,7 @@ for (const f of tracked) {
 // Every skill ships the factual drift checks for the tools, commands and URLs it
 // names (bootstrap with tests/scripts/bootstrap_factual_tests.py --skill <name>,
 // then review). A header-only CSV records "reviewed, nothing to check". A warning
-// until the team agrees to make it blocking (RES-1076).
+// until the team agrees to make it blocking.
 const factualDir = join(root, "tests", "factual");
 const factualCsvs = existsSync(factualDir) ? readdirSync(factualDir).filter((f) => f.endsWith(".csv")) : [];
 for (const name of skillDirs)
@@ -693,6 +694,19 @@ for (const f of tracked) {
     if (REQ_OPEN.test(line)) depth++;
   });
   if (depth > 0) err(`${f}: ${depth} <!-- requires --> block(s) never closed`);
+}
+
+// ---------- 16. internal ticket ids ----------
+// Internal ticket ids mean nothing to a reader of this public repo, and they leak into
+// every distribution synced from it. Source, tests, workflows and the changelog name the
+// change, not the ticket.
+const TICKET_ID = /\bRES-\d+\b/;
+for (const f of tracked) {
+  let text;
+  try { text = readFileSync(join(root, f), "utf8"); } catch { continue; }
+  if (text.includes("\0")) continue;
+  const i = text.split("\n").findIndex((l) => TICKET_ID.test(l));
+  if (i >= 0) err(`${f}:${i + 1}: internal ticket id — describe the change instead of naming a ticket`);
 }
 
 if (errors > 0) {

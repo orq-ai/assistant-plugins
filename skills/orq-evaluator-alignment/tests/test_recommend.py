@@ -1,4 +1,4 @@
-"""Unit tests for recommend.py's pure per-type disagreement extraction (RES-978 Part 2 §2.2).
+"""Unit tests for recommend.py's pure per-type disagreement extraction.
 
 Workstream D makes recommend/aggregate type-aware: given a metrics `per_row`
 entry and its human `annotations.json` label, produce the right typed

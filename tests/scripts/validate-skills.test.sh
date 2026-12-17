@@ -721,6 +721,13 @@ expect_fail "unknown capability name" "$d" "unknown capability 'not_a_capability
 d=$(req_case req-fence '\n```\n<!-- requires: not_a_capability -->\nmid <!-- requires: experiments --> line\n```\n')
 expect_pass "markers inside a code fence are ignored" "$d"
 
+# --- 16. internal ticket ids ---
+# The id is spelled in two pieces so this file does not trip the check it tests.
+d=$(req_case ticket-id "\nFixes RES""-123 for good.\n")
+expect_fail "ticket id in skill markdown" "$d" "internal ticket id"
+d=$(req_case ticket-none "\nMentions RESOLVE-12 and RES-x only.\n")
+expect_pass "words that only look like a ticket id pass" "$d"
+
 # --- 12. hardcoded reasoning-effort values ---
 d=$(build_fixture hardcoded-effort)
 printf '\n- Set `reasoning_effort="high"` on the judge.\n' \

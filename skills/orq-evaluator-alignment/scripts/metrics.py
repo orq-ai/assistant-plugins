@@ -9,7 +9,7 @@
 #     "tenacity>=8.0",
 # ]
 # ///
-"""Step 5 — per-row judge instability across the stability run (RES-978).
+"""Step 5 — per-row judge instability across the stability run.
 
 Consumes `stability.json` (per-row list of N repeated verdicts) + `evaluator.json`
 (output_type, categorical_labels, scale) and writes `metrics.json`:
@@ -365,7 +365,7 @@ def _jury(
     k: int | None, scale: tuple[float, float] | None, floor: int, tol: float,
     correctness: dict[str, Any] | None,
 ) -> dict[str, Any] | None:
-    """Panel signals (RES-1638): per-row disagreement and wobble, per-model summary.
+    """Panel signals: per-row disagreement and wobble, per-model summary.
 
     Writes the per-row signals onto the matching `per_row` entries so build_queue can
     rank on them, and returns the run-level block, or None for a judge-only run.
