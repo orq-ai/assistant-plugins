@@ -12,6 +12,9 @@ All notable changes to the `orq-trace-codex` plugin are documented here. Follows
 - A `git push` that fails (for example inside the Codex sandbox, which has no network) no longer sends a push link. Codex runs PostToolUse for failed commands too and passes no exit code, so the plugin reads git's `fatal:` and `error:` lines.
 - A rollout line that is not JSON is skipped with a warning. It used to stop every later flush of that session, so no further spans were sent.
 
+### Changed
+- The ChatGPT plan reader moved to `shared/chatgpt-subscription.js`, shared with `orq-trace-opencode`; with `ORQ_DEBUG=1` a failed read is logged with its reason.
+
 ## [0.1.0] - 2026-12-03
 
 ### Added

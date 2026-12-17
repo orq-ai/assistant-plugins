@@ -1,5 +1,7 @@
 import { execFile } from "node:child_process";
 
+import { debugLog } from "./common.js";
+
 const TIMEOUT_MS = 10_000;
 
 // A session routed through the orq AI Router carries the orq key in these.
@@ -9,14 +11,25 @@ const ROUTING_ENV = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BAS
 
 // readClaudeSubscription returns the Claude plan this machine is signed in
 // with, or null for an API-key login, a missing claude binary or any failure.
-// It reads no credential, only what `claude auth status --json` prints.
-export function readClaudeSubscription() {
+// It reads no credential, only what `claude auth status --json` prints. An
+// abort signal kills the read in a long-lived host.
+export function readClaudeSubscription({ signal } = {}) {
   const env = { ...process.env };
   for (const name of ROUTING_ENV) delete env[name];
   return new Promise((resolve) => {
-    execFile("claude", ["auth", "status", "--json"], { env, timeout: TIMEOUT_MS, windowsHide: true }, (_err, stdout) => {
-      resolve(claudeSubscription(stdout));
-    });
+    execFile(
+      "claude",
+      ["auth", "status", "--json"],
+      { env, timeout: TIMEOUT_MS, windowsHide: true, signal },
+      (err, stdout) => {
+        const subscription = claudeSubscription(stdout);
+        if (!subscription) {
+          const reason = err ? err.message || String(err) : "printed no claude.ai plan";
+          debugLog(`[orq-trace] no Claude plan: claude auth status ${reason}\n`).catch(() => {});
+        }
+        resolve(subscription);
+      },
+    );
   });
 }
 
