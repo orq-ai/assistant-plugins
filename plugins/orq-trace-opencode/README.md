@@ -4,7 +4,7 @@ OpenCode V2 plugin that records each OpenCode session as an orq coding thread: s
 
 The plugin is plain ESM with no dependencies, so the directory loads without `node_modules`. `orq launch opencode` and `orq connect opencode` load it.
 
-Run live through the orq router with OpenCode 2.4.4 and 2.6.0, and with opencode-native 0.1.0-preview.6 (its bundled server, 2.5.1). Subagents nested two levels deep, which 2.6 allows by default, all join the root session's thread. OpenCode's native compaction is opt-in per model and unavailable on the AI SDK providers that reach the orq router, so a routed compaction is always a `compaction` model call.
+Run live through the orq router with OpenCode 2.4.4 and 2.6.0, and with opencode-native 0.1.0-preview.6 (its bundled server, 2.5.1). Model steps that skip the router were run live on OpenCode 2.6.0 and 2.5.1 against a local stub model; they need OpenCode's session step events. `orq launch opencode` loads the plugin only for OpenCode 2.3.1 or later. Subagents nested two levels deep, which 2.6 allows by default, all join the root session's thread. OpenCode's native compaction is opt-in per model and unavailable on the AI SDK providers that reach the orq router, so a routed compaction is always a `compaction` model call.
 
 ## Behavior
 
