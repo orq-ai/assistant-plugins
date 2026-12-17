@@ -10,18 +10,19 @@ The plugin is plain ESM with no dependencies, so the directory loads without `no
 | --- | --- |
 | `session.created` for a root session | register the session in the repository's open-sessions file; the start fact waits for the first model call |
 | `session.created` for a child session (subagent) | remember its parent; it sends no facts of its own |
-| `session.inbox.enqueued` (user item) | refresh the open-sessions entry, count a turn |
+| `session.inbox.enqueued` (user item) | refresh the open-sessions entry, count a turn; a root first seen here holds a resume fact for the first model call |
 | `session.execution.succeeded`, `failed`, `interrupted` | refresh the open-sessions entry, send the root session span again |
 | `session.deleted` | remove the entry, send the root span and an end fact |
 | `tool.hook("execute.before")` | note the tool call's start time |
-| `tool.hook("execute.after")` | send an `execute_tool` span (error status when the tool failed) under the root session; for a completed command, send commit, push or pull request links |
-| first `session.hook("model.request")` of a root session | send the start fact with the plan of the call's provider: Claude (`claude auth status`) for an `anthropic` model, ChatGPT (`codex app-server`) for an `openai` one, none otherwise |
+| `tool.hook("execute.after")` | send an `execute_tool` span (error status when the tool failed, `gen_ai.agent.id` when a subagent ran it) under the root session; for a completed command, send commit, push or pull request links; for a Linear MCP tool, ticket links |
+| first `session.hook("model.request")` of a root session | send the held start or resume fact with the plan of the call's provider: Claude (`claude auth status`) for OpenCode's `anthropic` provider, ChatGPT (`codex app-server`) for its `openai` one, none for any other provider or gateway |
+| `session.hook("model.request")` for a compaction | send the root's pending spans first |
 | `session.hook("model.request")` to the orq router (`/v3/router`) | add `x-orq-coding-request-kind` (`primary`, `compaction`, `title`, `generate`) and, in a child session, `x-orq-coding-root-session-id` |
 | plugin dispose | send the root span, remove every entry this process registered, send a start fact still waiting (without a plan) and the end facts |
 
-Sends, git lookups and the plan read run on one ordered background queue, so hooks return at once and a slow orq never delays a tool or model call. Tool spans go out with the next root span. The root span's totals are saved in the state directory; a session resumed in a new process sends its root span only when those totals exist, and a session first seen through a later event is checked once through `ctx.session.get`: a subagent is not taken for a root, and one created around or after the plugin started (as `opencode run` does) is treated as new.
+Sends and git lookups run on one ordered background queue, so hooks return at once and a slow orq never delays a tool or model call. The plan is read once per provider per process, outside that queue, so a slow read holds back only the start fact. The read spawns `claude` (10 s timeout) or `codex` (15 s); a missing binary or failed read sends no plan and, with `ORQ_DEBUG=1`, logs why. The plugin stops the read when it is disposed. Tool spans go out with the next root span. The root span's totals are saved in the state directory; a session resumed in a new process sends its root span only when those totals exist, and a session first seen through a later event is checked once through `ctx.session.get`: a subagent is not taken for a root, and one created around or after the plugin started (as `opencode run` does) is treated as new.
 
-On an OpenCode build without `session.hook` the plugin skips the model call headers; the router then falls back to OpenCode's own `x-opencode-parent-session-id` and title prompt markers. With `ORQ_TRACE_MODE=facts` it sends no spans.
+On an OpenCode build without `session.hook` the plugin skips the model call headers and sends each start fact at once, without a plan; the router then falls back to OpenCode's own `x-opencode-parent-session-id` and title prompt markers. With `ORQ_TRACE_MODE=facts` it sends no spans.
 
 ## Configuration
 
@@ -30,6 +31,7 @@ On an OpenCode build without `session.hook` the plugin skips the model call head
 | API key | `ORQ_API_KEY` |
 | OTLP endpoint | plugin option `endpoint`, else `ORQ_OTLP_ENDPOINT`, else derived from `ORQ_BASE_URL` |
 | State directory | `ORQ_OPENCODE_STATE_DIR`, else `$XDG_STATE_HOME/orq/opencode` |
+| Skip the plan read | `ORQ_TRACE_NO_PLAN=1` |
 | Disable | `ORQ_TRACE_DISABLED=1` |
 
 Without an API key the plugin does nothing.

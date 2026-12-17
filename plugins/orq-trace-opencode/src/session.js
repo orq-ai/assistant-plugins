@@ -4,9 +4,16 @@ import { readClaudeSubscription } from "./claude-subscription.js";
 import { boolEnv, debugLog, nowUnixNano } from "./common.js";
 import { getApiKey } from "./config.js";
 import { addActiveThread, removeActiveThread } from "./active-threads.js";
-import { endFactRecord, linkRecord, startFactRecord } from "./facts.js";
+import { endFactRecord, linkRecord, startFactRecord, subscriptionAttributes } from "./facts.js";
 import { getCheckedOutBranch, getGitDirectory, resolveCommitSha } from "./git.js";
-import { bashOutput, commandMatchesKind, commitShortShas, pullRequestUrl } from "./links.js";
+import {
+  bashOutput,
+  commandMatchesKind,
+  commitShortShas,
+  isLinearTool,
+  linearTicketIds,
+  pullRequestUrl,
+} from "./links.js";
 import { isFactsMode } from "./mode.js";
 import { sendLogRecords, sendSpans } from "./otlp.js";
 import { buildRootSpan, buildToolSpan } from "./spans.js";
@@ -22,6 +29,10 @@ const NEW_SESSION_WINDOW_MS = 60_000;
 const ORQ_ROUTER_PATH = "/v3/router";
 const REQUEST_KIND_HEADER = "x-orq-coding-request-kind";
 const ROOT_SESSION_HEADER = "x-orq-coding-root-session-id";
+const COMPACTION_KIND = "compaction";
+// OpenCode names an MCP tool `<server>_<tool>`; the shared check knows only
+// the `mcp__<server>__<tool>` form of Claude Code and Codex.
+const OPENCODE_LINEAR_TOOL = /^linear/i;
 const REFRESH_EVENT_TYPES = new Set([
   "session.execution.succeeded",
   "session.execution.failed",
@@ -74,6 +85,11 @@ function commandFailed(result) {
   return GIT_FAILURE_LINE.test(resultText(result));
 }
 
+function linearRefs(tool, input, result) {
+  if (!isLinearTool(tool) && !OPENCODE_LINEAR_TOOL.test(tool ?? "")) return [];
+  return linearTicketIds(input, result).map((ref) => ({ kind: "ticket", ref }));
+}
+
 function linkRefs(command, result, cwd) {
   const refs = [];
   if (commandMatchesKind("commit", command)) {
@@ -120,20 +136,25 @@ function modelName(model) {
   return model.providerID ? `${model.providerID}/${model.id}` : model.id;
 }
 
-// The subscription provider a model call bills against when it is signed in
-// with a plan: "anthropic" or "openai" from the provider id or the gateway
-// model id (orq/anthropic/claude-..., orq-openai/openai/gpt-...), else null.
+// The plan a model call can bill against: only OpenCode's own `anthropic` and
+// `openai` providers sign in with the Claude or ChatGPT login the readers
+// report. A route through orq, OpenRouter or another gateway bills its own
+// credential, so it reads no plan.
 function subscriptionProvider(model) {
-  const parts = `${model?.providerID ?? ""}/${model?.id ?? ""}`.toLowerCase().split("/");
-  if (parts.includes("anthropic")) return "anthropic";
-  if (parts.includes("openai")) return "openai";
-  return null;
+  const provider = model?.providerID;
+  return provider === "anthropic" || provider === "openai" ? provider : null;
 }
 
-function readSubscription(provider) {
-  if (provider === "anthropic") return readClaudeSubscription();
-  if (provider === "openai") return readChatGPTSubscription();
+function readSubscription(provider, signal) {
+  if (boolEnv("ORQ_TRACE_NO_PLAN")) return Promise.resolve(null);
+  if (provider === "anthropic") return readClaudeSubscription({ signal });
+  if (provider === "openai") return readChatGPTSubscription({ signal });
   return Promise.resolve(null);
+}
+
+function withSubscription(record, subscription) {
+  const attributes = subscriptionAttributes(subscription);
+  return attributes.length ? { ...record, attributes: [...record.attributes, ...attributes] } : record;
 }
 
 function waitAtMost(promise, ms) {
@@ -172,17 +193,26 @@ async function startSession(ctx) {
   const roots = new Map();
   const toolStarts = new Map();
   const pendingSpans = [];
+  const plans = new Map();
   const hooks = [];
   const abort = new AbortController();
   const spansEnabled = !isFactsMode();
   const startedAtMs = Date.now();
   let work = Promise.resolve();
+  let modelHooked = false;
 
   // Network, subprocess and git work runs on one ordered chain that neither
   // the event loop nor OpenCode's hooks wait for, so a slow orq never delays
   // a tool call and a child's session.created is recorded before its calls.
   function enqueue(action, fn) {
     work = work.then(() => safely(action, fn));
+  }
+
+  // One plan read per provider per process, outside the send queue, so a slow
+  // `claude` or `codex` never holds back spans, links or other sessions.
+  function planFor(provider) {
+    if (!plans.has(provider)) plans.set(provider, readSubscription(provider, abort.signal));
+    return plans.get(provider);
   }
 
   const directoryOf = (event) =>
@@ -243,7 +273,7 @@ async function startSession(ctx) {
       startTimeNs: nowUnixNano(),
       cwd,
       model: null,
-      provider: null,
+      provider: modelHooked ? null : "",
       pendingStart: null,
       totalTurns: 0,
       totalToolCalls: 0,
@@ -298,32 +328,43 @@ async function startSession(ctx) {
     }
   }
 
-  // A new root's start fact waits for its first model call, so it carries
-  // the plan of the provider that call goes to (Claude or ChatGPT). A root
-  // that ends before any model call sends it without a plan.
-  async function startRoot(sessionId, title, cwd) {
+  // A root's start or resume fact is built when the session is seen, so its
+  // time and git state are that moment's, and waits for the first model call
+  // to carry the plan of the provider that call goes to (Claude or ChatGPT).
+  // A root that ends before any model call sends it without a plan.
+  async function startRoot(sessionId, title, cwd, source = "startup") {
     await register(sessionId, cwd);
     if (abort.signal.aborted) return;
+    const record = startFactRecord(sessionId, { source, session_title: title }, cwd);
     const state = roots.get(sessionId);
     if (!state) {
-      await sendLogRecords([startFactRecord(sessionId, { source: "startup", session_title: title }, cwd)]);
+      await sendLogRecords([record]);
       return;
     }
-    state.pendingStart = { title, cwd };
-    if (state.provider !== null) await sendStart(sessionId, state, true);
+    state.pendingStart = record;
+    if (state.provider !== null) releaseStart(sessionId, state);
   }
 
-  function takeStartFact(sessionId, state, subscription = null) {
-    const pending = state?.pendingStart;
-    if (!pending) return null;
+  function releaseStart(sessionId, state) {
+    if (!state.pendingStart) return;
+    if (!state.provider) {
+      enqueue("starting the session", () => sendStart(state, null));
+      return;
+    }
+    planFor(state.provider).then((subscription) =>
+      enqueue("starting the session", () => sendStart(state, subscription)),
+    );
+  }
+
+  function takeStartFact(state, subscription = null) {
+    const record = state?.pendingStart;
+    if (!record) return null;
     state.pendingStart = null;
-    return startFactRecord(sessionId, { source: "startup", session_title: pending.title }, pending.cwd, subscription);
+    return withSubscription(record, subscription);
   }
 
-  async function sendStart(sessionId, state, withSubscription) {
-    if (!state?.pendingStart) return;
-    const subscription = withSubscription ? await readSubscription(state.provider) : null;
-    const record = takeStartFact(sessionId, state, subscription);
+  async function sendStart(state, subscription) {
+    const record = takeStartFact(state, subscription);
     if (record) await sendLogRecords([record]);
   }
 
@@ -331,15 +372,24 @@ async function startSession(ctx) {
     await state.ready;
     if (state.isChild) return;
     if (state.isNew) return startRoot(sessionId, state.title, state.cwd);
-    await register(sessionId, state.cwd);
-    if (abort.signal.aborted) return;
-    await sendLogRecords([startFactRecord(sessionId, { source: "resume" }, state.cwd)]);
+    return startRoot(sessionId, undefined, state.cwd, "resume");
+  }
+
+  // Subagents never fire session.deleted and aborted tools never finish, so
+  // what they left is dropped with their root.
+  function forgetRoot(sessionId) {
+    const children = [...parents.keys()].filter((child) => rootOf(child) === sessionId);
+    for (const child of children) parents.delete(child);
+    for (const [callId, start] of toolStarts) {
+      if (start.rootId === sessionId) toolStarts.delete(callId);
+    }
+    roots.delete(sessionId);
   }
 
   async function endRoot(sessionId) {
-    await sendStart(sessionId, roots.get(sessionId), false);
+    await sendStart(roots.get(sessionId), null);
     await flushSpans([sessionId]);
-    roots.delete(sessionId);
+    forgetRoot(sessionId);
     const known = sessions.get(sessionId);
     sessions.delete(sessionId);
     if (known?.gitDir) {
@@ -396,12 +446,12 @@ async function startSession(ctx) {
   }
 
   function onToolStarted(event) {
-    toolStarts.set(event.id, nowUnixNano());
+    toolStarts.set(event.id, { rootId: rootOf(event.sessionID) ?? event.sessionID, startTimeNs: nowUnixNano() });
   }
 
   function recordToolSpan(event, rootId) {
     const endTimeNs = nowUnixNano();
-    const startTimeNs = toolStarts.get(event.id) ?? endTimeNs;
+    const startTimeNs = toolStarts.get(event.id)?.startTimeNs ?? endTimeNs;
     toolStarts.delete(event.id);
     const state = roots.get(rootId);
     if (state) state.totalToolCalls += 1;
@@ -409,6 +459,7 @@ async function startSession(ctx) {
     pendingSpans.push(
       buildToolSpan({
         rootId,
+        agentId: event.sessionID !== rootId ? event.sessionID : null,
         callId: event.id,
         tool: event.tool,
         input: event.input,
@@ -421,10 +472,14 @@ async function startSession(ctx) {
     if (pendingSpans.length >= SPAN_FLUSH_THRESHOLD) enqueue("sending tool spans", () => flushSpans([]));
   }
 
-  async function sendLinks(rootId, command, result) {
+  async function sendLinks(rootId, event) {
     const cwd = sessions.get(rootId)?.cwd || roots.get(rootId)?.cwd || defaultDirectory;
-    const refs = linkRefs(command, result, cwd);
-    await sendLogRecords(refs.map((link) => linkRecord(rootId, { ...link, cwd })));
+    const command = event.input?.command;
+    const refs =
+      typeof command === "string"
+        ? linkRefs(command, event.result, cwd)
+        : linearRefs(event.tool, event.input, event.result);
+    await sendLogRecords(refs.map((link) => linkRecord(rootId, { ...link, toolUseId: event.id, cwd })));
   }
 
   function onToolExecuted(event) {
@@ -434,10 +489,8 @@ async function startSession(ctx) {
     } catch (err) {
       warnFailure("recording a tool span", err);
     }
-    const command = event.input?.command;
-    if (event.status !== "completed" || typeof command !== "string") return;
-    const result = event.result;
-    enqueue("recording a git link", () => sendLinks(rootId, command, result));
+    if (event.status !== "completed") return;
+    enqueue("recording links", () => sendLinks(rootId, event));
   }
 
   function onModelRequest(input) {
@@ -447,9 +500,10 @@ async function startSession(ctx) {
       state.model = modelName(input.model) ?? state.model;
       if (state.provider === null) {
         state.provider = subscriptionProvider(input.model) ?? "";
-        if (state.pendingStart) enqueue("starting the session", () => sendStart(rootId, state, true));
+        releaseStart(rootId, state);
       }
     }
+    if (rootId && input.kind === COMPACTION_KIND) enqueue("sending session spans", () => flushSpans([rootId]));
     if (!input.headers || !isOrqRouter(input.baseURL)) return;
     if (input.kind) input.headers[REQUEST_KIND_HEADER] = input.kind;
     if (rootId && rootId !== input.sessionID) input.headers[ROOT_SESSION_HEADER] = rootId;
@@ -467,17 +521,21 @@ async function startSession(ctx) {
 
   // Each hook is optional: an OpenCode build without one keeps the rest.
   async function addHook(domain, name, fn) {
-    if (typeof domain?.hook !== "function") return;
+    if (typeof domain?.hook !== "function") return false;
     try {
       hooks.push(await domain.hook(name, fn));
+      return true;
     } catch (err) {
       warnFailure(`registering ${name}`, err);
+      return false;
     }
   }
 
   await addHook(ctx.tool, "execute.after", guarded("recording a tool call", onToolExecuted));
   if (spansEnabled) await addHook(ctx.tool, "execute.before", guarded("timing a tool call", onToolStarted));
-  await addHook(ctx.session, "model.request", guarded("tagging a model call", onModelRequest));
+  // Without the model call hook no call ever releases a held start fact, so
+  // every root sends it at once, without a plan.
+  modelHooked = await addHook(ctx.session, "model.request", guarded("tagging a model call", onModelRequest));
 
   async function consumeEvents() {
     const events = ctx.event.subscribe({ types: SESSION_EVENT_TYPES, signal: abort.signal });
@@ -514,7 +572,7 @@ async function startSession(ctx) {
     await waitAtMost(work, CLEANUP_LOOP_WAIT_MS);
     const open = [...sessions.entries()];
     sessions.clear();
-    const starts = open.map(([sessionId]) => takeStartFact(sessionId, roots.get(sessionId))).filter(Boolean);
+    const starts = open.map(([sessionId]) => takeStartFact(roots.get(sessionId))).filter(Boolean);
     for (const [sessionId, { gitDir }] of open) {
       if (gitDir) {
         await safely("removing the open session", () => removeActiveThread(gitDir, sessionId));

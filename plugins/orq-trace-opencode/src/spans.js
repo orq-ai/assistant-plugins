@@ -57,7 +57,7 @@ export function buildRootSpan({ sessionId, startTimeNs, cwd, model, totalTurns, 
   });
 }
 
-export function buildToolSpan({ rootId, callId, tool, input, result, error, startTimeNs, endTimeNs }) {
+export function buildToolSpan({ rootId, agentId, callId, tool, input, result, error, startTimeNs, endTimeNs }) {
   const args = capToolPayload(input);
   const output = capToolPayload(error ? error.message || error : result);
   const span = threadSpan(rootId, {
@@ -69,6 +69,7 @@ export function buildToolSpan({ rootId, callId, tool, input, result, error, star
     attributes: [
       attr("orq.span.kind", "tool"),
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
+      attr("gen_ai.agent.id", agentId),
       attr("gen_ai.tool.name", tool),
       attr("gen_ai.tool.call.id", callId),
       attr("gen_ai.tool.call.arguments", args),
