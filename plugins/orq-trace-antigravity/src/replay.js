@@ -222,6 +222,8 @@ export function replayTranscript(text, state, input) {
     traceId,
     parentSpanId: subagent ? subagentSpanIdFor(conversationId) : rootSpanIdFor(rootConversationId),
     originUrl: calls.length > 0 && cwd ? getRemoteUrl(cwd) : null,
+    // A Google sign-in pays for these calls from the user's own plan, like a routed subscription.
+    callerCredentials: next.billingMode === "google_account",
   });
   if (spans.length > 0 && !subagent) {
     spans.unshift(

@@ -34,7 +34,7 @@ export async function runHook(jobsFor) {
     const config = resolveConfig();
     if (!config.disabled && config.apiKey) {
       if (input.conversationId) {
-        for (const job of jobsFor(input)) await enqueueJob({ ...job, agyPid: process.ppid, ...jobRouting() });
+        for (const job of jobsFor(input)) await enqueueJob({ ...job, agyPid: process.ppid, ...jobRouting(job.type) });
       }
     }
   } catch (err) {

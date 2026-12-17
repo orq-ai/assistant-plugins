@@ -19,6 +19,21 @@ The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without t
 
 State, the job queue (`orq_jobs/`), the worker lock and the debug log live in `$PLUGIN_DATA` (`$PLUGIN_ROOT/data` when unset). Under `agy` that is `~/.gemini/antigravity-cli/plugin_data/orq-trace-antigravity`; disconnecting the plugin leaves it in place, since it may hold queued payloads, and you can remove it by hand.
 
+## Plan and billing
+
+The start and resume facts carry `orq.session.billing_mode`, read from the session's own environment and the `modelProvider` and `gcp` keys of `~/.gemini/antigravity-cli/settings.json`:
+
+| Mode | When | Also sent |
+| --- | --- | --- |
+| `orq` | `orq launch antigravity` (`ORQ_ANTIGRAVITY_THREAD_ID`) | |
+| `gateway` | another `AGY_LLM_GATEWAY_URL` | |
+| `gemini_api_key` | `"modelProvider": "gemini"` | |
+| `cloud_project` | `AGY_ADC_AUTH=true` or a `gcp` project | `orq.session.cloud_project`, `orq.session.cloud_location` |
+| `google_account` | none of the above, with a readable or missing settings file and no `modelProvider` | the plan quota, on a new conversation's start fact; `orq.billing.caller_credentials=true` on model-call spans |
+| `unknown` | an unreadable settings file, or another `modelProvider` | |
+
+For a Google sign-in, the worker runs `agy usage --json` (10 s timeout) and sends its quota as the start fact's `orq.session.subscription.*`: provider `google`, product `antigravity`, plan `antigravity`, account `google-account`, and up to two windows (the shorter as `primary`), each the bucket of that length closest to its limit. Antigravity exposes no plan name or account id, and Google's terms forbid using its credentials outside the official runtime, so the plugin reads no credential file and calls no Google API.
+
 ## Hooks
 
 | Event | Job |
@@ -36,7 +51,8 @@ A subagent's spans are sent when its reply arrives in the parent's transcript, n
 
 - No session-end fact: Antigravity has no end event.
 - Cost appears only for models in orq's catalog.
-- The Antigravity plan is not recorded yet.
+- The plan name and the Google account are not exposed by Antigravity: every Google sign-in of one orq user shares one record, shown as "Antigravity".
+- Quota checked on the free tier (one weekly window) only. The billing modes other than a Google sign-in follow Google's docs and are not checked.
 - Checked in the CLI only. The IDE and the App are not verified.
 - A subagent with no reply and no idle Stop (a killed process) leaves its spans without the parent span.
 - Installing mid-conversation loses that conversation's earlier subagent totals.
