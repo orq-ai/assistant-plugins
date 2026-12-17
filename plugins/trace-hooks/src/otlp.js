@@ -152,7 +152,7 @@ function queuedEntry(raw) {
   return { destination: null, payload: raw };
 }
 
-function buildBatchPayload(spans) {
+export function buildBatchPayload(spans) {
   return {
     resourceSpans: [
       {
@@ -184,7 +184,7 @@ function logRecordsOf(payload) {
   );
 }
 
-function buildLogsPayload(records) {
+export function buildLogsPayload(records) {
   return {
     resourceLogs: [
       {

@@ -11,6 +11,7 @@ const targets = [
   "plugins/trace-hooks/src",
   "plugins/orq-trace-codex/src",
   "plugins/orq-trace-opencode/src",
+  "plugins/orq-trace-pi/src",
 ];
 const check = process.argv.includes("--check");
 
