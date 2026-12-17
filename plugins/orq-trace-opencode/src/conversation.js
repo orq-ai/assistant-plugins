@@ -1,0 +1,109 @@
+// Collects OpenCode's session step events into one chat call per model step.
+// A line is one session: the root's main conversation or one subagent's. Steps
+// on a line run one at a time; a step's input is what reached the line since
+// its previous step (prompts and tool results), taken when the step starts,
+// because OpenCode runs a step's tools before it reports the step ended.
+
+import { textPartsMessage, toolResponsePartsMessage } from "./messages.js";
+
+// numbered: false for a line resumed without its saved message numbers; its
+// calls are not sent until a compaction restarts the numbering.
+function newLine(saved) {
+  return {
+    segment: saved?.segment ?? 0,
+    next: saved?.next ?? 0,
+    numbered: saved?.numbered ?? true,
+    pending: [],
+    steps: new Map(),
+  };
+}
+
+export function createConversation({ lines: saved } = {}) {
+  const lines = new Map();
+
+  function lineOf(sessionId) {
+    if (!lines.has(sessionId)) lines.set(sessionId, newLine(saved?.[sessionId]));
+    return lines.get(sessionId);
+  }
+
+  function push(sessionId, message) {
+    if (message) lineOf(sessionId).pending.push(message);
+  }
+
+  return {
+    restore(sessionId, state) {
+      lines.set(sessionId, newLine(state));
+    },
+
+    addPrompt(sessionId, text, { injected = false } = {}) {
+      push(sessionId, textPartsMessage("user", text, { injected }));
+    },
+
+    addToolResult(sessionId, callId, output) {
+      push(sessionId, toolResponsePartsMessage(callId, output));
+    },
+
+    stepStarted(sessionId, { assistantMessageID, model, startedMs, routed, main }) {
+      const line = lineOf(sessionId);
+      const inputs = line.pending.splice(0);
+      if (routed) return;
+      line.steps.set(assistantMessageID, { model, startedMs, inputs, main, output: [] });
+    },
+
+    addOutput(sessionId, assistantMessageID, part) {
+      lines.get(sessionId)?.steps.get(assistantMessageID)?.output.push(part);
+    },
+
+    stepEnded(sessionId, assistantMessageID, { finish, tokens, error }) {
+      const line = lines.get(sessionId);
+      const step = line?.steps.get(assistantMessageID);
+      if (!step) return null;
+      line.steps.delete(assistantMessageID);
+      if (!line.numbered) return null;
+      const messageFrom = line.next;
+      const inputCount = messageFrom + step.inputs.length;
+      const messageTo = inputCount + 1;
+      line.next = messageTo;
+      const last = step.inputs.at(-1);
+      const typed = last?.role === "user" && !last.parts?.[0]?.["orq.injected"];
+      return {
+        sessionId,
+        assistantMessageID,
+        model: step.model,
+        startedMs: step.startedMs,
+        endedMs: Date.now(),
+        inputs: step.inputs,
+        output: step.output,
+        finish,
+        tokens,
+        error,
+        segment: line.segment,
+        messageFrom,
+        messageTo,
+        inputCount,
+        userTurn: step.main && typed,
+      };
+    },
+
+    compacted(sessionId) {
+      const line = lineOf(sessionId);
+      line.segment += 1;
+      line.next = 0;
+      line.numbered = true;
+      line.pending = [];
+    },
+
+    forget(sessionId) {
+      lines.delete(sessionId);
+    },
+
+    lines(sessionIds) {
+      const out = {};
+      for (const id of sessionIds) {
+        const line = lines.get(id);
+        if (line) out[id] = { segment: line.segment, next: line.next, numbered: line.numbered };
+      }
+      return out;
+    },
+  };
+}
