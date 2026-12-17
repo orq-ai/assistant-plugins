@@ -4,6 +4,8 @@ OpenCode V2 plugin that records each OpenCode session as an orq coding thread: s
 
 The plugin is plain ESM with no dependencies, so the directory loads without `node_modules`. `orq launch opencode` and `orq connect opencode` load it.
 
+Run live through the orq router with OpenCode 2.4.4 and 2.6.0, and with opencode-native 0.1.0-preview.6 (its bundled server, 2.5.1). Subagents nested two levels deep, which 2.6 allows by default, all join the root session's thread. OpenCode's native compaction is opt-in per model and unavailable on the AI SDK providers that reach the orq router, so a routed compaction is always a `compaction` model call.
+
 ## Behavior
 
 | OpenCode event | Action |
@@ -15,7 +17,7 @@ The plugin is plain ESM with no dependencies, so the directory loads without `no
 | `session.deleted` | remove the entry, send the root span and an end fact |
 | `tool.hook("execute.before")` | note the tool call's start time |
 | `tool.hook("execute.after")` | send an `execute_tool` span (error status when the tool failed, `gen_ai.agent.id` when a subagent ran it) under the root session; for a completed command, send commit, push or pull request links; for a Linear MCP tool, ticket links |
-| first `session.hook("model.request")` of a root session | send the held start or resume fact with the plan of the call's provider: Claude (`claude auth status`) for OpenCode's `anthropic` provider, ChatGPT (`codex app-server`) for its `openai` one, none for any other provider or gateway |
+| first `session.hook("model.request")` of a root session | send the held start or resume fact with the plan of the call's provider: Claude (`claude auth status`) for OpenCode's `claude-agent` provider, ChatGPT (`codex app-server`) for its `openai` one when signed in with ChatGPT, none for an OpenAI API key, `anthropic` (API-key billing) or any other provider or gateway |
 | `session.hook("model.request")` for a compaction | send the root's pending spans first |
 | `session.hook("model.request")` to the orq router (`/v3/router`) | add `x-orq-coding-request-kind` (`primary`, `compaction`, `title`, `generate`) and, in a child session, `x-orq-coding-root-session-id` |
 | plugin dispose | send the root span, remove every entry this process registered, send a start fact still waiting (without a plan) and the end facts |

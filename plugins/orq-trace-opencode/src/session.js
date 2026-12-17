@@ -136,20 +136,38 @@ function modelName(model) {
   return model.providerID ? `${model.providerID}/${model.id}` : model.id;
 }
 
-// The plan a model call can bill against: only OpenCode's own `anthropic` and
-// `openai` providers sign in with the Claude or ChatGPT login the readers
-// report. A route through orq, OpenRouter or another gateway bills its own
-// credential, so it reads no plan.
+// The plan a model call can bill against. OpenCode's `claude-agent` provider
+// runs on Claude Code's login, which the Claude reader reports. Its `openai`
+// provider bills a ChatGPT plan only when signed in with ChatGPT (an OAuth
+// connection); with an API key it bills the key. `anthropic` is API-key
+// billing, and a route through orq, OpenRouter or another gateway bills its
+// own credential, so they read no plan.
+const CLAUDE_PROVIDER = "claude-agent";
+const OPENAI_PROVIDER = "openai";
+
 function subscriptionProvider(model) {
   const provider = model?.providerID;
-  return provider === "anthropic" || provider === "openai" ? provider : null;
+  return provider === CLAUDE_PROVIDER || provider === OPENAI_PROVIDER ? provider : null;
 }
 
-function readSubscription(provider, signal) {
-  if (boolEnv("ORQ_TRACE_NO_PLAN")) return Promise.resolve(null);
-  if (provider === "anthropic") return readClaudeSubscription({ signal });
-  if (provider === "openai") return readChatGPTSubscription({ signal });
-  return Promise.resolve(null);
+async function signedInWithChatGPT(connections) {
+  if (typeof connections?.active !== "function") return false;
+  try {
+    const connection = await connections.active(OPENAI_PROVIDER);
+    return connection?.type === "credential" && connection.method === "oauth";
+  } catch (err) {
+    await debugLog(`[orq-trace-opencode] reading the openai connection failed: ${err?.message || err}\n`);
+    return false;
+  }
+}
+
+async function readSubscription(provider, signal, connections) {
+  if (boolEnv("ORQ_TRACE_NO_PLAN")) return null;
+  if (provider === CLAUDE_PROVIDER) return readClaudeSubscription({ signal });
+  if (provider === OPENAI_PROVIDER && (await signedInWithChatGPT(connections))) {
+    return readChatGPTSubscription({ signal });
+  }
+  return null;
 }
 
 function withSubscription(record, subscription) {
@@ -211,7 +229,7 @@ async function startSession(ctx) {
   // One plan read per provider per process, outside the send queue, so a slow
   // `claude` or `codex` never holds back spans, links or other sessions.
   function planFor(provider) {
-    if (!plans.has(provider)) plans.set(provider, readSubscription(provider, abort.signal));
+    if (!plans.has(provider)) plans.set(provider, readSubscription(provider, abort.signal, ctx.integration?.connection));
     return plans.get(provider);
   }
 
