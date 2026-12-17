@@ -69,7 +69,7 @@ async function flushConversation(input) {
     await debugLog(`skipped transcript line ${line + 1} of ${input.conversationId}: unknown step type ${type}`);
   }
   await sendLogRecords(links);
-  if (!isFactsMode()) await sendSpans(spans);
+  if (!input.factsMode) await sendSpans(spans);
   if (next.subagent && (added.turns > 0 || added.toolCalls > 0)) {
     await addToRootTotals(next.rootConversationId, added);
   }
@@ -186,7 +186,12 @@ async function runJob(job) {
   let lastError;
   for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
     try {
-      await handler({ ...job.input, agyPid: job.agyPid ?? null });
+      await handler({
+        ...job.input,
+        agyPid: job.agyPid ?? null,
+        launchThreadId: job.launchThreadId ?? null,
+        factsMode: job.factsMode ?? isFactsMode(),
+      });
       return;
     } catch (err) {
       lastError = err;

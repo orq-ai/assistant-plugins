@@ -1,6 +1,7 @@
 import { readStdinJson } from "./common.js";
 import { resolveConfig } from "./client.js";
 import { enqueueJob } from "./queue.js";
+import { jobRouting } from "./routing.js";
 
 const KEPT_FIELDS = [
   "conversationId",
@@ -33,7 +34,7 @@ export async function runHook(jobsFor) {
     const config = resolveConfig();
     if (!config.disabled && config.apiKey) {
       if (input.conversationId) {
-        for (const job of jobsFor(input)) await enqueueJob({ ...job, agyPid: process.ppid });
+        for (const job of jobsFor(input)) await enqueueJob({ ...job, agyPid: process.ppid, ...jobRouting() });
       }
     }
   } catch (err) {
