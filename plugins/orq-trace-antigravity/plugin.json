@@ -1,5 +1,7 @@
 {
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
   "name": "orq-trace-antigravity",
+  "displayName": "orq.ai trace",
   "version": "0.1.0",
   "description": "Sends Google Antigravity conversations to orq.ai as coding threads"
 }
