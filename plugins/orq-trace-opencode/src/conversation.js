@@ -48,9 +48,13 @@ export function createConversation({ lines: saved } = {}) {
       push(sessionId, toolResponsePartsMessage(callId, output));
     },
 
+    // A step that never ended was retried (OpenCode retries failed requests as
+    // new steps), so the new step takes over its input.
     stepStarted(sessionId, { assistantMessageID, model, startedMs, routed, main }) {
       const line = lineOf(sessionId);
-      const inputs = line.pending.splice(0);
+      const retried = [...line.steps.values()].flatMap((step) => step.inputs);
+      line.steps.clear();
+      const inputs = [...retried, ...line.pending.splice(0)];
       if (routed) return;
       line.steps.set(assistantMessageID, { model, startedMs, inputs, main, output: [] });
     },
@@ -95,7 +99,6 @@ export function createConversation({ lines: saved } = {}) {
       line.segment += 1;
       line.next = 0;
       line.numbered = true;
-      line.pending = [];
     },
 
     forget(sessionId) {
