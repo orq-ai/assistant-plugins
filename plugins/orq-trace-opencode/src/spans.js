@@ -105,8 +105,10 @@ function msToUnixNano(ms) {
 function usageAttrs(tokens) {
   if (!tokens) return [];
   const cacheRead = tokens.cache?.read ?? 0;
-  const input = (tokens.input ?? 0) + cacheRead;
-  const output = tokens.output ?? 0;
+  const cacheWrite = tokens.cache?.write ?? 0;
+  const reasoning = tokens.reasoning ?? 0;
+  const input = (tokens.input ?? 0) + cacheRead + cacheWrite;
+  const output = (tokens.output ?? 0) + reasoning;
   return [
     attr("gen_ai.usage.input_tokens", input),
     attr("gen_ai.usage.output_tokens", output),
@@ -115,6 +117,8 @@ function usageAttrs(tokens) {
     attr("gen_ai.usage.prompt_tokens", input),
     attr("gen_ai.usage.completion_tokens", output),
     attr("gen_ai.usage.cache_read.input_tokens", cacheRead),
+    attr("gen_ai.usage.cache_write.input_tokens", cacheWrite),
+    attr("gen_ai.usage.reasoning.output_tokens", reasoning),
   ];
 }
 
@@ -159,6 +163,6 @@ export function buildChatSpan(rootId, call) {
       attr("gen_ai.output.messages", JSON.stringify([output])),
     ],
   });
-  if (call.error) span.status = { code: STATUS_ERROR, message: truncateBytes(String(call.error), 1024) };
+  if (call.error) span.status = { code: STATUS_ERROR, message: truncateBytes(toStringValue(sanitizeContent(call.error)), 1024) };
   return span;
 }

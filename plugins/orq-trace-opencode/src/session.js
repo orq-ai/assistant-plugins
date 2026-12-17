@@ -48,6 +48,8 @@ const SESSION_EVENT_TYPES = [
 // Model steps of sessions that do not go through the orq router become chat
 // spans; a routed step is left to the router's call.
 const CONVERSATION_EVENT_TYPES = [
+  "session.inbox.delivered",
+  "session.inbox.cancelled",
   "session.step.started",
   "session.step.ended",
   "session.step.failed",
@@ -467,11 +469,18 @@ async function startSession(ctx) {
       case "session.inbox.enqueued": {
         const { type, payload } = event.data.item ?? {};
         if (type === "user" || type === "synthetic") {
-          conversation.addPrompt(sessionId, payload?.text, { injected: type === "synthetic" });
+          conversation.queuePrompt(sessionId, event.data.inboxID, payload?.text, { injected: type === "synthetic" });
         }
         return;
       }
+      case "session.inbox.delivered":
+        conversation.deliverPrompt(sessionId, event.data.inboxID);
+        return;
+      case "session.inbox.cancelled":
+        conversation.cancelPrompt(sessionId, event.data.inboxID);
+        return;
       case "session.step.started": {
+        if (!roots.has(sessionId) && !parents.has(sessionId)) touch(event);
         const routed = modelHooked ? routedBySession.get(sessionId) === true : true;
         routedBySession.delete(sessionId);
         conversation.stepStarted(sessionId, {
@@ -510,10 +519,12 @@ async function startSession(ctx) {
           tokens: event.data.tokens,
           error: failed ? event.data.error?.message || "model call failed" : null,
         };
+        const step = conversation.stepEnded(sessionId, assistantMessageID, ending);
+        if (!step) return;
         // Numbered on the send queue, after a resumed root has loaded its saved numbers.
         enqueue("recording a model call", async () => {
           await roots.get(rootId)?.ready;
-          const call = conversation.stepEnded(sessionId, assistantMessageID, ending);
+          const call = conversation.numberCall(step);
           if (!call) return;
           pendingSpans.push(buildChatSpan(rootOf(sessionId) ?? rootId, call));
           if (pendingSpans.length >= SPAN_FLUSH_THRESHOLD) await flushSpans([]);
@@ -521,7 +532,7 @@ async function startSession(ctx) {
         return;
       }
       case "session.compaction.ended":
-        conversation.compacted(sessionId);
+        enqueue("starting a new segment", () => conversation.compacted(sessionId));
         return;
     }
   }

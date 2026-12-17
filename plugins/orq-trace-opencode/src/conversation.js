@@ -13,6 +13,7 @@ function newLine(saved) {
     segment: saved?.segment ?? 0,
     next: saved?.next ?? 0,
     numbered: saved?.numbered ?? true,
+    queued: new Map(),
     pending: [],
     steps: new Map(),
   };
@@ -40,8 +41,20 @@ export function createConversation({ lines: saved } = {}) {
       line.numbered = restored.numbered;
     },
 
-    addPrompt(sessionId, text, { injected = false } = {}) {
-      push(sessionId, textPartsMessage("user", text, { injected }));
+    // A prompt joins the line's input when OpenCode delivers it to the model,
+    // not when it is queued, and a cancelled prompt never does.
+    queuePrompt(sessionId, inboxId, text, { injected = false } = {}) {
+      lineOf(sessionId).queued.set(inboxId, textPartsMessage("user", text, { injected }));
+    },
+
+    deliverPrompt(sessionId, inboxId) {
+      const line = lineOf(sessionId);
+      push(sessionId, line.queued.get(inboxId));
+      line.queued.delete(inboxId);
+    },
+
+    cancelPrompt(sessionId, inboxId) {
+      lines.get(sessionId)?.queued.delete(inboxId);
     },
 
     addToolResult(sessionId, callId, output) {
@@ -63,11 +76,18 @@ export function createConversation({ lines: saved } = {}) {
       lines.get(sessionId)?.steps.get(assistantMessageID)?.output.push(part);
     },
 
+    // Closes the step when its end event arrives, so the next step never takes
+    // it for a retry; numberCall gives it message numbers later, in send order.
     stepEnded(sessionId, assistantMessageID, { finish, tokens, error }) {
       const line = lines.get(sessionId);
       const step = line?.steps.get(assistantMessageID);
       if (!step) return null;
       line.steps.delete(assistantMessageID);
+      return { ...step, sessionId, assistantMessageID, endedMs: Date.now(), finish, tokens, error };
+    },
+
+    numberCall(step) {
+      const line = lineOf(step.sessionId);
       if (!line.numbered) return null;
       const messageFrom = line.next;
       const inputCount = messageFrom + step.inputs.length;
@@ -76,16 +96,16 @@ export function createConversation({ lines: saved } = {}) {
       const last = step.inputs.at(-1);
       const typed = last?.role === "user" && !last.parts?.[0]?.["orq.injected"];
       return {
-        sessionId,
-        assistantMessageID,
+        sessionId: step.sessionId,
+        assistantMessageID: step.assistantMessageID,
         model: step.model,
         startedMs: step.startedMs,
-        endedMs: Date.now(),
+        endedMs: step.endedMs,
         inputs: step.inputs,
         output: step.output,
-        finish,
-        tokens,
-        error,
+        finish: step.finish,
+        tokens: step.tokens,
+        error: step.error,
         segment: line.segment,
         messageFrom,
         messageTo,
