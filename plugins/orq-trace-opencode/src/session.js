@@ -1,7 +1,8 @@
 import { client } from "./client.js";
 import { readChatGPTSubscription } from "./chatgpt-subscription.js";
 import { readClaudeSubscription } from "./claude-subscription.js";
-import { boolEnv, debugLog, nowUnixNano } from "./common.js";
+import { boolEnv, debugLog, nowUnixNano, toStringValue } from "./common.js";
+import { createConversation } from "./conversation.js";
 import { getApiKey } from "./config.js";
 import { addActiveThread, removeActiveThread } from "./active-threads.js";
 import { endFactRecord, linkRecord, startFactRecord, subscriptionAttributes } from "./facts.js";
@@ -16,7 +17,7 @@ import {
 } from "./links.js";
 import { isFactsMode } from "./mode.js";
 import { sendLogRecords, sendSpans } from "./otlp.js";
-import { buildRootSpan, buildToolSpan } from "./spans.js";
+import { buildChatSpan, buildRootSpan, buildToolSpan } from "./spans.js";
 import { deleteSessionState, loadSessionState, pruneStaleFiles, saveSessionState } from "./state.js";
 
 const SESSION_END_TIMEOUT_MS = 1500;
@@ -43,6 +44,18 @@ const SESSION_EVENT_TYPES = [
   "session.deleted",
   "session.inbox.enqueued",
   ...REFRESH_EVENT_TYPES,
+];
+// Model steps of sessions that do not go through the orq router become chat
+// spans; a routed step is left to the router's call.
+const CONVERSATION_EVENT_TYPES = [
+  "session.step.started",
+  "session.step.ended",
+  "session.step.failed",
+  "session.text.ended",
+  "session.reasoning.ended",
+  "session.tool.input.started",
+  "session.tool.called",
+  "session.compaction.ended",
 ];
 
 function warnFailure(action, err) {
@@ -211,6 +224,9 @@ async function startSession(ctx) {
   const roots = new Map();
   const toolStarts = new Map();
   const pendingSpans = [];
+  const conversation = createConversation();
+  const routedBySession = new Map();
+  const toolNames = new Map();
   const plans = new Map();
   const hooks = [];
   const abort = new AbortController();
@@ -269,6 +285,7 @@ async function startSession(ctx) {
       return;
     }
     const saved = spansEnabled ? await loadSessionState(sessionId) : null;
+    for (const [lineId, line] of Object.entries(saved?.lines ?? {})) conversation.restore(lineId, line);
     if (saved) {
       state.startTimeNs = saved.started_at_ns ?? state.startTimeNs;
       state.totalTurns += saved.total_turns ?? 0;
@@ -279,6 +296,7 @@ async function startSession(ctx) {
     }
     const createdAt = epochMillis(info?.time?.created);
     if (createdAt !== null && createdAt >= startedAtMs - NEW_SESSION_WINDOW_MS) {
+      conversation.restore(sessionId, { numbered: true });
       state.isNew = true;
       state.totalsKnown = true;
       state.startTimeNs = String(BigInt(Math.trunc(createdAt)) * 1_000_000n);
@@ -301,6 +319,7 @@ async function startSession(ctx) {
       ready: null,
     };
     roots.set(sessionId, state);
+    if (resumed) conversation.restore(sessionId, { numbered: false });
     state.ready = resumed ? resolveUnknown(sessionId, state) : Promise.resolve();
     return state;
   }
@@ -315,6 +334,7 @@ async function startSession(ctx) {
       total_turns: state.totalTurns,
       total_tool_calls: state.totalToolCalls,
       model: state.model,
+      lines: conversation.lines([sessionId, ...childrenOf(sessionId)]),
     });
     return buildRootSpan({ sessionId, ...state });
   }
@@ -395,8 +415,16 @@ async function startSession(ctx) {
 
   // Subagents never fire session.deleted and aborted tools never finish, so
   // what they left is dropped with their root.
+  function childrenOf(sessionId) {
+    return [...parents.keys()].filter((child) => rootOf(child) === sessionId);
+  }
+
   function forgetRoot(sessionId) {
-    const children = [...parents.keys()].filter((child) => rootOf(child) === sessionId);
+    const children = childrenOf(sessionId);
+    for (const id of [sessionId, ...children]) {
+      conversation.forget(id);
+      routedBySession.delete(id);
+    }
     for (const child of children) parents.delete(child);
     for (const [callId, start] of toolStarts) {
       if (start.rootId === sessionId) toolStarts.delete(callId);
@@ -433,8 +461,77 @@ async function startSession(ctx) {
     return sessionId;
   }
 
+  function onConversationEvent(event) {
+    const { sessionID: sessionId, assistantMessageID } = event.data;
+    switch (event.type) {
+      case "session.inbox.enqueued": {
+        const { type, payload } = event.data.item ?? {};
+        if (type === "user" || type === "synthetic") {
+          conversation.addPrompt(sessionId, payload?.text, { injected: type === "synthetic" });
+        }
+        return;
+      }
+      case "session.step.started": {
+        const routed = modelHooked ? routedBySession.get(sessionId) === true : true;
+        routedBySession.delete(sessionId);
+        conversation.stepStarted(sessionId, {
+          assistantMessageID,
+          model: event.data.model,
+          startedMs: event.data.started ?? Date.now(),
+          routed,
+          main: !parents.has(sessionId),
+        });
+        return;
+      }
+      case "session.text.ended":
+      case "session.reasoning.ended": {
+        const type = event.type === "session.text.ended" ? "text" : "reasoning";
+        if (event.data.text) conversation.addOutput(sessionId, assistantMessageID, { type, content: event.data.text });
+        return;
+      }
+      case "session.tool.input.started":
+        toolNames.set(event.data.id, event.data.name);
+        return;
+      case "session.tool.called":
+        conversation.addOutput(sessionId, assistantMessageID, {
+          type: "tool_call",
+          id: event.data.id,
+          name: toolNames.get(event.data.id) ?? "tool",
+          arguments: event.data.input ?? {},
+        });
+        toolNames.delete(event.data.id);
+        return;
+      case "session.step.ended":
+      case "session.step.failed": {
+        const failed = event.type === "session.step.failed";
+        const rootId = rootOf(sessionId) ?? sessionId;
+        const ending = {
+          finish: event.data.finish,
+          tokens: event.data.tokens,
+          error: failed ? event.data.error?.message || "model call failed" : null,
+        };
+        // Numbered on the send queue, after a resumed root has loaded its saved numbers.
+        enqueue("recording a model call", async () => {
+          await roots.get(rootId)?.ready;
+          const call = conversation.stepEnded(sessionId, assistantMessageID, ending);
+          if (!call) return;
+          pendingSpans.push(buildChatSpan(rootOf(sessionId) ?? rootId, call));
+          if (pendingSpans.length >= SPAN_FLUSH_THRESHOLD) await flushSpans([]);
+        });
+        return;
+      }
+      case "session.compaction.ended":
+        conversation.compacted(sessionId);
+        return;
+    }
+  }
+
   function onEvent(event) {
     const sessionId = event.data.sessionID;
+    if (spansEnabled && (event.type === "session.inbox.enqueued" || CONVERSATION_EVENT_TYPES.includes(event.type))) {
+      onConversationEvent(event);
+      if (event.type !== "session.inbox.enqueued") return;
+    }
     if (event.type === "session.created") {
       if (event.data.parentID) {
         parents.set(sessionId, event.data.parentID);
@@ -474,6 +571,8 @@ async function startSession(ctx) {
     const state = roots.get(rootId);
     if (state) state.totalToolCalls += 1;
     if (!spansEnabled) return;
+    const output = event.status === "completed" ? resultText(event.result) || toStringValue(event.result) : event.error?.message || event.error || "tool error";
+    conversation.addToolResult(event.sessionID, event.id, output);
     pendingSpans.push(
       buildToolSpan({
         rootId,
@@ -512,6 +611,7 @@ async function startSession(ctx) {
   }
 
   function onModelRequest(input) {
+    if (input.kind === "primary") routedBySession.set(input.sessionID, isOrqRouter(input.baseURL));
     const rootId = rootOf(input.sessionID);
     if (rootId === input.sessionID && input.kind === "primary") {
       const state = roots.get(rootId);
@@ -556,7 +656,8 @@ async function startSession(ctx) {
   modelHooked = await addHook(ctx.session, "model.request", guarded("tagging a model call", onModelRequest));
 
   async function consumeEvents() {
-    const events = ctx.event.subscribe({ types: SESSION_EVENT_TYPES, signal: abort.signal });
+    const types = spansEnabled ? [...SESSION_EVENT_TYPES, ...CONVERSATION_EVENT_TYPES] : SESSION_EVENT_TYPES;
+    const events = ctx.event.subscribe({ types, signal: abort.signal });
     for await (const event of events) {
       if (abort.signal.aborted) return;
       try {

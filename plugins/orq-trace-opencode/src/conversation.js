@@ -31,8 +31,13 @@ export function createConversation({ lines: saved } = {}) {
   }
 
   return {
+    // Sets a line's numbering; input already collected for it is kept.
     restore(sessionId, state) {
-      lines.set(sessionId, newLine(state));
+      const line = lineOf(sessionId);
+      const restored = newLine(state);
+      line.segment = restored.segment;
+      line.next = restored.next;
+      line.numbered = restored.numbered;
     },
 
     addPrompt(sessionId, text, { injected = false } = {}) {
