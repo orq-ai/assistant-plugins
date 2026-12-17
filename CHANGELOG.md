@@ -5,25 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.9.0] - 2026-12-16
+## [6.9.0] - 2026-12-17
 
 ### Added
 
 - `orq-trace-antigravity`: the start fact of a new conversation signed in with a Google account carries the Antigravity plan quota from `agy usage --json` (provider `google`, product `antigravity`, up to two windows), so **Orq.ai** can show it on My activity. Start and resume facts carry `orq.session.billing_mode` (`orq`, `gateway`, `gemini_api_key`, `cloud_project` with its project and location, or `google_account`). The plugin reads no credential file and calls no Google API.
 - `orq-trace-antigravity`: in a conversation signed in with a Google account, model-call spans carry `orq.billing.caller_credentials=true`, so their tokens count as subscription usage on My activity.
 
-## [6.8.0] - 2026-12-16
+## [6.8.0] - 2026-12-17
 
 ### Changed
 
 - `orq-trace-antigravity`: when `orq launch antigravity` routes the model calls through **Orq.ai** (it sets `ORQ_ANTIGRAVITY_THREAD_ID`), the plugin's facts, open-sessions entry and commit links use the launch's thread id instead of the conversation id, so they land on the same thread as the routed calls. A conversation resumed in a later launch moves to that launch's thread. Unrouted sessions are unchanged.
 - `orq-trace-antigravity`: each queued job carries its own session's launch thread and `ORQ_TRACE_MODE`, so the shared background worker no longer applies the environment of whichever session started it to the others.
 
-## [6.7.0] - 2026-12-16
+## [6.7.0] - 2026-12-17
 
 ### Added
 
 - `orq-trace-antigravity`: a new plugin that captures Google Antigravity (`agy`) sessions as coding threads. Its hooks queue jobs for a background worker, which replays each conversation's transcript into chat, tool, subagent and error spans, sends start and resume facts and commit, push and pull request links, and keeps undelivered payloads queued until **Orq.ai** is reachable. Chat spans set `orq.conversation.user_turn`, so a thread counts prompts rather than model calls. `orq connect antigravity capture` installs it; `TRACE_ORQ_REDACT_CONTENT=1` redacts content and `ORQ_TRACE_DISABLED=1` turns it off.
+
+## [6.6.2] - 2026-12-17
+
+### Fixed
+
+- `evaluatorq`: the "Gating CI" section of `resources/inputs-and-data.md` documented the pre-1.117.2 behaviour of `check_pass_failures` (gates on evaluator `pass_` alone unless `treat_errors_as_failure=True`). From 1.117.2 the default is `True`, so errored rows and an empty result set fail the gate, and `required_evaluators` can demand a score from named evaluators. The section now says so, and the contract test asserts the new defaults and the empty-result behaviour. The skill's test floor is `evaluatorq>=1.117.2`.
+
+## [6.6.1] - 2026-12-17
+
+### Added
+- Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support. (RES-2087)
 
 ## [6.6.0] - 2026-12-14
 

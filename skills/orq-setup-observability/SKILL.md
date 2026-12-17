@@ -214,3 +214,5 @@ After completing this skill, direct the user to:
 - **AI Router:** [my.orq.ai](https://my.orq.ai/) — manage providers, models, and API keys
 - **Trace Automations:** [my.orq.ai](https://my.orq.ai/) — set up automatic monitoring rules
 - **Next step:** Use `orq-analyze-traces` to diagnose issues from the traces you're now capturing
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

@@ -460,3 +460,5 @@ Is the average score above your threshold?
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_experiment`, `get_experiment_run`, `list_experiment_runs`, or the Experiments API (`orq experiments`, see [experiments-api.md](../orq-shared/resources/experiments-api.md)).
 
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+
