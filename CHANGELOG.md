@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.6.1] - 2026-12-17
+
+### Fixed
+
+- `evaluatorq`: the "Gating CI" section of `resources/inputs-and-data.md` documented the pre-1.117.2 behaviour of `check_pass_failures` (gates on evaluator `pass_` alone unless `treat_errors_as_failure=True`). From 1.117.2 the default is `True`, so errored rows and an empty result set fail the gate, and `required_evaluators` can demand a score from named evaluators. The section now says so, and the contract test asserts the new defaults and the empty-result behaviour. The skill's test floor is `evaluatorq>=1.117.2`.
+
 ## [6.6.0] - 2026-12-14
 
 ### Changed

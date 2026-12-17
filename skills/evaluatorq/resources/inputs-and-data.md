@@ -1,6 +1,6 @@
 # Inputs: what `data` accepts
 
-Originally probed against Python `evaluatorq` 1.39.0, 2026-09-20; inference and `TraceInput` re-probed against 1.47.1, 2026-09-29. Upstream reference (re-probe against it when evaluatorq releases): [evaluation-reference](https://orq-ai.github.io/evaluatorq/evaluation-reference/).
+Originally probed against Python `evaluatorq` 1.39.0, 2026-09-20; inference and `TraceInput` re-probed against 1.47.1, 2026-09-29; `check_pass_failures` re-probed against 1.119.2, 2026-12-17. Upstream reference (re-probe against it when evaluatorq releases): [evaluation-reference](https://orq-ai.github.io/evaluatorq/evaluation-reference/).
 
 `evaluatorq(name, data=..., jobs=..., evaluators=...)` takes one of five input shapes. For new cases derived from traces or a CSV, convert the source to datapoints first.
 
@@ -142,4 +142,4 @@ if check_pass_failures(results, treat_errors_as_failure=True):
     raise SystemExit(1)
 ```
 
-`evaluatorq()` never exits the process itself. `treat_errors_as_failure=True` also gates on errored rows; the default `False` gates on evaluator `pass_` alone, so a run whose target was dead throughout can pass a gate that leaves it off.
+`evaluatorq()` never exits the process itself. From 1.117.2 `check_pass_failures` is strict by default: a row whose datapoint, job or evaluator errored fails the gate, and so does an empty result set; `treat_errors_as_failure=False` turns those two checks off and gates on evaluator `pass_` alone. The snippet keeps `treat_errors_as_failure=True` explicit because before 1.117.2 the default was `False`, so a run whose target was dead throughout could pass. `required_evaluators=("name", ...)` (1.117.2+) also fails the gate when any job result lacks a non-errored score from one of those evaluators, including on an empty result set, whatever the flag says.

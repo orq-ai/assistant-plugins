@@ -137,10 +137,19 @@ def test_result_tree_field_names():
     )
 
 
-def test_check_pass_failures_gates_on_errors_only_when_asked():
+def test_check_pass_failures_is_strict_by_default():
     from evaluatorq.evaluatorq import check_pass_failures
 
-    assert params(check_pass_failures)["treat_errors_as_failure"].default is False
+    p = params(check_pass_failures)
+    assert p["treat_errors_as_failure"].default is True
+    assert p["required_evaluators"].default == ()
+
+
+def test_check_pass_failures_empty_results_gate():
+    from evaluatorq.evaluatorq import check_pass_failures
+
+    assert check_pass_failures([]) is True
+    assert check_pass_failures([], treat_errors_as_failure=False) is False
 
 
 # --- resources/judges-and-juries.md ----------------------------------------

@@ -4,7 +4,7 @@
     "evaluatorq": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "e61c7e477eb2219f4778313c1a30dc4375ed8224a80de1a1df2415436d6ddc6e"
+      "computedHash": "ca9873f27e32eed5f01840ba64a5d99f2dd8e61dd83bcb7fcdad5848e5783193"
     },
     "orq-admin": {
       "source": "orq-ai/assistant-plugins",
