@@ -250,3 +250,5 @@ See [resources/known-caveats.md](resources/known-caveats.md) for the full caveat
 - **Studio:** [my.orq.ai](https://my.orq.ai/) → Studio (Skills appear in the snippet/skill picker when authoring prompts and agents)
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

@@ -5,6 +5,59 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.9.0] - 2026-12-17
+
+### Added
+
+- `orq-trace-antigravity`: the start fact of a new conversation signed in with a Google account carries the Antigravity plan quota from `agy usage --json` (provider `google`, product `antigravity`, up to two windows), so **Orq.ai** can show it on My activity. Start and resume facts carry `orq.session.billing_mode` (`orq`, `gateway`, `gemini_api_key`, `cloud_project` with its project and location, or `google_account`). The plugin reads no credential file and calls no Google API.
+- `orq-trace-antigravity`: in a conversation signed in with a Google account, model-call spans carry `orq.billing.caller_credentials=true`, so their tokens count as subscription usage on My activity.
+
+## [6.8.0] - 2026-12-17
+
+### Changed
+
+- `orq-trace-antigravity`: when `orq launch antigravity` routes the model calls through **Orq.ai** (it sets `ORQ_ANTIGRAVITY_THREAD_ID`), the plugin's facts, open-sessions entry and commit links use the launch's thread id instead of the conversation id, so they land on the same thread as the routed calls. A conversation resumed in a later launch moves to that launch's thread. Unrouted sessions are unchanged.
+- `orq-trace-antigravity`: each queued job carries its own session's launch thread and `ORQ_TRACE_MODE`, so the shared background worker no longer applies the environment of whichever session started it to the others.
+
+## [6.7.0] - 2026-12-17
+
+### Added
+
+- `orq-trace-antigravity`: a new plugin that captures Google Antigravity (`agy`) sessions as coding threads. Its hooks queue jobs for a background worker, which replays each conversation's transcript into chat, tool, subagent and error spans, sends start and resume facts and commit, push and pull request links, and keeps undelivered payloads queued until **Orq.ai** is reachable. Chat spans set `orq.conversation.user_turn`, so a thread counts prompts rather than model calls. `orq connect antigravity capture` installs it; `TRACE_ORQ_REDACT_CONTENT=1` redacts content and `ORQ_TRACE_DISABLED=1` turns it off.
+
+## [6.6.2] - 2026-12-17
+
+### Fixed
+
+- `evaluatorq`: the "Gating CI" section of `resources/inputs-and-data.md` documented the pre-1.117.2 behaviour of `check_pass_failures` (gates on evaluator `pass_` alone unless `treat_errors_as_failure=True`). From 1.117.2 the default is `True`, so errored rows and an empty result set fail the gate, and `required_evaluators` can demand a score from named evaluators. The section now says so, and the contract test asserts the new defaults and the empty-result behaviour. The skill's test floor is `evaluatorq>=1.117.2`.
+
+## [6.6.1] - 2026-12-17
+
+### Added
+- Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support. (RES-2087)
+
+## [6.6.0] - 2026-12-14
+
+### Changed
+
+- `orq-shared`: `resources/trace-queries.md` gains §9, the MCP tool and HTTP route for each CLI read (`list-fields`, `search`, `aggregate`, `list-spans`, `get-span`, `conversation`, reporting and telemetry, `agents retrieve`). It also covers what the CLI hid: search rows repeat a trace per span, and the MCP server is rate-limited. The skills can now read traces where the `orq` CLI is not installed.
+- Parts that need a capability a gateway-only deployment does not have are marked with `<!-- requires: <capability> -->` (renders as nothing): managed agents, deployments, window decisions, experiments and annotation queues, in `orq-analyze-traces`, `orq-quickstart`, `orq-instrumentation-health`, `orq-build-evaluator` and `orq-shared` (`trace-queries.md`, `run-key-preflight.md`). `validate-skills.mjs` check 15 keeps the markers balanced and their names known.
+- A marker may also name a skill (`<!-- requires: orq-improve-agent -->`). A handoff that sits inside a paragraph now goes on its own source line with such a marker, which renders the same: in `orq-analyze-traces`, `orq-build-evaluator` and `orq-shared` (`trace-queries.md`, `config-context.md`, `doc-resolution.md`, `run-key-preflight.md`). `orq-build-evaluator`'s Human Review step gives the `/v2/human-evals` calls directly, with the `orq-cli` command map as the longer reference.
+- `orq-quickstart`, `orq-analyze-traces`, `orq-trace-format`, `orq-build-evaluator`: handoffs that were written as prose are now one line each (a bullet that opens with the skill, or points to it with `→`). Nothing changes for orq users. A distribution that ships only some of these skills can now drop a handoff to a skill it does not ship without rewriting the paragraph around it.
+
+## [6.5.4] - 2026-12-14
+
+### Fixed
+
+- `/orq:traces`: the command no longer names `list_registry_keys` and `list_registry_values`, which the orq MCP server does not have, in its body or `allowed-tools`. Steps 2 and 3 now pass `list_traces`'s named parameters (`entity_key`, `start_time_after`, `limit`, `model`) instead of a `filter` / `sort_by` string the tool does not accept, and the unsupported `--status` flag is gone (RES-2080). A request for errors now takes the exact count from `query_analytics` and lists only the hours that had errors, and the overview says "of the N fetched" when there are more pages.
+
+## [6.5.2] - 2026-12-14
+
+### Changed
+
+- `orq-cli`: finding an entity by name now points to `orq search <query> --type <type>` (CLI 12.23.0 and later) as well as the MCP `search_entities`. The skill said the CLI had no way to do it. The command map describes `orq search` and its JSON output, and says `orq evals all` becomes `orq evals list` in 12.24.0, with `all` kept as an alias.
+- `orq-review-agent` and `orq-recommend-evaluators`: without the MCP, they find an agent by name with `orq search "<one word>" --type agent` instead of listing every agent. The query is one quoted word, because `orq search` takes a single argument and matches it as one substring.
+
 ## [6.5.1] - 2026-12-10
 
 ### Changed
