@@ -473,3 +473,5 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `orq traces …` and the orq MCP read tools, then [`trace-queries.md`](../orq-shared/resources/trace-queries.md) — the verified CLI contract for everything in this skill.
 
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+

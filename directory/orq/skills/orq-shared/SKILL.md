@@ -37,6 +37,7 @@ skill folder and nothing else.
 | [`resources/model-slugs.md`](resources/model-slugs.md) | Which catalogue field names a model (`id`, `refId`, `model_id`) and the four-step rule for resolving an agent's model id to one row. | `orq-cli`, `orq-evaluator-alignment`, `orq-recommend-evaluators`, `orq-review-agent` |
 | [`resources/studio-routes.md`](resources/studio-routes.md) | The Studio URL for each entity the CLI can list (agents, datasets, deployments, experiments and more), which CLI field holds the id, the list pages for API keys, management keys and provider keys (BYOK), and the provider page. | `orq-admin`, `orq-link`, `orq-provider-credentials` |
 | [`resources/tool-description-guide.md`](resources/tool-description-guide.md) | The 5 rules of tool descriptions, a template, common mistakes and a pre-deploy checklist. | `orq-build-agent` (writing tools), `orq-review-agent` (tools check) |
+| [`resources/report-a-problem.md`](resources/report-a-problem.md) | When and how to send a bug, feature request or confusing behaviour to orq.ai with the `submit_feedback` MCP tool, with an example. | Every skill that uses the orq MCP tools |
 
 ## Rules for editing these files
 

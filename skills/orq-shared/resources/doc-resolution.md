@@ -15,7 +15,8 @@ this order and trust the source higher in the list:
 
 When a skill's content conflicts with live API behaviour or the official docs,
 the higher source wins. Say which source you used when they disagree; a skill
-that has drifted is worth reporting, not just working around.
+that has drifted is worth reporting, not just working around
+([`report-a-problem.md`](report-a-problem.md)).
 
 A skill that ships its own verified reference inserts it directly below live queries, because it records probe results the docs do not: `orq-analyze-traces` uses [`trace-queries.md`](trace-queries.md).
 `orq-improve-agent` uses it too. <!-- requires: orq-improve-agent -->
