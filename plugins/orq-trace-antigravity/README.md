@@ -8,9 +8,9 @@ It records the open-sessions entry, the start fact of a new conversation and the
 
 Requires Node.js on PATH.
 
-Install with `orq connect antigravity capture`, which copies the plugin to `~/.gemini/config/plugins/orq-trace-antigravity/` and writes `orq.json` there. Or run `agy plugin install <dir>` with `ORQ_API_KEY` set in the environment.
+Install with `orq connect antigravity capture`, which copies the plugin to `~/.gemini/config/plugins/orq-trace-antigravity/` and writes the key to `~/.gemini/orq/orq-trace-antigravity.json`. Or run `agy plugin install <dir>` with `ORQ_API_KEY` set in the environment.
 
-The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without that pair, from `orq.json` in the plugin directory (`{"apiKey": "...", "endpoint": "..."}`, mode 0600, written by `orq connect antigravity capture`); without the file, `ORQ_API_KEY` alone with the default endpoint (`ORQ_BASE_URL` overrides the host). With no key the hooks do nothing.
+The key and endpoint come from `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT`; without that pair, from `~/.gemini/orq/orq-trace-antigravity.json` (`{"api_key": "...", "endpoint": "..."}`, mode 0600, written by `orq connect antigravity capture`); then from the `orq.json` older CLIs wrote into the plugin directory; without either file, `ORQ_API_KEY` alone with the default endpoint (`ORQ_BASE_URL` overrides the host). With no key the hooks do nothing.
 
 - `ORQ_TRACE_DISABLED=1` turns tracing off.
 - `ORQ_TRACE_MODE=facts` sends facts only.
@@ -40,3 +40,4 @@ A subagent's spans are sent when its reply arrives in the parent's transcript, n
 - Checked in the CLI only. The IDE and the App are not verified.
 - A subagent with no reply and no idle Stop (a killed process) leaves its spans without the parent span.
 - Installing mid-conversation loses that conversation's earlier subagent totals.
+- Resume detection compares the hook's parent pid, so it assumes the shell that runs the hook command execs `node` (POSIX shells do).
