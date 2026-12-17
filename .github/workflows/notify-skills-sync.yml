@@ -1,0 +1,42 @@
+name: notify-skills-sync
+
+# Rebranded subsets of these skills are maintained elsewhere: a private repo
+# (vars.SKILLS_SYNC_REPO) pulls them from main and owns which skills and which
+# brands. This only tells it to look now instead of waiting for its daily run.
+# Nothing here knows which skills it takes or where they go.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**'
+      - 'tests/evals/**'
+      - 'tests/factual/**'
+      - 'tests/skills.md'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.repository == 'orq-ai/assistant-plugins'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request a skills sync
+        env:
+          # Fine-grained token on the sync repo only, Contents: read and write
+          # (the permission repository_dispatch requires).
+          GH_TOKEN: ${{ secrets.SKILLS_SYNC_DISPATCH_TOKEN }}
+          SYNC_REPO: ${{ vars.SKILLS_SYNC_REPO }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" || -z "$SYNC_REPO" ]]; then
+            echo '::warning::SKILLS_SYNC_REPO or SKILLS_SYNC_DISPATCH_TOKEN is not set; the sync picks this change up on its daily run instead.'
+            exit 0
+          fi
+          gh api --method POST "repos/$SYNC_REPO/dispatches" \
+            -f event_type=skills-updated -f "client_payload[sha]=$SOURCE_SHA"
+          echo "Requested a skills sync for $SOURCE_SHA." >> "$GITHUB_STEP_SUMMARY"

@@ -55,7 +55,9 @@ orq evals create -o json \
   --guardrail-config '{"type":"categorical","values":["professional","casual"],"enabled":true,"alert_on_failure":false}'
 ```
 
-`--categories` is repeatable; `--categorical-labels` and `--guardrail-config` take JSON strings. See the `orq-cli` skill for auth and profile selection.
+`--categories` is repeatable; `--categorical-labels` and `--guardrail-config` take JSON strings.
+
+- **CLI auth and profile selection** → the `orq-cli` skill.
 
 ### Programmatic Invoke
 

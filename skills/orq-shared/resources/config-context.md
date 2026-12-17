@@ -1,6 +1,8 @@
 # Config Context — what to read about an agent before judging it
 
-The list of mechanical facts about how an agent is configured and how its runs ended. `orq-analyze-traces` relays it in Phase 0 before open coding; `orq-review-agent` reads the same list for its run-health check. Correct an item here once.
+The list of mechanical facts about how an agent is configured and how its runs ended. `orq-analyze-traces` relays it in Phase 0 before open coding.
+`orq-review-agent` reads the same list for its run-health check. <!-- requires: orq-review-agent -->
+Correct an item here once.
 
 All sweep signals go through `orq traces aggregate` with the target in `filters` ([`trace-queries.md`](trace-queries.md) §1). Resolve every field name at runtime.
 

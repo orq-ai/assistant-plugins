@@ -104,15 +104,19 @@ Call the orq.ai MCP tool `search_entities` with `type: "agent"`.
   session, or, with the Claude plugin, not signed in yet: `/mcp` shows
   `orq-workspace` as "Needs authentication". Have the user sign in there, or go
   to step 3.
-
-If MCP is impossible in this harness but a shell is available, the `orq-cli`
-skill covers verifying the connection through the `orq` CLI instead.
+- **MCP is impossible in this harness but a shell is available** → the
+  `orq-cli` skill verifies the connection through the `orq` CLI instead.
 
 ## 5. Workspace snapshot
 
-Run `search_entities` for `agent`, `deployment`, `prompt`, `dataset` and
-`experiment`, in parallel if your harness allows. Show one short table with up
-to five names per type.
+Run `search_entities` for each type below, in parallel if your harness allows.
+Show one short table with up to five names per type.
+
+- `agent` <!-- requires: managed_agents.agents -->
+- `deployment` <!-- requires: managed_agents.deployments -->
+- `prompt`
+- `dataset`
+- `experiment` <!-- requires: experiments -->
 
 Each call returns one page. When a response has `has_more: true`, write "first
 page shown, more exist" for that type. Never present a page size as a total.
@@ -126,9 +130,14 @@ List the orq skills installed in this session as a table with two columns:
 description. Read them from what is installed. Do not recite a list from
 memory, because installs differ.
 
-Then explain the usual loop in one or two lines: `orq-analyze-traces` finds
-failure modes, `orq-improve-agent` fixes them, `orq-run-experiment` measures the
-fix, and `orq-build-evaluator` adds a judge when a failure mode needs one.
+Then explain the usual loop in one or two lines, naming only the steps whose
+skill is installed:
+
+- `orq-analyze-traces` finds failure modes.
+- `orq-improve-agent` fixes them.
+- `orq-run-experiment` measures the fix.
+- `orq-build-evaluator` adds a judge when a failure mode needs one.
+
 Skills trigger from plain-language requests, so the user does not need to
 remember their names.
 
