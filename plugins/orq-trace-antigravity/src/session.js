@@ -69,8 +69,8 @@ export function newState(input) {
 }
 
 // A resumed session may run in a new process with a different billing mode.
-async function rememberLaunch(state, input) {
-  const agyPid = input.agyPid ?? state.agyPid ?? null;
+async function rememberLaunch(state, input, { pid = true } = {}) {
+  const agyPid = (pid ? input.agyPid : null) ?? state.agyPid ?? null;
   const billingMode = input.billing?.mode ?? state.billingMode ?? null;
   if (agyPid === (state.agyPid ?? null) && billingMode === (state.billingMode ?? null)) return;
   await saveSessionState(input.conversationId, { ...state, agyPid, billingMode });
@@ -102,10 +102,13 @@ export async function resumeConversation(input) {
   await registerOpenSession(input);
 }
 
+// Only start and resume store the pid: a refresh hook may run from another
+// process, and storing its pid would make the next resume look like a new one.
+// A refresh still records the billing mode.
 export async function refreshConversation(input) {
   await withSessionLock(input.conversationId, async () => {
     const state = await loadSessionState(input.conversationId);
-    if (state) await rememberLaunch(state, input);
+    if (state) await rememberLaunch(state, input, { pid: false });
   });
   await registerOpenSession(input);
 }

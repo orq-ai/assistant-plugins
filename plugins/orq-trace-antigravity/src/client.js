@@ -1,4 +1,5 @@
 import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -20,10 +21,14 @@ export function pluginDataDir() {
   return fromEnv("PLUGIN_DATA") || path.join(pluginRoot(), "data");
 }
 
-function readSettings() {
+export function keyFilePath() {
+  return path.join(os.homedir(), ".gemini", "orq", "orq-trace-antigravity.json");
+}
+
+function readJsonObject(file) {
   try {
-    const settings = JSON.parse(fs.readFileSync(path.join(pluginRoot(), "orq.json"), "utf8"));
-    return settings && typeof settings === "object" ? settings : {};
+    const value = JSON.parse(fs.readFileSync(file, "utf8"));
+    return value && typeof value === "object" ? value : {};
   } catch {
     return {};
   }
@@ -34,15 +39,19 @@ function settingString(settings, name) {
   return typeof value === "string" && value !== "" ? value : null;
 }
 
-// The key and the endpoint always come from one source: the env pair, else the
-// plugin's orq.json, else the env key alone with the default endpoint.
+// The key and the endpoint always come from one source: the env pair, else
+// ~/.gemini/orq/orq-trace-antigravity.json, else the orq.json older CLIs wrote
+// into the plugin folder, else the env key alone with the default endpoint.
 function credentials() {
   const envKey = fromEnv("ORQ_API_KEY");
   const envEndpoint = fromEnv("ORQ_OTLP_ENDPOINT");
   if (envKey && envEndpoint) return { apiKey: envKey, endpoint: envEndpoint };
-  const settings = readSettings();
-  const fileKey = settingString(settings, "apiKey");
-  if (fileKey) return { apiKey: fileKey, endpoint: settingString(settings, "endpoint") };
+  const keyFile = readJsonObject(keyFilePath());
+  const fileKey = settingString(keyFile, "api_key");
+  if (fileKey) return { apiKey: fileKey, endpoint: settingString(keyFile, "endpoint") };
+  const legacy = readJsonObject(path.join(pluginRoot(), "orq.json"));
+  const legacyKey = settingString(legacy, "apiKey");
+  if (legacyKey) return { apiKey: legacyKey, endpoint: settingString(legacy, "endpoint") };
   return { apiKey: envKey, endpoint: null };
 }
 
