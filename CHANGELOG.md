@@ -63,7 +63,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [6.6.1] - 2026-12-17
 
 ### Added
-- Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support. (RES-2087)
+- Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support.
 
 ## [6.6.0] - 2026-12-14
 
