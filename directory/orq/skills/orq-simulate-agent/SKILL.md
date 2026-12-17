@@ -203,3 +203,5 @@ Tell the user all four. The OTel span and Experiment URL are what designers and 
 
 - [resources/persona-scenario-template.md](resources/persona-scenario-template.md), `Persona` and `Scenario` filled examples with all enum values listed
 - [resources/simulation-loop.md](resources/simulation-loop.md), `simulate()`, `generate_and_simulate()`, `wrap_simulation_agent()` patterns with all target shapes
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

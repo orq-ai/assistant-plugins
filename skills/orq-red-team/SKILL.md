@@ -488,3 +488,5 @@ The CLI covers the common case (red-teaming an orq `agent:`/`deployment:` target
 - `orq-analyze-traces` — deeper failure taxonomy from production traces
 - `orq-run-experiment` — run controlled experiments using orq deployments
 - **orq-cli** — the same platform operations from a shell, for anything that must run again without an agent present (CI, cron, scripts, bulk): auth via `ORQ_API_KEY`, `-o json` output. See its "MCP tools or the CLI?" table before choosing.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
