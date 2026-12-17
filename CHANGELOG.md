@@ -5,11 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## [6.7.0] - 2026-12-16
+## [6.7.0] - 2026-12-17
 
 ### Added
 
 - `orq-trace-antigravity`: a new plugin that captures Google Antigravity (`agy`) sessions as coding threads. Its hooks queue jobs for a background worker, which replays each conversation's transcript into chat, tool, subagent and error spans, sends start and resume facts and commit, push and pull request links, and keeps undelivered payloads queued until **Orq.ai** is reachable. Chat spans set `orq.conversation.user_turn`, so a thread counts prompts rather than model calls. `orq connect antigravity capture` installs it; `TRACE_ORQ_REDACT_CONTENT=1` redacts content and `ORQ_TRACE_DISABLED=1` turns it off.
+
+## [6.6.2] - 2026-12-17
+
+### Fixed
+
+- `evaluatorq`: the "Gating CI" section of `resources/inputs-and-data.md` documented the pre-1.117.2 behaviour of `check_pass_failures` (gates on evaluator `pass_` alone unless `treat_errors_as_failure=True`). From 1.117.2 the default is `True`, so errored rows and an empty result set fail the gate, and `required_evaluators` can demand a score from named evaluators. The section now says so, and the contract test asserts the new defaults and the empty-result behaviour. The skill's test floor is `evaluatorq>=1.117.2`.
+
+## [6.6.1] - 2026-12-17
+
+### Added
+- Skills that use the orq MCP tools now say how to report a bug, a missing feature or confusing behaviour to orq.ai with `submit_feedback`. The steps and an example are in `skills/orq-shared/resources/report-a-problem.md`. Agents ask the user before sending, because each call emails orq.ai support. (RES-2087)
 
 ## [6.6.0] - 2026-12-14
 

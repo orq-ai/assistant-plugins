@@ -327,3 +327,5 @@ Report the winner with its margin and where it is weak, following two rules:
 - Never name a file that was not created.
 - Get user approval on the plan before creating orq objects.
 - Verify every model id and evaluator against the orq platform; do not invent them.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

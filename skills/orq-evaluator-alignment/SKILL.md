@@ -65,3 +65,5 @@ Tell them, in plain terms:
 - `orq-build-evaluator` — build the judge in the first place; come back here when it disagrees with humans.
 - `evaluatorq` — run a judge or production panel from code. This skill uses a panel to find boundary cases and compare models against human labels while aligning one orq evaluator. A panel that agrees with itself can still be uniformly wrong.
 - **orq-cli** — the same platform operations from a shell, for anything that must run again without an agent present (CI, cron, scripts, bulk): auth via `ORQ_API_KEY`, `-o json` output. See its "MCP tools or the CLI?" table before choosing.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
