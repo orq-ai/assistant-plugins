@@ -39,3 +39,4 @@ A subagent's spans are sent when its reply arrives in the parent's transcript, n
 - Checked in the CLI only. The IDE and the App are not verified.
 - A subagent with no reply and no idle Stop (a killed process) leaves its spans without the parent span.
 - Installing mid-conversation loses that conversation's earlier subagent totals.
+- Resume detection compares the hook's parent pid, so it assumes the shell that runs the hook command execs `node` (POSIX shells do).

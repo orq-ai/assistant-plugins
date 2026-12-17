@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { closeSync, mkdirSync, openSync } from "node:fs";
 import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
@@ -15,6 +16,10 @@ export function jobsDir() {
 export function workerLockPath() {
   return path.join(pluginDataDir(), "worker.lock");
 }
+
+// A worker touches its lock after every job, and no job runs this long, so an
+// older lock is stale even when its pid now belongs to another process.
+export const LOCK_STALE_MS = 5 * 60 * 1000;
 
 export function processAlive(pid) {
   try {
@@ -38,7 +43,7 @@ export async function workerRunning() {
   } catch {
     return false;
   }
-  if (stat.mtimeMs < bootTimeMs()) return false;
+  if (stat.mtimeMs < bootTimeMs() || Date.now() - stat.mtimeMs > LOCK_STALE_MS) return false;
   const pid = Number.parseInt(raw, 10);
   return Number.isInteger(pid) && processAlive(pid);
 }
@@ -55,15 +60,31 @@ export async function writeJob(job) {
   await fs.rename(tmp, path.join(dir, `${name}.json`));
 }
 
+// The worker's stderr goes to debug.log, so the shared modules' send warnings
+// are kept.
+function openDebugLog() {
+  try {
+    mkdirSync(pluginDataDir(), { recursive: true });
+    return openSync(path.join(pluginDataDir(), "debug.log"), "a");
+  } catch {
+    return null;
+  }
+}
+
 export function spawnWorker() {
-  const child = spawn(process.execPath, [WORKER_PATH], {
-    detached: true,
-    stdio: "ignore",
-    env: process.env,
-    windowsHide: true,
-  });
-  child.on("error", () => {});
-  child.unref();
+  const fd = openDebugLog();
+  try {
+    const child = spawn(process.execPath, [WORKER_PATH], {
+      detached: true,
+      stdio: ["ignore", "ignore", fd ?? "ignore"],
+      env: process.env,
+      windowsHide: true,
+    });
+    child.on("error", () => {});
+    child.unref();
+  } finally {
+    if (fd !== null) closeSync(fd);
+  }
 }
 
 export async function enqueueJob(job) {

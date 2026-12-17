@@ -90,10 +90,8 @@ export async function resumeConversation(input) {
   await registerOpenSession(input);
 }
 
+// Only start and resume store the pid: a refresh hook may run from another
+// process, and storing its pid would make the next resume look like a new one.
 export async function refreshConversation(input) {
-  await withSessionLock(input.conversationId, async () => {
-    const state = await loadSessionState(input.conversationId);
-    if (state) await rememberAgyPid(state, input);
-  });
   await registerOpenSession(input);
 }
