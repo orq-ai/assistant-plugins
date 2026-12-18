@@ -725,6 +725,8 @@ expect_pass "markers inside a code fence are ignored" "$d"
 # The id is spelled in two pieces so this file does not trip the check it tests.
 d=$(req_case ticket-id "\nFixes RES""-123 for good.\n")
 expect_fail "ticket id in skill markdown" "$d" "internal ticket id"
+d=$(req_case ticket-bops "\nFixes BOPS""-123 for good.\n")
+expect_fail "BOPS ticket id in skill markdown" "$d" "internal ticket id"
 d=$(req_case ticket-none "\nMentions RESOLVE-12 and RES-x only.\n")
 expect_pass "words that only look like a ticket id pass" "$d"
 

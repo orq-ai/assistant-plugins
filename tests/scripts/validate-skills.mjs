@@ -700,7 +700,7 @@ for (const f of tracked) {
 // Internal ticket ids mean nothing to a reader of this public repo, and they leak into
 // every distribution synced from it. Source, tests, workflows and the changelog name the
 // change, not the ticket.
-const TICKET_ID = /\bRES-\d+\b/;
+const TICKET_ID = /\b(?:RES|BOPS)-\d+\b/;
 for (const f of tracked) {
   let text;
   try { text = readFileSync(join(root, f), "utf8"); } catch { continue; }

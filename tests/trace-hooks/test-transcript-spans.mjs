@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verify the spans built from a Claude Code transcript (BOPS-1008).
+// Verify the spans built from a Claude Code transcript.
 //
 // Runs hooks/stop.js and hooks/session-end.js as child processes against a
 // synthetic transcript, with OTEL_EXPORTER_OTLP_ENDPOINT pointed at a local
