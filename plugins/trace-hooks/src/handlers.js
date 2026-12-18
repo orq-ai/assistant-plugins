@@ -15,7 +15,7 @@ import {
   truncateBytes,
 } from "./common.js";
 import { addActiveThread, moveActiveThread, removeActiveThread } from "./active-threads.js";
-import { readClaudeSubscription } from "./subscription.js";
+import { readClaudeSubscription } from "./claude-subscription.js";
 import {
   cwdFactRecord,
   endFactRecord,
