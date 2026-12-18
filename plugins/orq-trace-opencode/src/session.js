@@ -288,6 +288,7 @@ async function startSession(ctx) {
     }
     const saved = spansEnabled ? await loadSessionState(sessionId) : null;
     for (const [lineId, line] of Object.entries(saved?.lines ?? {})) conversation.restore(lineId, line);
+    state.lineIds = Object.keys(saved?.lines ?? {});
     if (saved) {
       state.startTimeNs = saved.started_at_ns ?? state.startTimeNs;
       state.totalTurns += saved.total_turns ?? 0;
@@ -318,6 +319,7 @@ async function startSession(ctx) {
       totalsKnown: !resumed,
       isChild: false,
       isNew: false,
+      lineIds: [],
       ready: null,
     };
     roots.set(sessionId, state);
@@ -336,7 +338,7 @@ async function startSession(ctx) {
       total_turns: state.totalTurns,
       total_tool_calls: state.totalToolCalls,
       model: state.model,
-      lines: conversation.lines([sessionId, ...childrenOf(sessionId)]),
+      lines: conversation.lines([sessionId, ...childrenOf(sessionId), ...state.lineIds]),
     });
     return buildRootSpan({ sessionId, ...state });
   }
@@ -423,7 +425,7 @@ async function startSession(ctx) {
 
   function forgetRoot(sessionId) {
     const children = childrenOf(sessionId);
-    for (const id of [sessionId, ...children]) {
+    for (const id of [sessionId, ...children, ...(roots.get(sessionId)?.lineIds ?? [])]) {
       conversation.forget(id);
       routedBySession.delete(id);
     }
