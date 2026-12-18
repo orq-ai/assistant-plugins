@@ -12,9 +12,10 @@
 //  10. tests/skills.md <-> skills/
 //  11. no legacy orq template variables in skill markdown
 //  12. no hardcoded reasoning-effort value in skill markdown
-//  13. tests/factual/<skill>.csv <-> skills/ (warning only, RES-1076)
-//  14. tests/evals/<skill>/*-fires.yaml <-> skills/ (error for new skills, RES-1076)
+//  13. tests/factual/<skill>.csv <-> skills/ (warning only)
+//  14. tests/evals/<skill>/*-fires.yaml <-> skills/ (error for new skills)
 //  15. <!-- requires: … --> capability markers are balanced and name a known capability
+//  16. no internal ticket ids (RES-<number>) in any tracked text file
 // Errors fail the run; warnings don't. Run from anywhere in the repo.
 
 import { createHash } from "node:crypto";
@@ -603,7 +604,7 @@ for (const f of tracked) {
 // Every skill ships the factual drift checks for the tools, commands and URLs it
 // names (bootstrap with tests/scripts/bootstrap_factual_tests.py --skill <name>,
 // then review). A header-only CSV records "reviewed, nothing to check". A warning
-// until the team agrees to make it blocking (RES-1076).
+// until the team agrees to make it blocking.
 const factualDir = join(root, "tests", "factual");
 const factualCsvs = existsSync(factualDir) ? readdirSync(factualDir).filter((f) => f.endsWith(".csv")) : [];
 for (const name of skillDirs)
@@ -659,11 +660,12 @@ for (const d of evalDirs)
 // for a sentence that hands off mid-paragraph (put it on its own source line).
 const CAPABILITIES = new Set([
   "managed_agents.agents", "managed_agents.deployments", "managed_agents.skills", "ai_gateway.decisions",
-  "experiments", "knowledge_bases", "memory_stores", "annotations",
+  "experiments", "knowledge_bases", "memory_stores", "annotations", "evaluatorq",
 ]);
 const REQ_OPEN = /^\s*<!-- requires: ([\w., -]+?) -->\s*$/;
 const REQ_CLOSE = /^\s*<!-- \/requires -->\s*$/;
 const REQ_ANY = /<!-- requires: ([\w., -]+?) -->/;
+const REQ_ANY_G = /<!-- \/?requires\b[^>]*-->/g;
 for (const f of tracked) {
   if (!f.startsWith("skills/") || !f.endsWith(".md")) continue;
   let text;
@@ -677,13 +679,34 @@ for (const f of tracked) {
       return;
     }
     const m = line.match(REQ_ANY);
-    if (!m) return;
+    if (!m) {
+      if (/<!-- \/requires -->/.test(line))
+        err(`${f}:${i + 1}: <!-- /requires --> must be alone on its line`);
+      return;
+    }
+    // A marker is either alone on its line (opens a block) or the last thing on it (gates
+    // the line). Text after it, or a second marker, is read by neither form.
+    if ((line.match(REQ_ANY_G) || []).length > 1 || line.slice(m.index + m[0].length).trim() !== "")
+      err(`${f}:${i + 1}: a requires marker must be alone on its line or at the end of it, with nothing after it`);
     for (const cap of m[1].split(",").map((c) => c.trim()).filter(Boolean))
       if (!CAPABILITIES.has(cap) && !skillDirs.includes(cap))
         err(`${f}:${i + 1}: unknown capability '${cap}' in a requires marker — use a skill name or one of ${[...CAPABILITIES].join(", ")}, or add it to CAPABILITIES`);
     if (REQ_OPEN.test(line)) depth++;
   });
   if (depth > 0) err(`${f}: ${depth} <!-- requires --> block(s) never closed`);
+}
+
+// ---------- 16. internal ticket ids ----------
+// Internal ticket ids mean nothing to a reader of this public repo, and they leak into
+// every distribution synced from it. Source, tests, workflows and the changelog name the
+// change, not the ticket.
+const TICKET_ID = /\bRES-\d+\b/;
+for (const f of tracked) {
+  let text;
+  try { text = readFileSync(join(root, f), "utf8"); } catch { continue; }
+  if (text.includes("\0")) continue;
+  const i = text.split("\n").findIndex((l) => TICKET_ID.test(l));
+  if (i >= 0) err(`${f}:${i + 1}: internal ticket id — describe the change instead of naming a ticket`);
 }
 
 if (errors > 0) {

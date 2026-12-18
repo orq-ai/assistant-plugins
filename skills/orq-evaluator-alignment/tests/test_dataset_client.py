@@ -1,4 +1,4 @@
-"""Unit tests for the orq Datasets request-body helpers (RES-980 §11.5).
+"""Unit tests for the orq Datasets request-body helpers.
 
 The async client methods (list/get/create) hit the network, so — as with
 `build_create_body` — only the pure request-body assembly is unit-tested here.

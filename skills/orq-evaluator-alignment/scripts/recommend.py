@@ -14,8 +14,7 @@
 
 For each human-labelled confuser we compare the human `value` (from
 `annotations.json`) against the judge's majority/central verdict (read straight
-off `metrics.json`'s `per_row` detail), **per verdict type** (RES-978 Part 2
-§2.2):
+off `metrics.json`'s `per_row` detail), **per verdict type**:
 
   - boolean     → flip (human ≠ judge mode);
   - categorical → confusion pair (judge label vs human label);

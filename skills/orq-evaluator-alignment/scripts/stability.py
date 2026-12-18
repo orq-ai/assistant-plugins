@@ -97,7 +97,7 @@ async def _run(out_dir, cfg: dict[str, Any], overrides: dict[str, Any]) -> dict[
     prompt_template = evaluator['prompt']
     judge_model = evaluator['judge_model']
     variables = evaluator.get('variables', [])
-    # Verdict space (RES-978 §5.4): the judge emits + parses per output type, and
+    # Verdict space: the judge emits + parses per output type, and
     # metrics dispatches to the matching instability formula. Carried from
     # evaluator.json; boolean is the default when absent (older run dirs).
     output_type = (evaluator.get('output_type') or 'boolean').strip().lower()
@@ -110,7 +110,7 @@ async def _run(out_dir, cfg: dict[str, Any], overrides: dict[str, Any]) -> dict[
             'Inspect evaluator.json["raw"] and set the model field.'
         )
 
-    # Jury panel (RES-1638): extra models judge the same rows with the same prompt.
+    # Jury panel: extra models judge the same rows with the same prompt.
     # The aligned judge stays `judge_model`; the others are evidence about it.
     panel_models = [m for m in resolve_panel(overrides.get('panel_models'), cfg) if m != judge_model]
     default_repeats = cfg.get('panel_repeats', 3) if panel_models else cfg.get('n_repeats', 5)
@@ -183,7 +183,7 @@ async def _run(out_dir, cfg: dict[str, Any], overrides: dict[str, Any]) -> dict[
             # {{reference}} variable never renders it — so the one field that can
             # close this method's central blind spot was collected and dropped.
             'reference': row.get('reference', ''),
-            # Seeded-row provenance (RES-980 §11.6) rides through so build_queue /
+            # Seeded-row provenance rides through so build_queue /
             # the report can flag synthetic or dataset-sourced datapoints.
             'synthetic': row.get('synthetic', False),
             'source': row.get('source'),

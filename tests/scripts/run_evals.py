@@ -4,7 +4,7 @@
 # # Pinned exactly: the runner subclasses and patches CodingAgentTarget internals.
 # dependencies = ["evaluatorq==1.47.1", "pyyaml"]
 # ///
-"""Invocation and behavioural evals for the orq skills (RES-1076).
+"""Invocation and behavioural evals for the orq skills.
 
 Each case in tests/evals/<skill>/<case>.yaml is a prompt plus what should happen:
 which skill fires, which orq tools get called, which must not. Every run starts a
@@ -607,7 +607,7 @@ def _recover_max_turns(agent: AgentName, stdout: str) -> dict[str, Any] | None:
     events = coding_agent.parse_jsonl(stdout)
     if agent == "claude":
         # A background subagent can wake the session after the cap and append a second,
-        # successful result (RES-2005): find the cap anywhere and score only what came before it.
+        # successful result: find the cap anywhere and score only what came before it.
         cap = next((i for i, e in enumerate(events) if e.get("type") == "result" and e.get("subtype") == "error_max_turns"), None)
         if cap is None:
             return None

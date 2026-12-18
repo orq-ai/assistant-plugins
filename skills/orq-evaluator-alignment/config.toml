@@ -1,4 +1,4 @@
-# Evaluator Alignment skill — run configuration (RES-930).
+# Evaluator Alignment skill — run configuration.
 # Every step reads this file; CLI flags override individual keys. Paths are
 # resolved relative to the skill/ directory unless absolute.
 
@@ -31,7 +31,7 @@ hollow_abort_ratio = 0.2
 # Repeated judge invocations per datapoint in a one-model run. The flip analysis
 # rests on this; >= 5 is the preferred floor, and 8 is the default.
 n_repeats = 8
-# Jury panel (RES-1638): extra judge models that re-judge the same rows with the
+# Jury panel: extra judge models that re-judge the same rows with the
 # same prompt, `<provider>/<model>` slugs. Empty = the judge alone. With a panel,
 # 3 models x 3 repeats is the recommended shape: disagreement between models and
 # wobble within one are separate signals, and each extra model costs as much as

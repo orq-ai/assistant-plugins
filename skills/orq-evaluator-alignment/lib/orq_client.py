@@ -10,8 +10,7 @@ Lifted and trimmed from the validated `evaluator_alignment.client.OrqEvalsClient
 TLS verification stays ON everywhere, including Windows — the API key travels on
 these connections. Windows' bundled OpenSSL aborts the process on some cert chains
 when it loads a CA bundle from disk (``OPENSSL_Uplink ... no OPENSSL_Applink``), so
-on win32 the OS-native trust store is used instead of OpenSSL's file-based one
-(RES-1387); see `tls_verify` below.
+on win32 the OS-native trust store is used instead of OpenSSL's file-based one; see `tls_verify` below.
 """
 
 from __future__ import annotations
@@ -81,7 +80,7 @@ def tls_verify() -> bool | ssl.SSLContext:
     Verification is always on — the orq API key rides these connections. On
     Windows, `True` would hand httpx an OpenSSL context that loads its CA bundle
     from disk, which crashes some interpreter builds with ``OPENSSL_Uplink ...
-    no OPENSSL_Applink`` before a single request is made (RES-1387). `truststore`
+    no OPENSSL_Applink`` before a single request is made. `truststore`
     builds a real `ssl.SSLContext` (`check_hostname=True`, `verify_mode=
     CERT_REQUIRED`) that validates against the OS trust store via SChannel
     instead, avoiding the disk-load path that triggers the abort. Everywhere
@@ -94,7 +93,7 @@ def tls_verify() -> bool | ssl.SSLContext:
             import truststore
         except ImportError as exc:
             raise ImportError(
-                'truststore is required on Windows for TLS verification (RES-1387) but is '
+                'truststore is required on Windows for TLS verification but is '
                 "not installed. Run this script via `uv run scripts/<name>.py` — its PEP 723 "
                 "header declares truststore for win32 — or `pip install truststore` if you're "
                 'running outside uv. Falling back to unverified TLS is not an option here: '
@@ -293,7 +292,7 @@ def build_create_body(
 def build_create_dataset_body(
     display_name: str, *, path: str | None = None, description: str | None = None
 ) -> dict[str, Any]:
-    """`POST /v2/datasets` body for an empty dataset (RES-980 §11.5, save-back).
+    """`POST /v2/datasets` body for an empty dataset.
 
     `display_name` is the dataset's name in the `POST /v2/datasets` spec (unlike
     evaluators, which take only `key`). `path`'s first segment names
@@ -648,7 +647,7 @@ class OrqClient:
             raise RuntimeError(f'create evaluator returned no id; response shape: {data!r}')
         return CreateResult(id=new_id, key=data.get('key', key), raw=data)
 
-    # ── Datasets (RES-980 §11) ────────────────────────────────────────────────
+    # ── Datasets ────────────────────────────────────────────────
     async def _paginate_get(
         self, path: str, *, limit: int, page_size: int, keys: tuple[str, ...]
     ) -> list[dict[str, Any]]:

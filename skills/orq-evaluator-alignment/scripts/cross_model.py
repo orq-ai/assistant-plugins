@@ -9,7 +9,7 @@
 #     "tenacity>=8.0",
 # ]
 # ///
-"""Option 4 — second-model disagreement probe (RES-980 §11.3).
+"""Option 4 — second-model disagreement probe.
 
 When the primary judge is unanimous everywhere (flat instability, empty confuser
 queue), re-judge the SAME datapoints with a DIFFERENT model and compare the two

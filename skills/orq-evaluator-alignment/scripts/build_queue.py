@@ -93,7 +93,7 @@ def _is_confuser(e: dict[str, Any]) -> bool:
 
 
 def _is_jury_confuser(e: dict[str, Any]) -> bool:
-    # With a panel (RES-1638) a row is also a confuser when the models land on
+    # With a panel a row is also a confuser when the models land on
     # different sides, or any one of them wobbles, even if the aligned judge is steady.
     # An off-contract panel verdict is a typed abstention and gets priority;
     # provider failures are mechanical errors and never become questions.

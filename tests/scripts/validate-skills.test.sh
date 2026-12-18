@@ -694,6 +694,40 @@ node "$validator" "$d" --fix >/dev/null 2>&1
 git -C "$d" add -A
 expect_pass "legacy variable in a python file is not linted" "$d"
 
+# --- 15. capability markers ---
+req_case() { # <fixture-name> <text appended to the skill>
+  local dd
+  dd=$(build_fixture "$1")
+  printf '%b' "$2" >> "$dd/skills/example-skill/SKILL.md"
+  git -C "$dd" add -A
+  node "$validator" "$dd" --fix >/dev/null 2>&1 || true
+  git -C "$dd" add -A
+  echo "$dd"
+}
+d=$(req_case req-ok '\n<!-- requires: experiments -->\nA block.\n<!-- /requires -->\n- A gated bullet. <!-- requires: evaluatorq -->\n')
+expect_pass "balanced block and end-of-line marker pass" "$d"
+d=$(req_case req-midline '\nGated text <!-- requires: experiments --> then more text.\n')
+expect_fail "marker with text after it on the same line" "$d" "alone on its line or at the end"
+d=$(req_case req-two '\nOne <!-- requires: experiments --> two <!-- requires: annotations -->\n')
+expect_fail "two markers on one line" "$d" "alone on its line or at the end"
+d=$(req_case req-open '\n<!-- requires: experiments -->\nNever closed.\n')
+expect_fail "unbalanced open marker" "$d" "never closed"
+d=$(req_case req-close '\nText.\n<!-- /requires -->\n')
+expect_fail "stray close marker" "$d" "without an opening marker"
+d=$(req_case req-close-mid '\nText <!-- /requires --> more.\n')
+expect_fail "close marker mid-line" "$d" "must be alone on its line"
+d=$(req_case req-unknown '\n- Gated. <!-- requires: not_a_capability -->\n')
+expect_fail "unknown capability name" "$d" "unknown capability 'not_a_capability'"
+d=$(req_case req-fence '\n```\n<!-- requires: not_a_capability -->\nmid <!-- requires: experiments --> line\n```\n')
+expect_pass "markers inside a code fence are ignored" "$d"
+
+# --- 16. internal ticket ids ---
+# The id is spelled in two pieces so this file does not trip the check it tests.
+d=$(req_case ticket-id "\nFixes RES""-123 for good.\n")
+expect_fail "ticket id in skill markdown" "$d" "internal ticket id"
+d=$(req_case ticket-none "\nMentions RESOLVE-12 and RES-x only.\n")
+expect_pass "words that only look like a ticket id pass" "$d"
+
 # --- 12. hardcoded reasoning-effort values ---
 d=$(build_fixture hardcoded-effort)
 printf '\n- Set `reasoning_effort="high"` on the judge.\n' \

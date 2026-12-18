@@ -1,4 +1,4 @@
-"""Scoring and aggregation in run_evals.py and skill_test_report.py (RES-1076).
+"""Scoring and aggregation in run_evals.py and skill_test_report.py.
 
 Pure functions on hand-built run outputs: no agent, no network. These decide every
 verdict the eval suite reports, so a wrong branch here mis-scores every run.
@@ -303,7 +303,7 @@ def test_recover_max_turns() -> None:
 
 
 def test_recover_max_turns_after_subagent_wakes_session() -> None:
-    """RES-2005: a background subagent finishing after the cap appends a success result and more calls."""
+    """A background subagent finishing after the cap appends a success result and more calls."""
     woken = [
         {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t3", "name": "Bash", "input": {"command": "orq agents list"}}]}, "session_id": "s1"},
         {"type": "result", "subtype": "success", "total_cost_usd": 0.30, "session_id": "s1"},
