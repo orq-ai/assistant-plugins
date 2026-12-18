@@ -1,5 +1,11 @@
 # orq-skills — Maintainer Notes
 
+## No internal tickets
+
+This repo is public. **Never mention an internal ticket anywhere**: not an id (a tracker prefix and a number), not a tracker link, not "tracked in …" or "see ticket …". That covers skills, scripts, tests, comments, workflows, docs, `CHANGELOG.md` and this file, and also commit messages, branch names, PR titles and PR descriptions. Name the change or the reason, not the ticket. A reader of a public repo cannot open the ticket, and the text is copied into every distribution built from here.
+
+`validate-skills.mjs` check 16 fails CI on an id with one of the prefixes it lists in any tracked text file. It cannot see commit messages, branch names or PR text, nor an id with another prefix: those are on the author and the reviewer. When a new tracker prefix appears, add it to check 16 and its negative test.
+
 ## Versioning
 
 This repo follows [Semantic Versioning](https://semver.org/). Version is tracked in **4 plugin manifests that must stay in sync**:
