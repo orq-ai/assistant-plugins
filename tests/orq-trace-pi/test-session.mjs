@@ -191,7 +191,7 @@ await test("x-session-id is set for the orq provider only", async () => {
   assert.equal(noSession.headers["x-session-id"], undefined);
 });
 
-await test("without an API key the header is still set and nothing is sent", async () => {
+await test("without an API key the header is still set, nothing is sent, and the user is warned once", async () => {
   const repo = makeRepo();
   delete process.env.ORQ_API_KEY;
   const { pi, handlers, emit } = fakePi();
@@ -200,12 +200,42 @@ await test("without an API key the header is still set and nothing is sent", asy
   } finally {
     process.env.ORQ_API_KEY = "test-key";
   }
+  const notices = [];
+  const withUi = (ctx) => ({ ...ctx, hasUI: true, ui: { notify: (message, type) => notices.push({ message, type }) } });
+
+  assert.deepEqual(Object.keys(handlers), ["before_provider_headers"]);
+  await emit("before_provider_headers", { headers: {} }, withUi(fakeCtx(repo, "ses_nokey", "anthropic")));
+  assert.equal(notices.length, 0);
+
+  const event = { headers: {} };
+  await emit("before_provider_headers", event, withUi(fakeCtx(repo, "ses_nokey")));
+  await emit("before_provider_headers", { headers: {} }, withUi(fakeCtx(repo, "ses_nokey")));
+  assert.equal(event.headers["x-session-id"], "ses_nokey");
+  assert.equal(notices.length, 1);
+  assert.equal(notices[0].type, "warning");
+  assert.match(notices[0].message, /ORQ_API_KEY/);
+  assert.equal(captured.length, 0);
+});
+
+await test("with capture disabled the header is set and no warning is shown", async () => {
+  const repo = makeRepo();
+  delete process.env.ORQ_API_KEY;
+  process.env.ORQ_TRACE_DISABLED = "1";
+  const { pi, handlers, emit } = fakePi();
+  try {
+    setup(pi);
+  } finally {
+    process.env.ORQ_API_KEY = "test-key";
+    delete process.env.ORQ_TRACE_DISABLED;
+  }
+  const notices = [];
+  const ctx = { ...fakeCtx(repo, "ses_off"), hasUI: true, ui: { notify: (message) => notices.push(message) } };
 
   assert.deepEqual(Object.keys(handlers), ["before_provider_headers"]);
   const event = { headers: {} };
-  await emit("before_provider_headers", event, fakeCtx(repo, "ses_nokey"));
-  assert.equal(event.headers["x-session-id"], "ses_nokey");
-  assert.equal(captured.length, 0);
+  await emit("before_provider_headers", event, ctx);
+  assert.equal(event.headers["x-session-id"], "ses_off");
+  assert.equal(notices.length, 0);
 });
 
 await test("a session registers a pi entry, sends a start fact, and ends with the mapped reason", async () => {

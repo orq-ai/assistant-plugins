@@ -88,6 +88,22 @@ function addSessionHeader(event, ctx) {
   if (sessionId) event.headers[SESSION_HEADER] = sessionId;
 }
 
+// The header groups the router's own traces into a thread, so without a key the
+// session looks captured while its session, model and tool spans are missing.
+// Said once, through Pi's UI when there is one: stderr prints over the TUI.
+function warnMissingKey(ctx) {
+  const message =
+    "orq session capture is off: ORQ_API_KEY is not set in this shell. " +
+    "Calls to the orq router still group into a thread, but no session, model or tool spans are sent.";
+  try {
+    if (ctx?.hasUI && typeof ctx.ui?.notify === "function") {
+      ctx.ui.notify(message, "warning");
+      return;
+    }
+  } catch {}
+  process.stderr.write(`[orq-trace] WARN: ${message}\n`);
+}
+
 function linkRefs(command, output, failed, cwd) {
   const refs = [];
   if (commandMatchesKind("commit", command)) {
@@ -108,8 +124,18 @@ function linkRefs(command, output, failed, cwd) {
 }
 
 export function setup(pi) {
+  if (!boolEnv("ORQ_TRACE_DISABLED") && !getApiKey()) {
+    let warned = false;
+    pi.on("before_provider_headers", (event, ctx) => {
+      addSessionHeader(event, ctx);
+      if (warned || ctx?.model?.provider !== ORQ_PROVIDER) return;
+      warned = true;
+      warnMissingKey(ctx);
+    });
+    return;
+  }
   pi.on("before_provider_headers", addSessionHeader);
-  if (boolEnv("ORQ_TRACE_DISABLED") || !getApiKey()) return;
+  if (boolEnv("ORQ_TRACE_DISABLED")) return;
   pruneStaleFiles().catch(() => {});
 
   let open = null;
