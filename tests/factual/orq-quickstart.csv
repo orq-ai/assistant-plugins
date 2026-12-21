@@ -6,6 +6,10 @@ github_repo,orq-ai/assistant-plugins,,orq-ai/assistant-plugins exists
 cli_subcommand,connect,,orq connect exists
 cli_flag,connect,--status,orq connect accepts --status
 cli_flag,connect,--no-input,orq connect accepts --no-input
+cli_flag,connect,--dry-run,orq connect accepts --dry-run
+cli_subcommand,search,,orq search exists
+cli_flag,search,--type,orq search accepts --type
+cli_flag,search,--limit,orq search accepts --limit
 cli_subcommand,auth login,,orq auth login exists
 cli_subcommand,version,,orq version exists
 cli_subcommand,workspace list,,orq workspace list exists

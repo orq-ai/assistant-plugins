@@ -11,7 +11,7 @@ description: >
   "onboard me", or another orq skill fails because the MCP server is missing or
   the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli)
   or to instrument an application with tracing (use orq-setup-observability).
-allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*), Bash(npm install -g @orq-ai/cli:*)
+allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*)
 ---
 
 # orq.ai Quickstart
@@ -45,7 +45,8 @@ one, otherwise ask in plain text and wait for the answer.
   (step 3), then stop. Do not check the workspace another way in their place:
   not with the `orq` CLI or the `orq-cli` skill, a saved CLI login, a key in
   the environment, or the HTTP API. Those reads can work while the MCP setup is
-  broken, so they prove nothing about it.
+  broken, so they prove nothing about it. The one exception is an agent with no
+  MCP support at all (pi): it works through the CLI, as 3a says.
 - **Do not assume the MCP server's name.** `orq connect`, the plugin and the
   install docs register it as `orq-workspace`, but users and other installers
   may name it differently. Look for the orq.ai server's tools (for example
@@ -73,14 +74,21 @@ to sign up. The default setup in step 3 needs no API key.
 
 The orq skills are usually already installed, because this skill is one of them
 and every install route ships the whole set. What is missing is the MCP server.
-Pick the first route that fits.
+Pick the first route that fits, with two exceptions: CI and other unattended
+setups cannot sign in in a browser, so they go to 3e; a Claude Code user who
+asks for the plugin goes to 3d.
 
 ### 3a. You can run shell commands, and `orq connect` supports you (default)
 
 `orq connect` wires MCP for `claude` (Claude Code), `codex`, `cursor`,
 `opencode`, `kimi` (Kimi Code), `kilo` and `omp`. An agent with no MCP support:
 
-- `orq-cli`: pi has no MCP, so it works with orq through the CLI.
+- `orq-cli`: pi has no MCP, so it works with orq through the CLI. Install the
+  CLI as in item 2, have the user run `orq auth login` in a terminal (it shows a
+  link and a code, then waits for the browser approval), and verify with
+  `orq search --type prompt --limit 5`. A list, even an empty one, proves the
+  connection: skip step 4 and do step 5 with `orq search --type <type> --limit 5`
+  in place of `search_entities`.
 
 1. Look for an orq.ai server that is already registered, under any name, in
    your own MCP list: `claude mcp list` (it includes plugin servers),
@@ -98,11 +106,12 @@ Pick the first route that fits.
    `& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath -NoSetup`).
    That installer puts the binary in `~/.orq/bin`, which is not on `PATH`, so
    call it as `~/.orq/bin/orq` for the rest of this session.
-3. Run `orq connect <agent> mcp --no-input`, with `<agent>` being you. It adds
-   the `orq-workspace` MCP server to your MCP config as a URL only, with no
-   login and no key, and prints how to sign in to it. If this session lists no
-   orq skill other than this one, add `skills`
-   (`orq connect <agent> skills mcp --no-input`).
+3. Run `orq connect <agent> mcp --dry-run --no-input`, with `<agent>` being
+   you, and tell the user in one line which file it will change. Then run it
+   without `--dry-run`. It adds the `orq-workspace` MCP server to that file as a
+   URL only, with no login and no key, and prints how to sign in to it. If this
+   session lists no orq skill other than this one, add `skills` to both
+   commands (`orq connect <agent> skills mcp ...`).
 4. Run `orq connect --status` and show the user the row for their agent.
 5. End here and hand over to the user. The new server loads only in a new
    session, so tell the user to:
@@ -133,7 +142,9 @@ In a chat app without a shell (claude.ai, Claude Desktop, ChatGPT and similar),
 the user adds the MCP server `https://my.orq.ai/v2/mcp` as a custom connector
 and signs in with OAuth, following
 [the orq MCP guide](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp).
-Then go to step 4.
+A new connector usually loads only in a new chat, so end the turn here: the
+user adds the connector, signs in, opens a new chat and asks you to "run the orq
+quickstart" again.
 
 ### 3d. Claude Code plugin
 
@@ -183,8 +194,6 @@ Call the orq.ai MCP tool `search_entities` with `type: "prompt"`. Prompts exist 
   key, then 3e.
 - **No orq.ai MCP tools available** → step 3. If the server is registered
   but not signed in, 3a sends the user straight to the sign-in.
-- **The agent has no MCP support at all (pi), but a shell** → the `orq-cli`
-  skill verifies the connection through the `orq` CLI instead.
 
 ## 5. Workspace snapshot
 
