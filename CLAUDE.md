@@ -110,6 +110,15 @@ Anthropic's plugin directory refused 6.4.0 when it was submitted from the repo r
 - **Once the organization is Verified**, scripts and narrow `Bash(...)` grants become acceptable, and `orq-trace` could be submitted as its own folder. Re-check the limits before widening the build.
 - Check it before submitting with `claude plugin validate directory/orq`. That command covers only part of the directory's checks: the safety scan and policy review run only on submission. Run the directory's own validation on the branch before submitting.
 
+## Pi package manifest (root `package.json`)
+
+The root `package.json` is not an npm package. It is the Pi package manifest: `pi install git:github.com/orq-ai/assistant-plugins`, which `orq connect pi capture` runs, clones this repo and loads what its `pi` key lists.
+
+- Keep the `pi` key, and keep it to `extensions` only. Without a `pi` key Pi falls back to its conventional directories and loads every skill under `skills/` into the user's Pi.
+- `pi.extensions` must point at `plugins/orq-trace-pi/index.js`. Moving or renaming that file without updating the manifest installs cleanly and captures nothing.
+- Keep the `pi-package` keyword; Pi's package gallery finds the repo by it.
+- `tests/orq-trace-pi/test-package-manifest.mjs` checks all three in CI.
+
 ## Sub-plugin versioning
 
 `plugins/trace-hooks` has its own independent version, in the `orq-trace` entry of `.claude-plugin/marketplace.json`. It deliberately has no `plugins/trace-hooks/.claude-plugin/plugin.json`: that entry is `strict: false` and carries the manifest inline, because Claude Desktop's marketplace sync skips the `./`-sourced plugins (`orq-skills`, `orq-mcp`) when it finds a nested `.claude-plugin/plugin.json` under their root. Do not re-add the nested file. Bump it whenever files under `plugins/trace-hooks/` are touched in a commit — same semver rules apply. Do **not** bump the root 4-manifest version for trace-hooks-only changes.

@@ -497,6 +497,52 @@ await test("a shutdown Pi survives is not held by a stuck ingest and queues noth
   assert.equal(queuedFiles().length, before);
 });
 
+await test("the trace address is the file orq connect wrote, and ORQ_BASE_URL when there is none", async () => {
+  const repo = makeRepo();
+  const origin = process.env.ORQ_OTLP_ENDPOINT;
+  const settingsDir = path.join(process.env.PI_CODING_AGENT_DIR, "orq");
+  const settingsFile = path.join(settingsDir, "orq-trace-pi.json");
+  const savedBaseUrl = process.env.ORQ_BASE_URL;
+  delete process.env.ORQ_OTLP_ENDPOINT;
+
+  async function runSession(sessionId) {
+    captured = [];
+    const { pi, emit } = fakePi();
+    setup(pi);
+    const ctx = fakeCtx(repo, sessionId);
+    await emit("session_start", { reason: "startup" }, ctx);
+    await modelCall(emit, ctx, [{ role: "user", content: "hi" }], assistantMessage([{ type: "text", text: "hello" }]));
+    await emit("session_shutdown", { reason: "quit" }, ctx);
+    return captured.map((request) => request.url).sort();
+  }
+
+  try {
+    // Set up through the CLI: the address it stored wins over the variable.
+    fs.mkdirSync(settingsDir, { recursive: true });
+    fs.writeFileSync(settingsFile, JSON.stringify({ endpoint: `${origin}/from-connect` }));
+    process.env.ORQ_BASE_URL = "http://127.0.0.1:9";
+    assert.deepEqual(await runSession("ses_addr_file"), [
+      "/from-connect/v1/logs",
+      "/from-connect/v1/logs",
+      "/from-connect/v1/traces",
+    ]);
+
+    // Installed by hand: no file, so ORQ_BASE_URL decides.
+    fs.rmSync(settingsFile);
+    process.env.ORQ_BASE_URL = origin;
+    assert.deepEqual(await runSession("ses_addr_env"), [
+      "/v2/otel/v1/logs",
+      "/v2/otel/v1/logs",
+      "/v2/otel/v1/traces",
+    ]);
+  } finally {
+    fs.rmSync(settingsFile, { force: true });
+    process.env.ORQ_OTLP_ENDPOINT = origin;
+    if (savedBaseUrl === undefined) delete process.env.ORQ_BASE_URL;
+    else process.env.ORQ_BASE_URL = savedBaseUrl;
+  }
+});
+
 sink.closeAllConnections();
 sink.close();
 console.log(`\n${passed} passed, ${failed} failed`);
