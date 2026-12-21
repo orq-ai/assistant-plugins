@@ -392,6 +392,62 @@ await test("a secret in context, thinking, tool arguments or tool results is nev
   assert.equal(JSON.stringify(captured).includes(SECRET), false);
 });
 
+await test("a failed tool call and a failed model call are marked as errors, successful ones are not", async () => {
+  const repo = makeRepo();
+  const { pi, emit } = fakePi();
+  setup(pi);
+  const ctx = fakeCtx(repo, "ses_status");
+  await emit("session_start", { reason: "startup" }, ctx);
+  await modelCall(
+    emit,
+    ctx,
+    [{ role: "user", content: "read two files" }],
+    assistantMessage([{ type: "toolCall", id: "call_ok", name: "bash", arguments: { command: "ls" } }], {
+      responseId: "resp_ok",
+    }),
+  );
+  await emit("tool_execution_start", { toolCallId: "call_ok", args: { command: "ls" } }, ctx);
+  await emit(
+    "tool_execution_end",
+    { toolCallId: "call_ok", toolName: "bash", isError: false, result: { content: [{ type: "text", text: "a.txt" }] } },
+    ctx,
+  );
+  await emit("tool_execution_start", { toolCallId: "call_bad", args: { command: "cat /no/such/file" } }, ctx);
+  await emit(
+    "tool_execution_end",
+    {
+      toolCallId: "call_bad",
+      toolName: "bash",
+      isError: true,
+      result: { content: [{ type: "text", text: "cat: /no/such/file: No such file or directory" }] },
+    },
+    ctx,
+  );
+  await emit("tool_execution_start", { toolCallId: "call_leak", args: { command: "printenv" } }, ctx);
+  await emit(
+    "tool_execution_end",
+    { toolCallId: "call_leak", toolName: "bash", isError: true, result: { content: [{ type: "text", text: `KEY=${SECRET}` }] } },
+    ctx,
+  );
+  await modelCall(
+    emit,
+    ctx,
+    [{ role: "user", content: "read two files" }],
+    assistantMessage([], { responseId: "resp_bad", stopReason: "error", errorMessage: "529 overloaded" }),
+  );
+  await emit("session_shutdown", { reason: "quit" }, ctx);
+
+  const byCallId = (callId) => spans().find((span) => attrValue(span, "gen_ai.tool.call.id") === callId);
+  const byResponseId = (responseId) => spans().find((span) => attrValue(span, "gen_ai.response.id") === responseId);
+  assert.equal(byCallId("call_ok").status, undefined);
+  assert.equal(byResponseId("resp_ok").status, undefined);
+  assert.equal(byCallId("call_bad").status.code, 2);
+  assert.equal(byCallId("call_bad").status.message, "cat: /no/such/file: No such file or directory");
+  assert.equal(byCallId("call_leak").status.code, 2);
+  assert.deepEqual(byResponseId("resp_bad").status, { code: 2, message: "529 overloaded" });
+  assert.equal(JSON.stringify(captured).includes(SECRET), false);
+});
+
 await test("each model call carries only the messages added since the previous one, and a shrunk context starts a segment", async () => {
   const repo = makeRepo();
   const { pi, emit } = fakePi();

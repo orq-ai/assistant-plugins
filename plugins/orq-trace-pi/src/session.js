@@ -221,6 +221,7 @@ export function setup(pi) {
             name: event.toolName,
             args: started?.args,
             resultText,
+            isError: event.isError === true,
             startMs: started?.startMs ?? endMs - (event.durationMs ?? 0),
             endMs,
           },

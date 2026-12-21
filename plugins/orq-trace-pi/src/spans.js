@@ -9,6 +9,8 @@ import { sanitizeContent } from "./redact.js";
 const ROOT_SPAN_NAME = "orq.pi.session";
 const FRAMEWORK_NAME = "pi";
 const TOOL_PAYLOAD_MAX_BYTES = 1024 * 1024;
+const STATUS_CODE_ERROR = 2;
+const STATUS_MESSAGE_MAX_BYTES = 1024;
 const FINISH_REASONS = { stop: "stop", toolUse: "tool_call", length: "length", error: "error", aborted: "error" };
 
 export function traceIdFor(sessionId) {
@@ -104,8 +106,15 @@ function usageAttrs(usage = {}) {
   ]);
 }
 
-function threadSpan(sessionId, { spanId, parentSpanId, name, kind, startTimeUnixNano, endTimeUnixNano, attributes }) {
-  return createSpan({
+function errorStatus(message) {
+  return {
+    code: STATUS_CODE_ERROR,
+    message: truncateBytes(toStringValue(sanitizeContent(message)), STATUS_MESSAGE_MAX_BYTES),
+  };
+}
+
+function threadSpan(sessionId, { spanId, parentSpanId, name, kind, startTimeUnixNano, endTimeUnixNano, attributes, status }) {
+  const span = createSpan({
     traceId: traceIdFor(sessionId),
     spanId,
     parentSpanId: parentSpanId ?? undefined,
@@ -115,6 +124,8 @@ function threadSpan(sessionId, { spanId, parentSpanId, name, kind, startTimeUnix
     endTimeUnixNano,
     attributes: compact([...attributes, attr("orq.thread_id", sessionId)]),
   });
+  if (status) span.status = status;
+  return span;
 }
 
 export function chatSpan({ sessionId, cwd, message, input, window }) {
@@ -135,6 +146,7 @@ export function chatSpan({ sessionId, cwd, message, input, window }) {
     kind: 3,
     startTimeUnixNano: msToUnixNano(startMs),
     endTimeUnixNano: msToUnixNano(Math.max(startMs, endMs)),
+    status: message.stopReason === "error" ? errorStatus(message.errorMessage || "model call failed") : null,
     attributes: [
       attr("orq.span.kind", "llm"),
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
@@ -175,6 +187,7 @@ export function toolSpan({ sessionId, tool }) {
     kind: 1,
     startTimeUnixNano: msToUnixNano(tool.startMs),
     endTimeUnixNano: msToUnixNano(Math.max(tool.startMs, tool.endMs)),
+    status: tool.isError ? errorStatus(tool.resultText || "tool call failed") : null,
     attributes: [
       attr("orq.span.kind", "tool"),
       attr("orq.trace.framework.name", FRAMEWORK_NAME),
