@@ -1,4 +1,4 @@
-"""Human-vs-judge agreement metrics per verdict type (RES-978 §2.5, signal (b)).
+"""Human-vs-judge agreement metrics per verdict type.
 
 The retest needs two signals to call a rewrite a success. Signal (a) — instability
 *dropped* — lives in `lib.instability` / `metrics.py`; alone it is gameable by a

@@ -30,18 +30,26 @@ for; a link opens the trace in one click.
 
 ## URL shape
 
-> **Trace and span routes opened in a browser on 2026-10-13 (RES-1550)**, cold in a
+> **Trace and span routes opened in a browser on 2026-10-13**, cold in a
 > new tab against live traces in a research workspace, prod only; staging was not opened.
 > The `whoami` projections were run on CLI 11.0.2 under both a login session and
-> `ORQ_API_KEY`. The experiments route is from CLI 5.1.0 and was not re-probed.
+> `ORQ_API_KEY`.
+> The experiments route is from CLI 5.1.0 and was not re-probed. <!-- requires: experiments -->
 
 App URLs are workspace-scoped by **key** (the slug), not by id:
 
 ```
 <host>/<workspace-key>/traces/(trace:<trace_id>)                    # a trace
 <host>/<workspace-key>/traces/(trace:<trace_id>//span:<span_id>)    # one span in it
-<host>/<workspace-key>/experiments/<experiment-id>                  # verified, see orq-shared/resources/studio-routes.md
 ```
+
+<!-- requires: experiments -->
+An experiment has a route too, verified in the Studio route table (`orq-shared/resources/studio-routes.md`):
+
+```
+<host>/<workspace-key>/experiments/<experiment-id>
+```
+<!-- /requires -->
 
 ## Steps
 
@@ -49,8 +57,8 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 2. **Resolve workspace key and host** once per session:
 
    ```sh
-   # ORQ_WORKSPACE is read by the CLI itself; ORQ_WORKSPACE_SLUG is the evaluatorq name for it.
-   workspace_key="${ORQ_WORKSPACE:-${ORQ_WORKSPACE_SLUG:-}}"
+   # ORQ_WORKSPACE is read by the CLI itself.
+   workspace_key="${ORQ_WORKSPACE:-}"
    [ -z "$workspace_key" ] && workspace_key="$(orq auth whoami -o json -j active_workspace_key --raw 2>/dev/null)"
    host="${ORQ_UI_BASE_URL:-$(orq auth whoami -o json -j 'urls.api_base_url || server' --raw 2>/dev/null)}"
    host="${host%/}"
@@ -58,6 +66,8 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
      case "${pair#*=}" in ''|null) echo "${pair%%=*} unknown; run 'orq auth login' or set ORQ_WORKSPACE / ORQ_UI_BASE_URL" >&2 ;; esac
    done
    ```
+
+   evaluatorq calls the same variable `ORQ_WORKSPACE_SLUG`; read it as a fallback: `workspace_key="${ORQ_WORKSPACE:-${ORQ_WORKSPACE_SLUG:-}}"`. <!-- requires: evaluatorq -->
 
    If the call that produced the trace used a different workspace or a project-scoped key, use that call's workspace, not the CLI session's.
 3. **Build the link.** Accept only URL-safe id characters (hex): reject `/`, `:` and parentheses so an id cannot change the locator.
@@ -74,7 +84,8 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 - **The parentheses and `//` are part of the route.** Quote the URL in a shell. In Markdown write `[label](<url>)`; a bare `(…)` destination with nested parentheses is fragile.
 - **The old `traces?query=trace_id:is:<id>` form no longer routes.** Do not emit it.
 - **No query string is needed.** The app appends `traces_oql`, `traces_range` and `traces_filters` as you click around; a link without them opens the same view.
-- **The host comes from the session**, not a literal `my.orq.ai`: `urls.api_base_url` under a login session, `server` under `ORQ_API_KEY`. That the app is served from the API's host was checked on prod only. Where it differs (staging, self-hosted), `ORQ_UI_BASE_URL` overrides it, the same variable evaluatorq uses for its dashboard links; the CLI itself ignores it.
+- **The host comes from the session**, not a literal `my.orq.ai`: `urls.api_base_url` under a login session, `server` under `ORQ_API_KEY`. That the app is served from the API's host was checked on prod only. Where it differs (staging, self-hosted), `ORQ_UI_BASE_URL` overrides it; the CLI itself ignores it.
+  evaluatorq uses the same variable for its dashboard links. <!-- requires: evaluatorq -->
 - **The key does not survive `ORQ_API_KEY`.** With the env var set, `whoami` reports `active_workspace_key` as `null`, so a key read blindly builds `<host>/null/...`. The snippet above rejects that.
 - **"No spans match your search" means the user's project filter, not a bad link.** The Traces page keeps a project selection in the browser, and a link to a trace in another project opens that empty panel (a `traces_filters` project in the URL does not override it).
 - **Ids from an invocation response are unverified.** Only ids read off `traces search` / `list-spans` were opened in the browser. If a link built from `telemetry.trace_id` / `telemetry.span_id` opens nothing, look the trace up with `orq traces search` and use its `trace_id`.
@@ -82,4 +93,4 @@ App URLs are workspace-scoped by **key** (the slug), not by id:
 - **`https://my.orq.ai/v2/traces/<trace-id>/v3spans` is an authenticated JSON API endpoint**, not a Studio page. Never hand it to a person as a link.
 - **Library code on a request path should not shell out to the CLI.** Pass the workspace key and host in as configuration.
 
-For CLI authentication or workspace ambiguity, use the `orq-cli` skill.
+- **CLI authentication or workspace ambiguity** → the `orq-cli` skill.

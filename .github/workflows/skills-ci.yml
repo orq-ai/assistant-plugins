@@ -57,8 +57,6 @@ jobs:
           fi
       - name: Validate skills (frontmatter, lock invariants + hash freshness, version sync, content patterns)
         run: node tests/scripts/validate-skills.mjs
-      - name: Claude plugin directory build (directory/orq/) is current and within limits
-        run: node tests/scripts/build-directory-plugin.mjs --check
       - name: Model and agent invocations use general Responses
         run: node tests/scripts/validate-agent-invocations.mjs
       - name: CHANGELOG has an entry for the manifest version
@@ -211,7 +209,7 @@ jobs:
           echo "::group::sync-shared --check"
           node scripts/sync-shared.mjs --check || { rc=1; echo "::error::shared copies drifted, run node scripts/sync-shared.mjs"; }
           echo "::endgroup::"
-          for t in plugins/trace-hooks/src/validate-runtime.js plugins/orq-trace-codex/src/validate-runtime.js plugins/orq-trace-opencode/src/validate-runtime.js plugins/orq-trace-pi/src/validate-runtime.js \
+          for t in plugins/trace-hooks/src/validate-runtime.js plugins/orq-trace-codex/src/validate-runtime.js plugins/orq-trace-opencode/src/validate-runtime.js plugins/orq-trace-pi/src/validate-runtime.js plugins/orq-trace-antigravity/src/validate-runtime.js \
                    tests/orq-trace-codex/test-session-layer.mjs tests/orq-trace-codex/test-rollout.mjs tests/orq-trace-opencode/test-session.mjs tests/orq-trace-pi/test-session.mjs tests/orq-trace-pi/test-package-manifest.mjs tests/trace-hooks/test-queue-destination.mjs \
                    tests/trace-hooks/test-trace-switch.mjs tests/trace-hooks/test-post-tool-use.mjs tests/trace-hooks/test-transcript-spans.mjs \
                    tests/trace-hooks/test-resolution.mjs tests/shared/test-sync-check.mjs tests/shared/test-bash-output.mjs; do

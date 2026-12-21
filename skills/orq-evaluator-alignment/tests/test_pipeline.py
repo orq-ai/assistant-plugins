@@ -628,7 +628,7 @@ def test_build_queue_count_zero_takes_no_flipped_items(run_dir):
     assert queue['meta']['n_low_flip_sample'] == 1
 
 
-# --- RES-978 §9: categorical + numeric end-to-end through stability→metrics→build_queue ---
+# --- categorical + numeric end-to-end through stability→metrics→build_queue ---
 
 
 def _make_run(tmp_path, monkeypatch, evaluator_fixture: str) -> Path:
@@ -708,7 +708,7 @@ def test_pipeline_numeric_no_scale_is_unmeasurable(tmp_path, monkeypatch):
     assert all(e['instability'] is None and e['band'] == 'unmeasurable' for e in mx['per_row'])
 
 
-# --- RES-980: grey-zone feedback loop (assemble → policy → apply → rewrite → retest) ---
+# --- grey-zone feedback loop (assemble → policy → apply → rewrite → retest) ---
 
 
 def test_grey_zone_feedback_categorical(tmp_path, monkeypatch):
@@ -800,7 +800,7 @@ def test_retest_scores_against_the_union_of_both_label_artifacts(tmp_path, monke
     assert rm['agreement']['accuracy'] == 0.0  # the annotation won row 0, not the policy
 
 
-# --- RES-980 §11: data seeding — synthetic rows flow through & stay flagged ---
+# --- data seeding — synthetic rows flow through & stay flagged ---
 
 
 def test_seeding_synthetic_rows_flow_to_queue_tagged(tmp_path, monkeypatch):

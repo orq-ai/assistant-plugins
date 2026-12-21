@@ -226,7 +226,7 @@ Present the analysis, ask which suggestions to apply, then rewrite:
 
 #### Read-modify-write every nested object you touch, whole
 
-**The full rule, the `model` hazard, and the `settings.tools[]` read-vs-write schema translation: [`trace-queries.md` §7](../orq-shared/resources/trace-queries.md#7-write-path--orq-agents-update).** In short: retrieve the object, change one key, send it back whole — and never drop `tools[]` to dodge a `ZodError` 400, which is the silent tool deletion the guardrail exists to prevent.
+**The full rule, the `model` hazard, and the `settings.tools[]` read-vs-write schema translation: [`trace-queries.md` §9](../orq-shared/resources/trace-queries.md#9-write-path--orq-agents-update).** In short: retrieve the object, change one key, send it back whole — and never drop `tools[]` to dodge a `ZodError` 400, which is the silent tool deletion the guardrail exists to prevent.
 
 ```bash
 # 1. read
@@ -311,4 +311,6 @@ Both write with the same required version bump, so neither can corrupt the other
 ## Documentation & Resolution
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__get_agent`, `get_span`, `orq agents retrieve`, `orq traces …`, then [`trace-queries.md`](../orq-shared/resources/trace-queries.md) — the verified CLI contract, including the write path and its parameter bounds.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

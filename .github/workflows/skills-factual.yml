@@ -2,7 +2,7 @@ name: skills-factual
 # Drift checks: do the MCP tools, CLI commands, SDK calls, packages and URLs the
 # skills name still exist? Drift comes from orq releases, not from this repo, so
 # it runs nightly as well as on PRs that touch a skill. Not a required check
-# until the team agrees (RES-1076). doc_url failures are reported, never gating.
+# until the team agrees. doc_url failures are reported, never gating.
 on:
   schedule:
     - cron: "0 5 * * *"

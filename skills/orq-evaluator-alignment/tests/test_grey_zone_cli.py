@@ -1,4 +1,4 @@
-"""Round-trip tests for the scripts/grey_zone.py CLI (RES-980).
+"""Round-trip tests for the scripts/grey_zone.py CLI.
 
 `assemble` turns queue.json into the conductor's compact payload; `apply` turns
 the conductor-written grey_zone_policy.json into the aggregated.md guidance that

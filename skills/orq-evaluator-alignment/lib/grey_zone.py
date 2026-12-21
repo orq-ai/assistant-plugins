@@ -1,4 +1,4 @@
-"""Pure helpers for the RES-980 grey-zone assessment stage.
+"""Pure helpers for the grey-zone assessment stage.
 
 The clustering, question generation, and asking-the-human happen *in the
 conductor* (SKILL.md), not here. This module holds only the deterministic,

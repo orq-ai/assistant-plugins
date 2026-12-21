@@ -279,3 +279,5 @@ Reading a monitor back through the CLI returns `queries` and enum sources; prese
 - Delete test objects at once: `orq monitors delete <id> --force`, `orq alerts delete <id> --force`.
 - Ask before creating a notifier or enabling an alert that sends to someone the user did not name.
 - Put JSON in files (`--from-file`), not inline shell strings.
+
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

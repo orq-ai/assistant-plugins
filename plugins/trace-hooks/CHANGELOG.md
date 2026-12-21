@@ -2,6 +2,11 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
+## [0.8.1] - 2026-12-18
+
+### Changed
+- The changelog no longer cites an internal ticket id.
+
 ## [0.8.0] - 2026-12-09
 
 ### Added
@@ -101,7 +106,7 @@ Anything querying these by name needs updating.
 - `gen_ai.input`, `gen_ai.output`, `orq.input.value`, `orq.output.value`, `input`, `output` on chat, root and subagent spans, replaced by `gen_ai.input.messages` / `gen_ai.output.messages`. `execute_tool` spans keep `gen_ai.input` / `gen_ai.output`.
 
 ### Fixed
-- Tool results render in orq (BOPS-1008). LLM spans emit semconv messages, with calls as `tool_call` parts and results as `tool_call_response` parts sharing a `tool_use_id`. The old flat messages had no id to pair on, so every tool call showed empty output.
+- Tool results render in orq. LLM spans emit semconv messages, with calls as `tool_call` parts and results as `tool_call_response` parts sharing a `tool_use_id`. The old flat messages had no id to pair on, so every tool call showed empty output.
 - A tool span shows what the tool produced. The replay preferred the session state copy, capped at 10 KB, over the transcript's whole one, cutting 3.2% of all tool results across 280 local transcripts. Because the cap sliced the serialized payload, and the span detail panel parses that attribute to render it, anything over the cap also arrived as unterminated JSON and displayed as escaped text instead of an object. The replay now reads the transcript whenever the state copy was cut, so the span carries the whole payload and parses. A 1 MB ceiling remains as a safety rail against the 647 KB largest on record.
 - Session counters land where ingest keeps them. The `trace` row drops the whole `claude_code.*` namespace, so `total_turns`, `total_tool_calls`, `end_reason`, `cwd`, `model` and the git fields were written and discarded. They are keyed under `metadata.*` now.
 - Sessions appear in the Threads tab. Every span carries `orq.thread_id`, the attribute ingest copies into the column thread grouping keys on. Nothing set it before.

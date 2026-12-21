@@ -8,7 +8,7 @@
 #     "truststore>=0.9; sys_platform == 'win32'",
 # ]
 # ///
-"""Option 2 — hook up an existing orq dataset as inputs (RES-980 §11.3).
+"""Option 2 — hook up an existing orq dataset as inputs.
 
 For a starved run, pull rows from a workspace dataset into `traces.jsonl` as fresh
 (un-judged) datapoints, so the normal stability → metrics → build_queue chain has

@@ -4,7 +4,7 @@
     "evaluatorq": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "e61c7e477eb2219f4778313c1a30dc4375ed8224a80de1a1df2415436d6ddc6e"
+      "computedHash": "e370305c8c1acbd0ef9df6c713b0e9822bcf89b9ecadc041a1cbfcf2b9a265aa"
     },
     "orq-admin": {
       "source": "orq-ai/assistant-plugins",
@@ -14,27 +14,27 @@
     "orq-analyze-traces": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "291dafce0fefd8751bc41132fb52a822062582abc8f6b9e8b1b90f729cfd2f61"
+      "computedHash": "7ba659d04a660eae775132ee0e2e7fbb7aa044687fe8c874cb7513ce166d5f59"
     },
     "orq-build-agent": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "d4c2b84f3d710733058d549a5b3821bc82e9d531e21b76be25ac845d102ae9c4"
+      "computedHash": "6966aa271d2f77063ce7d50b793650e2a58f6c5f41dc20d166f83585ed21ad19"
     },
     "orq-build-benchmark": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "fbf1bdd1ec288930084a64e53817b297612f18ac75c32b163f71d4aa957f13d8"
+      "computedHash": "c14063135235795b506f4772987503e8cd5cf8adcf5de3672e386eb928515d5f"
     },
     "orq-build-evaluator": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "ef3a6e43e5a75ccf288ab920bb489f4efd39812f3266774814f1a40ab1a6f95c"
+      "computedHash": "87d3718cd7b67eb0ec75572f9880e75cbaa6d7b0123bed1a5f2fd39576d8a98e"
     },
     "orq-cli": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "4f77a9a1f6badbbf5646d7b5a09f8148c210a162694e0e51a1a24cf4e5f99649"
+      "computedHash": "0bfaa1e70fe69fe10db59fb5cd5cfcaf6abb42d28f6dbea389228fa105758f73"
     },
     "orq-create-skill": {
       "source": "orq-ai/assistant-plugins",
@@ -44,12 +44,12 @@
     "orq-evaluator-alignment": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "2080dee4ad657bb8a775030bea1b9bafe2509a6a4cc081bb7b2870f7e39806b4"
+      "computedHash": "eb860a2efc7deabcb2d21669ff97c103fd340dd2bb30309378a703544f525302"
     },
     "orq-generate-synthetic-dataset": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "2b803a98775dd3b86360346b9eacaeccfc883a250e6aa919d3777a2db57952a7"
+      "computedHash": "92166f27100180c691786d3fc036befa06a83bb5ec4e6e195bd5ddcef270f5d4"
     },
     "orq-grade-skill": {
       "source": "orq-ai/assistant-plugins",
@@ -59,17 +59,17 @@
     "orq-improve-agent": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "31e618ef5812be2b92c6b36b6af4f45fb54dc8a1f7f04369ff65278bb86355de"
+      "computedHash": "e3a6848d0c4d3aee8f13165fdd00fca9a09bd7dbc82ddb8d7d5d032413bf1a87"
     },
     "orq-instrumentation-health": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "56feae33096110e88f9345975b52c759ba422fb10a4a0c99bf763a6c3f22ff72"
+      "computedHash": "24dbaa58d87f96c22804c843c15f01cec77021183ad42f5bac846101df8010fb"
     },
     "orq-invoke-deployment": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "969bdeac7cd47df4feb75dab53d786c3d566c13627fab3c8fc8fedaf5801ccf0"
+      "computedHash": "78fcccbddd4893ebdf30b025c29f22f935a93657c45b64a8219aef913e9bb40e"
     },
     "orq-link": {
       "source": "orq-ai/assistant-plugins",
@@ -79,12 +79,12 @@
     "orq-manage-skills": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "cf0577c3ae27bbc6f4df5813e71a2c04428b07c44bb6c3cfb6a711abaca8117b"
+      "computedHash": "78ebb2cf254e09d24979640ac4d766a35fb39b834b98c2543cb378c22443f79f"
     },
     "orq-monitors": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "cdcf6412dead78d635bb59f1f6bbbd93ec617f7d1dfaf62d713c53c240fb20c0"
+      "computedHash": "a2cff7a7539902613e4ea8afb2a85d6b1ba232c8d6f4fbdc3d8b26252c93bec2"
     },
     "orq-provider-credentials": {
       "source": "orq-ai/assistant-plugins",
@@ -94,47 +94,47 @@
     "orq-quickstart": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "523938b37242a31a5f2300b0f06e79b5fdc68599ff7142d68b7c4e6a28787508"
+      "computedHash": "4beb2ae25ab52876f916932feba3a7f69327df9b8acbff4f77eff3d192e46f53"
     },
     "orq-recommend-evaluators": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "23f87f41ebaa1b10e3cfc9028070ff590f226214e7dbe45fea2df750d2f2decb"
+      "computedHash": "459b4db33c0649f804f88c1ea8c095959a09fc6d461f22a0a766818ee61e0dad"
     },
     "orq-red-team": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "5fc31efbd45845a7ae96cd8688fed0413ad4bb2d732eac2ced3648765e752fbf"
+      "computedHash": "1d8eb7a193456bac7a8b2e8f68e1a1eb20304c1b78a6a2c60ac007002f3c07b8"
     },
     "orq-review-agent": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "75da19afab7cb50da94637539d471ed926fecf573d186b8be9a0cc5d98754cca"
+      "computedHash": "453e1f29113339b1d8fcb4b1717ba9977d3851b25a0b551576197e0bfae6915f"
     },
     "orq-run-experiment": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "6136635a3993b0a98f456756b92f05e7693eff7f2de28549b04d506fc48e99c1"
+      "computedHash": "16d285ffaa6c94a7500131d79ee128ae13aed95cbc3404ebf86c1b8f48141498"
     },
     "orq-setup-observability": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "9b7d517594ed8d33887123f5f9587e08f194a3ea4f0399694324df4cc4c1e051"
+      "computedHash": "96645838441623edaee7791c46b06bc7683393029f903302b9d6ad051bcc2238"
     },
     "orq-shared": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "0b62b4419d032cd0718b55a02e447bef893f67eabaad1d2b43186fcf19a8cf32"
+      "computedHash": "283d8d61be0fa944e66099118de51cbd906156b88d2fd5d688cc334394145ac2"
     },
     "orq-simulate-agent": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "f227a9ab8685e37db11868c725413fdc528976794c3b0abf361eae1862772846"
+      "computedHash": "fd89721a461343be213f8f794cc1ac419fdc02e482ee8b71e3e0283adab778ce"
     },
     "orq-trace-format": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "b7028dea5e3e14c8af648e3b2aa533533dac7eace445608648db44d6c1fcac05"
+      "computedHash": "a1351ed4376feaea2ef40f1830f9dce080bd06aeddffd840e9273fc6133a9165"
     }
   }
 }

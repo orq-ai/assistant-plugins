@@ -89,3 +89,8 @@ cli_flag,experiments query-run,--starting-after,orq experiments query-run accept
 cli_flag,experiments export-run,--format,orq experiments export-run accepts --format
 cli_flag,experiments create-run,--key,orq experiments create-run accepts --key
 cli_flag,experiments delete,--force,orq experiments delete accepts --force
+mcp_tool_exists,submit_feedback,,submit_feedback listed on MCP server
+doc_url,https://docs.orq.ai/ai-studio/report-docs-problems,,report-docs-problems page reachable
+mcp_tool_args,submit_feedback,"{""category"": ""bug"", ""message"": ""list_traces returned no rows"", ""request_id"": ""req_1"", ""url"": ""https://my.orq.ai""}",the submit_feedback example arguments validate
+cli_flag,feedback submit,--category,orq feedback submit accepts --category
+cli_flag,feedback submit,--message,orq feedback submit accepts --message

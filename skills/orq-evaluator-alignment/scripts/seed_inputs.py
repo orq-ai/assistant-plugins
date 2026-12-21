@@ -8,7 +8,7 @@
 #     "truststore>=0.9; sys_platform == 'win32'",
 # ]
 # ///
-"""Option 3 — synthetic hard-point seeding (RES-980 §11.3).
+"""Option 3 — synthetic hard-point seeding.
 
 The synthetic-data-generation skill (`orq-generate-synthetic-dataset`) is
 conductor-prose with no callable library, so — mirroring the grey-zone pattern —

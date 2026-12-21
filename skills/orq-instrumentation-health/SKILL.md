@@ -12,7 +12,7 @@ description: >
   app (use orq-setup-observability), to find out why conversations fail (use
   orq-analyze-traces), or to health-check one agent's config (use
   orq-review-agent).
-allowed-tools: Read, Write, AskUserQuestion, Skill, Bash(orq traces list-fields:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces list-spans:*), Bash(orq traces list-facet-values:*), Bash(orq traces conversation:*), Bash(orq pii detect:*), Bash(uv run --no-project */scripts/health_sweep.py *)
+allowed-tools: Read, Write, AskUserQuestion, Skill, Bash(orq traces list-fields:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces list-spans:*), Bash(orq traces list-facet-values:*), Bash(orq traces conversation:*), Bash(orq pii detect:*), Bash(uv run --no-project */scripts/health_sweep.py *), mcp__orq-workspace__list_traces, mcp__orq-workspace__list_spans, mcp__orq-workspace__get_span, mcp__orq-workspace__query_analytics
 metadata:
   verified: "2026-11-24"
   surface: cli
@@ -20,28 +20,28 @@ metadata:
 
 # Instrumentation Health
 
-> **This skill never writes to the platform.** The shell grant is the read verbs of `orq traces`, `orq pii detect` (a read that may be billed, see the content pass) and the bundled script, which only writes request bodies and reads the saved JSON back.
+> **This skill never writes to the platform.** The shell grant is the read verbs of `orq traces`, `orq pii detect` (a read that may be billed, see the content pass) and the bundled script, which only writes request bodies and reads the saved JSON back. The MCP grants are read tools only (`list_traces`, `list_spans`, `get_span`, `query_analytics`), for the no-CLI path below.
 
 You audit the traces a workspace already has and say, per project and per agent, which instrumentation gaps they show and how many traces each one touches. Every gap names its fix in [`baseline-checklist.md`](../orq-setup-observability/resources/baseline-checklist.md) and hands off to `orq-setup-observability`.
 
-**Before any `orq traces` call, read [`trace-queries.md`](../orq-shared/resources/trace-queries.md) §0 to §3 and §6; resolve which `ORQ_API_KEY` the CLI will use with the "Resolve the run key" section of [`run-key-preflight.md`](../orq-shared/resources/run-key-preflight.md).** Skip its agent existence check: this skill does not invoke anything. Trace links follow [`orq-trace-format`](../orq-trace-format/SKILL.md).
+**Before any trace read, read [`trace-queries.md`](../orq-shared/resources/trace-queries.md) §0 to §3 and §6; resolve which `ORQ_API_KEY` the CLI will use with the "Resolve the run key" section of [`run-key-preflight.md`](../orq-shared/resources/run-key-preflight.md).** Skip any existence check in it: this skill does not invoke anything. Trace links follow [`orq-trace-format`](../orq-trace-format/SKILL.md).
 
 ## Gotchas (read first)
 
-Probed 2026-11-24 with `orq` CLI 12.13.0 on one project of the research workspace (RES-1809).
+Probed 2026-11-24 with `orq` CLI 12.13.0 on one project of a research workspace.
 
-1. **`list-facet-values` needs a window.** Without `--from` and `--to` it returns HTTP 400. Pass the window from `window.json`.
-2. **`tokens.total` is a per-trace rollup and rejects `not_exists`.** "Model but no token count" is computed as traces with a model minus traces with a model and `tokens.total exists`. The script does this.
-3. **A failed call carries a model and 0 tokens.** 60 of 60 zero-token traces in the probe window had `status: error`. The token checks leave errored traces out.
-4. **`search` returns one row per root span, not per trace.** One agent trace id came back on dozens of rows. The script dedupes and asks for 200 rows to find 20 traces.
-5. **`aggregate` drops the `agent_name` key for traffic with no agent**, and leaves out groups with a count of 0. A missing row is 0; the "no agent" group is the row with only `project_id`.
-6. **Agent wrapper spans look unpriced.** The `responses agent/<key>` span has `provider: agent`, the agent key as its model, rolled-up tokens and cost 0. The script skips those; only real model calls count as unpriced.
-7. **No session id reads as `session_id == trace_id`.** The search row fills it with the trace id when the app never set one.
-8. **Router and Claude Code traces are flat by design.** Rows with `product: router` are exempt from the flat check. A trace whose root span is named `orq.claude_code.session` (the orq trace hook, `plugins/trace-hooks/src/handlers.js`) is counted in `flat_claude_code`, which is information, not a gap ([`trace-queries.md`](../orq-shared/resources/trace-queries.md) §3 saw the same).
-9. **`pii detect` returns counts only**, for example `{"entities":{"EMAIL_ADDRESS":1,"PERSON":1},"has_pii":true}`; no detected values come back. It rejects empty text with HTTP 400, and its response shows nothing about billing. A failed call leaves an empty or error file, which the script reports as `unobservable`, never as clean.
-10. **Ordinary text trips low-risk entity types.** `DATE_TIME`, `JOB_TITLE`, `URL`, `ORGANIZATION` and `PERSON` showed up in test chats. Lead with high-risk types (`IBAN_CODE`, `CREDIT_CARD`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, national ids, keys) and give the rest as counts.
-11. **`aggregate` and `search` have no `--all-accessible-projects`.** With a project key the audit covers that one project; say which project it covered. Whether a workspace key covers every project was not tried, so report the `project_id` values the counts actually returned. `list-fields`, `list-spans` and `list-facet-values` do take the flag.
-12. **On HTTP 429**, wait a few seconds and rerun that one command. Never rerun the whole sweep.
+- **`list-facet-values` needs a window.** Without `--from` and `--to` it returns HTTP 400. Pass the window from `window.json`.
+- **`tokens.total` is a per-trace rollup and rejects `not_exists`.** "Model but no token count" is computed as traces with a model minus traces with a model and `tokens.total exists`. The script does this.
+- **A failed call carries a model and 0 tokens.** 60 of 60 zero-token traces in the probe window had `status: error`. The token checks leave errored traces out.
+- **`search` returns one row per root span, not per trace.** One agent trace id came back on dozens of rows. The script dedupes and asks for 200 rows to find 20 traces.
+- **`aggregate` drops the `agent_name` key for traffic with no agent**, and leaves out groups with a count of 0. A missing row is 0; the "no agent" group is the row with only `project_id`.
+- **Agent wrapper spans look unpriced.** The `responses agent/<key>` span has `provider: agent`, the agent key as its model, rolled-up tokens and cost 0. The script skips those; only real model calls count as unpriced. <!-- requires: managed_agents.agents -->
+- **No session id reads as `session_id == trace_id`.** The search row fills it with the trace id when the app never set one.
+- **Router and Claude Code traces are flat by design.** Rows with `product: router` are exempt from the flat check. A trace whose root span is named `orq.claude_code.session` (written by the orq Claude Code trace hook) is counted in `flat_claude_code`, which is information, not a gap ([`trace-queries.md`](../orq-shared/resources/trace-queries.md) §3 saw the same).
+- **`pii detect` returns counts only**, for example `{"entities":{"EMAIL_ADDRESS":1,"PERSON":1},"has_pii":true}`; no detected values come back. It rejects empty text with HTTP 400, and its response shows nothing about billing. A failed call leaves an empty or error file, which the script reports as `unobservable`, never as clean.
+- **Ordinary text trips low-risk entity types.** `DATE_TIME`, `JOB_TITLE`, `URL`, `ORGANIZATION` and `PERSON` showed up in test chats. Lead with high-risk types (`IBAN_CODE`, `CREDIT_CARD`, `EMAIL_ADDRESS`, `PHONE_NUMBER`, national ids, keys) and give the rest as counts.
+- **`aggregate` and `search` have no `--all-accessible-projects`.** With a project key the audit covers that one project; say which project it covered. Whether a workspace key covers every project was not tried, so report the `project_id` values the counts actually returned. `list-fields`, `list-spans` and `list-facet-values` do take the flag.
+- **On HTTP 429**, wait a few seconds and rerun that one command. Never rerun the whole sweep.
 
 ## When to use
 
@@ -133,12 +133,22 @@ All files go in one run directory, `./instrumentation-health-runs/<YYYYMMDD-HHMM
     | User id set | `counts.user_id_set` of `traces` | suggestion only | Phase 5 enrichment |
     | Generic names | `generic_names` | per project, not per group; router names such as `responses.anthropic` are normal | #3 trace names |
     | Empty input or output | `content.no_input`, `content.no_output` | capture is off or the wrong span is captured | #7 input and output |
-    | Sensitive data | `content.pii` | entity counts by type (gotcha 10) | #6 sensitive data |
+    | Sensitive data | `content.pii` | entity counts by type (see the gotcha on low-risk entity types) | #6 sensitive data |
 
     Give each gap its count and denominator, up to 3 example traces as links (`examples` in the scorecard; for `model_tokens_zero`, `orq traces search --from-file <run>/bodies/examples-model-tokens-zero.json -o json` and take up to 3 distinct `trace_id`; `model_no_tokens` is a subtraction and has no example links), and the fix. Then the `unobservable` list, and `content_pass` (`skipped`, `no pii` or `done`). State the window, the project covered, and that a longer window may run past retention.
 16. Offer `orq-setup-observability` for the fixes, naming the gaps it would address. Tell the user `<run>` keeps span summaries and the scorecard, no conversation text, and that they can delete it.
 
 **Done when** the scorecard was given in chat with counts, denominators, example links and `unobservable`, and nothing was written to the platform.
+
+## Without the CLI
+
+When the `orq` CLI is not installed, the audit still runs, with fewer exact counts and no bundled script. Reads go through MCP tools or HTTP routes, following the "Without the CLI" section of [`trace-queries.md`](../orq-shared/resources/trace-queries.md) (§8); everything above that says "never write", "link, never a bare id" or "report `unobservable`" applies unchanged. Keep the window inside the 30-day retention and compute it by hand (`from` / `to`, RFC3339).
+
+- **Count checks (Phase 2).** There is no plain aggregate route. For a total and per-project volume, use MCP `query_analytics` (`group_by` `project_id`, `model` or `agent_name`) or page `POST /v3/traces/search` (copy `next_page_token` into the body as `page_token` until `has_more` is false) and count distinct `trace_id`s on the client. MCP `list_traces` takes named parameters only and has no field filter, so "model but no token count", "model and 0 tokens" and "user id set" cannot be counted exactly there: read them from the sampled spans and report the full-window counts as `unobservable` (no CLI aggregate).
+- **Sample checks (Phase 3).** Collect trace ids from `list_traces` (`start_time_after`, `start_time_before`, `project_id`) or `/v3/traces/search`, dedupe on `trace_id` (a search row repeats a trace once per matching span), and take up to 20 per group and 60 in all. For each id, `list_spans trace_id=…` returns every span with full attributes; read span types, parent links, model, token counts, cost and session id off them, one trace at a time. Generic names come from the `name` of the sampled traces. Label these "in N sampled traces".
+- **Content pass (Phase 4).** Ask first, as above. Read a conversation with `get_span span_id=… mode=full` on the model-call span or `GET /v3/traces/{trace_id}/conversation`. `orq pii detect` has no MCP tool here, so report sensitive data as `unobservable` (no CLI) unless the user supplies another detector, and never paste trace text into the chat.
+- **Scorecard (Phase 5).** `health_sweep.py score` reads files only the CLI flow saves, so tally the table's checks by hand from what was read, and say that the scorecard was built without the script.
+- The MCP server is rate-limited (about 20 requests a minute): discover over MCP and do paged sweeps over HTTP, and on a 429 wait and rerun that one call.
 
 ## Done When
 

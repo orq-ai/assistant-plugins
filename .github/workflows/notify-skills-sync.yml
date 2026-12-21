@@ -1,0 +1,49 @@
+name: notify-skills-sync
+
+# Rebranded subsets of these skills are maintained elsewhere: a private repo
+# (secrets.SKILLS_SYNC_REPO, or vars.SKILLS_SYNC_REPO until the secret exists)
+# pulls them from main and owns which skills and which brands. This only tells it to look now instead of waiting for its daily run.
+# Nothing here knows which skills it takes or where they go.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'skills/**'
+      - 'tests/evals/**'
+      - 'tests/factual/**'
+      - 'tests/skills.md'
+      - 'README.md'
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  dispatch:
+    if: github.repository == 'orq-ai/assistant-plugins'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Request a skills sync
+        env:
+          # Fine-grained token on the sync repo only, Contents: read and write
+          # (the permission repository_dispatch requires).
+          GH_TOKEN: ${{ secrets.SKILLS_SYNC_DISPATCH_TOKEN }}
+          # A secret, so the repository name is masked in logs of this public repo.
+          # The variable is read only until the secret exists.
+          SYNC_REPO: ${{ secrets.SKILLS_SYNC_REPO || vars.SKILLS_SYNC_REPO }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$GH_TOKEN" || -z "$SYNC_REPO" ]]; then
+            echo '::warning::SKILLS_SYNC_REPO or SKILLS_SYNC_DISPATCH_TOKEN is not set; the sync picks this change up on its daily run instead.'
+            exit 0
+          fi
+          # Never echo the repository name: keep gh output out of the log.
+          echo "::add-mask::$SYNC_REPO"
+          if ! gh api --method POST "repos/$SYNC_REPO/dispatches" \
+            -f event_type=skills-updated -f "client_payload[sha]=$SOURCE_SHA" >/dev/null 2>&1; then
+            echo '::error::The skills sync dispatch failed (check SKILLS_SYNC_DISPATCH_TOKEN and SKILLS_SYNC_REPO).'
+            exit 1
+          fi
+          echo "Requested a skills sync for $SOURCE_SHA." >> "$GITHUB_STEP_SUMMARY"
