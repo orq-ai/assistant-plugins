@@ -24,7 +24,11 @@ const sink = http.createServer((req, res) => {
   req.on("data", (chunk) => chunks.push(chunk));
   req.on("end", () => {
     if (hang) return;
-    captured.push({ url: req.url, body: JSON.parse(Buffer.concat(chunks).toString("utf8")) });
+    captured.push({
+      url: req.url,
+      authorization: req.headers.authorization,
+      body: JSON.parse(Buffer.concat(chunks).toString("utf8")),
+    });
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end("{}");
   });
@@ -553,50 +557,93 @@ await test("a shutdown Pi survives is not held by a stuck ingest and queues noth
   assert.equal(queuedFiles().length, before);
 });
 
-await test("the trace address is the file orq connect wrote, and ORQ_BASE_URL when there is none", async () => {
-  const repo = makeRepo();
+// One session against the sink, with the variables and the connect file the
+// caller set up. Returns where each post went and which key it carried.
+async function sessionPosts(repo, sessionId) {
+  captured = [];
+  const { pi, emit } = fakePi();
+  setup(pi);
+  const ctx = fakeCtx(repo, sessionId);
+  await emit("session_start", { reason: "startup" }, ctx);
+  await modelCall(emit, ctx, [{ role: "user", content: "hi" }], assistantMessage([{ type: "text", text: "hello" }]));
+  await emit("session_shutdown", { reason: "quit" }, ctx);
+  return {
+    urls: captured.map((request) => request.url).sort(),
+    keys: [...new Set(captured.map((request) => request.authorization))],
+  };
+}
+
+// Runs fn with ORQ_OTLP_ENDPOINT unset and hands it the sink origin and the
+// path of the file `orq connect pi capture` writes; restores everything after.
+async function withConnectFile(fn) {
   const origin = process.env.ORQ_OTLP_ENDPOINT;
   const settingsDir = path.join(process.env.PI_CODING_AGENT_DIR, "orq");
   const settingsFile = path.join(settingsDir, "orq-trace-pi.json");
   const savedBaseUrl = process.env.ORQ_BASE_URL;
   delete process.env.ORQ_OTLP_ENDPOINT;
-
-  async function runSession(sessionId) {
-    captured = [];
-    const { pi, emit } = fakePi();
-    setup(pi);
-    const ctx = fakeCtx(repo, sessionId);
-    await emit("session_start", { reason: "startup" }, ctx);
-    await modelCall(emit, ctx, [{ role: "user", content: "hi" }], assistantMessage([{ type: "text", text: "hello" }]));
-    await emit("session_shutdown", { reason: "quit" }, ctx);
-    return captured.map((request) => request.url).sort();
-  }
-
+  fs.mkdirSync(settingsDir, { recursive: true });
   try {
-    // Set up through the CLI: the address it stored wins over the variable.
-    fs.mkdirSync(settingsDir, { recursive: true });
-    fs.writeFileSync(settingsFile, JSON.stringify({ endpoint: `${origin}/from-connect` }));
-    process.env.ORQ_BASE_URL = "http://127.0.0.1:9";
-    assert.deepEqual(await runSession("ses_addr_file"), [
-      "/from-connect/v1/logs",
-      "/from-connect/v1/logs",
-      "/from-connect/v1/traces",
-    ]);
-
-    // Installed by hand: no file, so ORQ_BASE_URL decides.
-    fs.rmSync(settingsFile);
-    process.env.ORQ_BASE_URL = origin;
-    assert.deepEqual(await runSession("ses_addr_env"), [
-      "/v2/otel/v1/logs",
-      "/v2/otel/v1/logs",
-      "/v2/otel/v1/traces",
-    ]);
+    await fn({ origin, settingsFile });
   } finally {
     fs.rmSync(settingsFile, { force: true });
     process.env.ORQ_OTLP_ENDPOINT = origin;
+    process.env.ORQ_API_KEY = "test-key";
     if (savedBaseUrl === undefined) delete process.env.ORQ_BASE_URL;
     else process.env.ORQ_BASE_URL = savedBaseUrl;
   }
+}
+
+const CONNECT_POSTS = ["/from-connect/v1/logs", "/from-connect/v1/logs", "/from-connect/v1/traces"];
+const BASE_URL_POSTS = ["/v2/otel/v1/logs", "/v2/otel/v1/logs", "/v2/otel/v1/traces"];
+
+await test("the key and the address orq connect stored are used together, with or without a key in the shell", async () => {
+  const repo = makeRepo();
+  await withConnectFile(async ({ origin, settingsFile }) => {
+    fs.writeFileSync(settingsFile, JSON.stringify({ api_key: "file-key", endpoint: `${origin}/from-connect` }));
+    process.env.ORQ_BASE_URL = "http://127.0.0.1:9";
+
+    // The shell exports another key: it is not mixed with the stored address.
+    assert.deepEqual(await sessionPosts(repo, "ses_file_other_key"), {
+      urls: CONNECT_POSTS,
+      keys: ["Bearer file-key"],
+    });
+
+    // The shell exports no key at all: the session is still captured.
+    delete process.env.ORQ_API_KEY;
+    assert.deepEqual(await sessionPosts(repo, "ses_file_no_key"), {
+      urls: CONNECT_POSTS,
+      keys: ["Bearer file-key"],
+    });
+  });
+});
+
+await test("both variables win over the stored pair, and without a stored key ORQ_BASE_URL decides", async () => {
+  const repo = makeRepo();
+  await withConnectFile(async ({ origin, settingsFile }) => {
+    // What `orq launch pi` sets: the pair from the environment wins.
+    fs.writeFileSync(settingsFile, JSON.stringify({ api_key: "file-key", endpoint: "http://127.0.0.1:9" }));
+    process.env.ORQ_OTLP_ENDPOINT = `${origin}/from-launch`;
+    assert.deepEqual(await sessionPosts(repo, "ses_env_pair"), {
+      urls: ["/from-launch/v1/logs", "/from-launch/v1/logs", "/from-launch/v1/traces"],
+      keys: ["Bearer test-key"],
+    });
+    delete process.env.ORQ_OTLP_ENDPOINT;
+
+    // An address stored without a key is not paired with the shell's key.
+    fs.writeFileSync(settingsFile, JSON.stringify({ endpoint: "http://127.0.0.1:9" }));
+    process.env.ORQ_BASE_URL = origin;
+    assert.deepEqual(await sessionPosts(repo, "ses_endpoint_only"), {
+      urls: BASE_URL_POSTS,
+      keys: ["Bearer test-key"],
+    });
+
+    // Installed by hand: no file.
+    fs.rmSync(settingsFile);
+    assert.deepEqual(await sessionPosts(repo, "ses_no_file"), {
+      urls: BASE_URL_POSTS,
+      keys: ["Bearer test-key"],
+    });
+  });
 });
 
 sink.closeAllConnections();

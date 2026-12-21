@@ -9,7 +9,7 @@ The extension is plain ESM with no dependencies, so the directory loads without 
 | How | What it does |
 | --- | --- |
 | `orq launch pi` | Loads the copy embedded in the orq CLI for that run only, with the endpoint of the active profile. `--capture off` turns it off. |
-| `orq connect pi capture` | Installs it for every `pi` run with `pi install`, and writes the endpoint to `orq/orq-trace-pi.json` under Pi's agent directory. `orq disconnect pi capture` removes both. |
+| `orq connect pi capture` | Installs it for every `pi` run with `pi install`, and writes the API key and the endpoint to `orq/orq-trace-pi.json` under Pi's agent directory, readable by the owner only. `orq disconnect pi capture` removes both. |
 | `pi install git:github.com/orq-ai/assistant-plugins` | The same install by hand. The repository's root `package.json` is the Pi package manifest and loads only this extension. |
 | `pi -e <path to this directory>` | Loads it from a checkout for one run, for development. |
 
@@ -34,13 +34,14 @@ The header is set even when capture is off or no API key is present: it carries 
 
 | Setting | Source |
 | --- | --- |
-| API key | `ORQ_API_KEY` |
-| OTLP endpoint | `ORQ_OTLP_ENDPOINT`, else `endpoint` in `orq/orq-trace-pi.json` under Pi's agent directory (written by `orq connect pi capture`), else derived from `ORQ_BASE_URL` |
+| API key and OTLP endpoint | Always from one source, first match: `ORQ_API_KEY` with `ORQ_OTLP_ENDPOINT` when both are set (what `orq launch pi` sets); else `api_key` with `endpoint` from `orq/orq-trace-pi.json` under Pi's agent directory (written by `orq connect pi capture`); else `ORQ_API_KEY` with the endpoint derived from `ORQ_BASE_URL` |
 | State directory | `ORQ_PI_STATE_DIR`, else `$XDG_STATE_HOME/orq/pi` |
 | Disable | `ORQ_TRACE_DISABLED=1` |
 | Facts only, no spans | `ORQ_TRACE_MODE=facts` |
 
-Without an API key the extension sends nothing. On the first call to the `orq` provider it says so once, through Pi's notifications, because the header still groups the router calls and the session would otherwise look captured.
+A session started from a shell without `ORQ_API_KEY` is captured when `orq connect pi capture` stored the key. Model calls through the `orq` provider are separate: Pi's provider entry reads `ORQ_API_KEY` from the shell.
+
+Without an API key from any of these sources the extension sends nothing. On the first call to the `orq` provider it says so once, through Pi's notifications, because the header still groups the router calls and the session would otherwise look captured.
 
 Sending never holds Pi: the handlers only collect, and a background worker posts in order. When Pi quits, the extension waits up to 1.5 seconds; what is still unsent goes to a queue in the state directory and is delivered by the next session's first send.
 

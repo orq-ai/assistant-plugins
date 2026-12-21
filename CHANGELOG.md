@@ -9,7 +9,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
-- `orq-cli`: the coding-agents resource lists Pi among the agents whose sessions `orq connect <agent> otel` and `orq launch` capture. The `orq-trace-pi` extension is installed with `pi install` from this repository, needs Pi 0.80.4 or later and stores no key; connect writes the trace address under Pi's agent directory. It needs a CLI release that includes orq-ai/orq-cli#210.
+- `orq-cli`: the coding-agents resource lists Pi among the agents whose sessions `orq connect <agent> otel` and `orq launch` capture. The `orq-trace-pi` extension is installed with `pi install` from this repository, and needs Pi 0.80.4 or later; connect stores the API key and the trace address in a 0600 file under Pi's agent directory. It needs a CLI release that includes orq-ai/orq-cli#210.
 
 ## [6.10.0] - 2026-12-17
 

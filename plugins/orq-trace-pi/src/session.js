@@ -93,7 +93,7 @@ function addSessionHeader(event, ctx) {
 // Said once, through Pi's UI when there is one: stderr prints over the TUI.
 function warnMissingKey(ctx) {
   const message =
-    "orq session capture is off: ORQ_API_KEY is not set in this shell. " +
+    "orq session capture is off: no orq API key found. Run `orq connect pi capture`, or export ORQ_API_KEY. " +
     "Calls to the orq router still group into a thread, but no session, model or tool spans are sent.";
   try {
     if (ctx?.hasUI && typeof ctx.ui?.notify === "function") {

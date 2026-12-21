@@ -63,7 +63,7 @@ trace plugin that records each session as an orq thread:
 | `claude` | `orq-trace`, from the orq marketplace, plus Claude Code's native metrics and logs export | passed to `claude plugin configure` on stdin |
 | `codex` | `orq-trace-codex`, from the orq marketplace; trust it once in Codex's `/hooks` | `CODEX_HOME/orq/orq-trace-codex.json`, mode 0600 |
 | `opencode` | `orq-trace-opencode`, copied to `~/.config/opencode/orq` and listed in `opencode.json` | none stored |
-| `pi` | `orq-trace-pi`, installed with `pi install` from the `orq-ai/assistant-plugins` repository; needs Pi 0.80.4 or later | none stored; the extension reads `ORQ_API_KEY` from the shell that starts Pi |
+| `pi` | `orq-trace-pi`, installed with `pi install` from the `orq-ai/assistant-plugins` repository; needs Pi 0.80.4 or later | `orq/orq-trace-pi.json` under Pi's agent directory (`~/.pi/agent`), mode 0600, with the trace endpoint |
 
 
 `orq disconnect` removes only what `connect` added; a plugin the user installed
