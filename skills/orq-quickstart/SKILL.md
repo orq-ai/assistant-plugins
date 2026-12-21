@@ -1,22 +1,24 @@
 ---
 name: orq-quickstart
 description: >
-  Onboarding for orq.ai in any coding agent — get an API key, register the
-  orq.ai MCP server for the harness you are running in, prove the connection
+  Onboarding for orq.ai in any coding agent: install the orq CLI and run
+  orq connect to add the orq.ai MCP server with no API key, have the user
+  restart and sign in to the MCP server in the browser, prove the connection
   with a real workspace read, show a workspace snapshot, list the installed orq
-  skills, and route the user to a first task. Use when the user is new to
+  skills, and route the user to a first task. Falls back to an API key for CI
+  and for agents orq connect does not support. Use when the user is new to
   orq.ai, asks to set up or verify orq.ai, says "get started", "quickstart" or
   "onboard me", or another orq skill fails because the MCP server is missing or
   the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli)
   or to instrument an application with tracing (use orq-setup-observability).
-allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities
+allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*), Bash(npm install -g @orq-ai/cli:*)
 ---
 
 # orq.ai Quickstart
 
 You are onboarding a user to orq.ai from inside their coding agent. Get them from
 nothing to a verified connection and a first task, in whatever harness you are
-running in (Claude Code, Codex, Cursor, Gemini CLI, Copilot, or another
+running in (Claude Code, Codex, Cursor, OpenCode, Gemini CLI, Copilot, or another
 MCP-capable agent).
 
 Where this file says "ask the user", use your harness's question tool if it has
@@ -24,64 +26,141 @@ one, otherwise ask in plain text and wait for the answer.
 
 ## Rules
 
-- **Never ask the user to paste an API key into the chat.** The key goes into
-  their shell profile or their harness's credential prompt, never into the
-  transcript.
+- **Never ask the user to paste an API key into the chat.** The default setup
+  needs no key. When the fallback in step 3e does, the key goes into the user's
+  shell profile or their harness's credential prompt, never into the transcript.
 - **Never print the key.** Check presence without expanding it:
 
   ```bash
   [ -n "${ORQ_API_KEY:-}" ] && echo "ORQ_API_KEY: set" || echo "ORQ_API_KEY: unset"
   ```
 
-- **A successful read is the only proof the setup works.** An unset
-  `ORQ_API_KEY` does not mean the setup is broken: the Claude plugin signs in
-  with the user's orq.ai account instead of a key, and some MCP connections
-  authenticate another way. Go to step 4 and let the read decide.
-- **Do not assume the MCP server's name.** The plugin and the install docs
-  register it as `orq-workspace`, but users and other installers may name it
-  differently. Look for the orq.ai server's tools (for example
+- **Only a read through the MCP server proves the setup works.** An unset
+  `ORQ_API_KEY` does not mean the setup is broken: with `orq connect` and the
+  Claude plugin, the user signs in to the MCP server with their orq.ai account
+  instead of a key. A CLI call that works because a key is in the environment
+  does not prove the MCP setup either.
+- **Without the MCP tools, the turn ends with the hand-over.** If the orq.ai
+  MCP tools are not loaded in this session, your job is to get them loaded
+  (step 3), then stop. Do not check the workspace another way in their place:
+  not with the `orq` CLI or the `orq-cli` skill, a saved CLI login, a key in
+  the environment, or the HTTP API. Those reads can work while the MCP setup is
+  broken, so they prove nothing about it.
+- **Do not assume the MCP server's name.** `orq connect`, the plugin and the
+  install docs register it as `orq-workspace`, but users and other installers
+  may name it differently. Look for the orq.ai server's tools (for example
   `search_entities`) under whatever server name your harness shows.
+- **Do not wire `gateway` or `capture`.** `orq connect` also offers them, but
+  they route your own model calls through orq and record your own coding
+  sessions. They are about the coding agent, not the user's app. Add them only
+  when the user asks, and tell the user in one line that you left them out and
+  why.
 
 ## 1. Find out where the user stands
 
 Greet the user in one line: orq.ai skills cover building, evaluating and
-improving LLM agents and pipelines. Then ask which applies:
+improving LLM agents and pipelines. Then check, without asking:
 
-- **New to orq.ai** → step 2
-- **Has an API key, not set up in this agent** → step 3
-- **Already set up** → step 4
+- **The orq.ai MCP tools are available in this session** → step 4.
+- **They are not** → step 2.
 
-## 2. Account and API key
+## 2. Account
 
-Tell the user:
+If the user has no orq.ai account, send them to [my.orq.ai](https://my.orq.ai)
+to sign up. The default setup in step 3 needs no API key.
 
-1. Go to [my.orq.ai](https://my.orq.ai) and create an account or sign in.
-2. Open **Settings → API Keys** and create a key.
-3. Keep it ready for step 3. Do not paste it here.
+## 3. Connect this agent
 
-## 3. Register the orq.ai MCP server
+The orq skills are usually already installed, because this skill is one of them
+and every install route ships the whole set. What is missing is the MCP server.
+Pick the first route that fits.
 
-The server is HTTP at `https://my.orq.ai/v2/mcp`, authenticated with
-`Authorization: Bearer <ORQ_API_KEY>`, or by signing in with the orq.ai account
-in the Claude plugin, which needs no key. Most harnesses read the key from the
-`ORQ_API_KEY` environment variable, so first have the user add it to their
+### 3a. You can run shell commands, and `orq connect` supports you (default)
+
+`orq connect` wires MCP for `claude` (Claude Code), `codex`, `cursor`,
+`opencode`, `kimi` (Kimi Code), `kilo` and `omp`. An agent with no MCP support:
+
+- `orq-cli`: pi has no MCP, so it works with orq through the CLI.
+
+1. Look for an orq.ai server that is already registered, under any name, in
+   your own MCP list: `claude mcp list` (it includes plugin servers),
+   `codex mcp list`, or your MCP config file (Cursor: `~/.cursor/mcp.json` and
+   `.cursor/mcp.json`). An orq.ai server is one whose URL is
+   `https://my.orq.ai/v2/mcp`. If there is one:
+   - with no key in it (URL only, or a plugin server), skip to item 5 and end
+     the turn there: the only thing left is the restart and the sign-in;
+   - with a bearer header or a key variable, it is a key setup: check the key
+     as in 3e instead of running `orq connect`.
+2. Check for the CLI with `orq version`. If it is missing, install it with
+   `npm install -g @orq-ai/cli`. Without Node.js, use
+   `curl -fsSL https://cli.orq.ai/install.sh | sh -s -- --no-modify-path --no-setup`
+   (on Windows,
+   `& ([scriptblock]::Create((irm https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1))) -NoModifyPath -NoSetup`).
+   That installer puts the binary in `~/.orq/bin`, which is not on `PATH`, so
+   call it as `~/.orq/bin/orq` for the rest of this session.
+3. Run `orq connect <agent> mcp --no-input`, with `<agent>` being you. It adds
+   the `orq-workspace` MCP server to your MCP config as a URL only, with no
+   login and no key, and prints how to sign in to it. If this session lists no
+   orq skill other than this one, add `skills`
+   (`orq connect <agent> skills mcp --no-input`).
+4. Run `orq connect --status` and show the user the row for their agent.
+5. End here and hand over to the user. The new server loads only in a new
+   session, so tell the user to:
+   - restart the agent;
+   - sign in to `orq-workspace`: in Claude Code, `/mcp`, pick `orq-workspace`
+     and sign in; in Codex, `codex mcp login orq-workspace`; in Cursor, connect
+     it under **Customize > MCPs**; otherwise the step `orq connect` printed.
+     The sign-in uses the workspace that is active in the browser, so a user
+     with several workspaces should switch to the right one on
+     [my.orq.ai](https://my.orq.ai) before approving;
+   - then ask you to "run the orq quickstart" again.
+
+   Do not go on to step 4 in this session by any route, including CLI reads
+   with a key from the environment.
+
+If the install or `orq connect` fails on a permission, sandbox or network
+error (Codex's default sandbox blocks both), use 3b.
+
+### 3b. You cannot run commands
+
+Give the user the commands from 3a to run in a terminal, or with the `!` prefix
+in agents that have one (Claude Code), and read the output with them. Then hand
+over as in 3a, item 5.
+
+### 3c. No terminal at all
+
+In a chat app without a shell (claude.ai, Claude Desktop, ChatGPT and similar),
+the user adds the MCP server `https://my.orq.ai/v2/mcp` as a custom connector
+and signs in with OAuth, following
+[the orq MCP guide](https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp).
+Then go to step 4.
+
+### 3d. Claude Code plugin
+
+A Claude Code user who prefers the plugin to the CLI can run
+`/plugin marketplace add orq-ai/assistant-plugins`, then
+`/plugin install orq-mcp@orq-claude-plugin`. It needs no key: after a restart,
+`/mcp`, pick `orq-workspace` and sign in. Do not also run `orq connect claude mcp`,
+or the server is registered twice.
+
+### 3e. API key (CI, or an agent `orq connect` does not support)
+
+Use a key for CI and other unattended setups, and for agents outside the list
+in 3a (Gemini CLI, Copilot, Windsurf and others). The server is HTTP at
+`https://my.orq.ai/v2/mcp`, authenticated with
+`Authorization: Bearer <ORQ_API_KEY>`. Have the user create a key in
+[my.orq.ai](https://my.orq.ai) under **Settings → API Keys** and add it to their
 shell profile themselves (zsh: `~/.zshrc`, bash: `~/.bashrc`):
 
 ```bash
 export ORQ_API_KEY=your-key-here
 ```
 
-Then register the server for the harness you are running in:
-
-| Harness | How |
-|---|---|
-| Claude Code (plugin) | `/plugin marketplace add orq-ai/assistant-plugins`, then `/plugin install orq-mcp@orq-claude-plugin`. No key needed: run `/mcp`, pick `orq-workspace` and sign in with the orq.ai account. |
-| Claude Code (no plugin) | `claude mcp add --transport http orq-workspace https://my.orq.ai/v2/mcp --header "Authorization: Bearer ${ORQ_API_KEY}"` |
-| Codex | `codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY` |
-| Cursor | Add an `orq-workspace` entry with that `url` and `headers` to `~/.cursor/mcp.json` |
-| Anything else | Add the same `url` and `Authorization` header to the client's MCP config |
-
-Full per-harness instructions:
+Then add that `url` and `Authorization` header to the agent's MCP config. For CI
+on an agent from 3a, the same works with its own command, for example
+`claude mcp add --transport http orq-workspace https://my.orq.ai/v2/mcp --header "Authorization: Bearer ${ORQ_API_KEY}"`
+or `codex mcp add orq-workspace --url https://my.orq.ai/v2/mcp --bearer-token-env-var ORQ_API_KEY`.
+Per-harness instructions, including the skills:
 [MANUAL_INSTALL.md](https://github.com/orq-ai/assistant-plugins/blob/main/MANUAL_INSTALL.md).
 
 Running a registration command yourself is fine when the key is already in the
@@ -97,15 +176,15 @@ quickstart" again. Stop here until they come back.
 Call the orq.ai MCP tool `search_entities` with `type: "prompt"`. Prompts exist in every workspace, so this read proves the connection without depending on any one feature.
 
 - **Returns a list (even an empty one)** → connected. Go to step 5.
-- **Auth error (401/403)** → the key is wrong, expired or project-scoped. Send
-  the user to [my.orq.ai](https://my.orq.ai) → **Settings → API Keys** for a new
-  workspace key, then step 3.
-- **No orq.ai MCP tools available** → the server is not registered in this
-  session, or, with the Claude plugin, not signed in yet: `/mcp` shows
-  `orq-workspace` as "Needs authentication". Have the user sign in there, or go
-  to step 3.
-- **MCP is impossible in this harness but a shell is available** → the
-  `orq-cli` skill verifies the connection through the `orq` CLI instead.
+- **Auth error (401/403)** → if the user signed in, have them sign in to the
+  server again (3a, item 5, or the connector in 3c). With a key, the key is
+  wrong, expired or project-scoped: send the user to
+  [my.orq.ai](https://my.orq.ai) → **Settings → API Keys** for a new workspace
+  key, then 3e.
+- **No orq.ai MCP tools available** → step 3. If the server is registered
+  but not signed in, 3a sends the user straight to the sign-in.
+- **The agent has no MCP support at all (pi), but a shell** → the `orq-cli`
+  skill verifies the connection through the `orq` CLI instead.
 
 ## 5. Workspace snapshot
 
@@ -163,6 +242,12 @@ Ask what they want to do, and hand off:
 | Generate test data | `orq-generate-synthetic-dataset` |
 | Add tracing to an app | `orq-setup-observability` |
 | Work from the terminal | `orq-cli` |
+
+The orq CLI has its own login, separate from the MCP sign-in. If the user wants
+to run `orq` commands, have them run `orq auth login` in a terminal (or with the
+`!` prefix): it shows a link and a code, then waits for the browser approval.
+After that, `orq workspace list`; with more than one workspace, have them pick
+the same one as the MCP sign-in with `orq workspace use <key>`.
 
 Close with the docs link: [docs.orq.ai](https://docs.orq.ai/docs/quick-start).
 

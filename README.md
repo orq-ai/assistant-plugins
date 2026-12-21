@@ -15,13 +15,13 @@ Built on the [Agent Skills](https://agentskills.io/home#adoption) standard forma
 ### Prerequisites
 
 - An [orq.ai](https://orq.ai) account
-- An API key from [Settings → API Keys](https://my.orq.ai)
+- For CI, or an agent the orq CLI's `orq connect` does not support, an API key from [Settings → API Keys](https://my.orq.ai)
 
   ```bash
   export ORQ_API_KEY=your-key-here
   ```
 
-  The Claude plugin does not use the key: you sign in to the `orq-workspace` MCP server with your orq.ai account (`/mcp` in Claude Code, **Connectors** in Cowork). For CI, add the server with a key instead; see [docs/install-claude-cowork.md](docs/install-claude-cowork.md). Every other harness reads `ORQ_API_KEY`.
+  The Claude plugin does not use the key: you sign in to the `orq-workspace` MCP server with your orq.ai account (`/mcp` in Claude Code, **Connectors** in Cowork). For CI, add the server with a key instead; see [docs/install-claude-cowork.md](docs/install-claude-cowork.md). `orq connect` wires the server for Codex, Cursor and the other agents it supports the same way, with a sign-in and no key.
 
 ### Quick reference
 
@@ -59,7 +59,7 @@ Use this if you want easy access to all components — skills, MCP tools, and tr
 
 After installing `orq-mcp`, run `/mcp`, pick `orq-workspace` and sign in with your orq.ai account. `orq-trace` still asks for an API key when you enable it.
 
-Verify with the onboarding skill — it registers the MCP server if needed and proves the connection with a real workspace read. Ask:
+Verify with the onboarding skill: it checks the sign-in and proves the connection with a real workspace read. Ask:
 
 ```
 Run the orq quickstart
@@ -73,11 +73,13 @@ Run the orq quickstart
 # Skills (writes to ~/.agents/skills/, which Codex scans by default)
 npx skills add orq-ai/assistant-plugins --agent codex -g -y
 
-# orq.ai MCP server (writes [mcp_servers.orq-workspace] to ~/.codex/config.toml)
+# orq.ai MCP server with a key (writes [mcp_servers.orq-workspace] to ~/.codex/config.toml; needs ORQ_API_KEY)
 codex mcp add orq-workspace \
   --url https://my.orq.ai/v2/mcp \
   --bearer-token-env-var ORQ_API_KEY
 ```
+
+Without a key: `orq connect codex mcp` (from the [orq CLI](https://github.com/orq-ai/orq-cli)), then `codex mcp login orq-workspace`.
 
 Restart Codex. Verify with `/mcp` (lists `orq-workspace`) or the prompt *"List my orq.ai agents"*.
 
@@ -204,7 +206,7 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 | **orq-shared** | Reference bundle the other skills read — the verified `orq` CLI trace query contract, the run-key preflight, the Studio route table, and the prompting, tool-description and config-context rubrics; not invoked on its own | [SKILL.md](skills/orq-shared/SKILL.md) |
 | **orq-cli** | Drive the `orq` command-line interface — install check, auth, workspace selection, `orq doctor` troubleshooting, and read/write commands with JSON output and JMESPath queries | [SKILL.md](skills/orq-cli/SKILL.md) |
 | **orq-build-benchmark** | Turn a team's own work into a custom orq benchmark — interview the user, stage real task instances, build an orq dataset and evaluators, and run candidate models with evaluatorq, graded against known answers | [SKILL.md](skills/orq-build-benchmark/SKILL.md) |
-| **orq-quickstart** | Onboarding in any coding agent — API key, MCP registration for your harness, a verified workspace read, a snapshot, and a first task | [SKILL.md](skills/orq-quickstart/SKILL.md) |
+| **orq-quickstart** | Onboarding in any coding agent: the orq CLI's `orq connect` for MCP with no API key (a key only for CI and unsupported agents), a verified workspace read, a snapshot, and a first task | [SKILL.md](skills/orq-quickstart/SKILL.md) |
 | **orq-trace-format** | Show traces and spans as clickable Studio links instead of raw trace ids — URL shape, workspace key and host, and the "opens empty" fix | [SKILL.md](skills/orq-trace-format/SKILL.md) |
 | **orq-link** | Give the Studio link to an agent, dataset, experiment, evaluator or other workspace entity, built from the id the CLI lists | [SKILL.md](skills/orq-link/SKILL.md) |
 | **orq-provider-credentials** | Connect provider credentials: the Studio page for main provider keys, and validated custom models for Azure, Bedrock, Vertex and OpenAI-compatible endpoints, with no secret in chat | [SKILL.md](skills/orq-provider-credentials/SKILL.md) |
@@ -262,7 +264,7 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 ## Data & privacy
 
 - **Skills and commands** run locally in your agent. They send nothing on their own.
-- **MCP server (`orq-workspace`)** talks to `https://my.orq.ai/v2/mcp`. The Claude plugin signs in with your orq.ai account over OAuth; other agents (Codex, Cursor and the rest) send your `ORQ_API_KEY` as a bearer token. Tool calls you make (agents, deployments, datasets, experiments, traces) go to your orq.ai workspace.
+- **MCP server (`orq-workspace`)** talks to `https://my.orq.ai/v2/mcp`. The Claude plugin and agents wired with `orq connect` sign in with your orq.ai account over OAuth; agents set up with a key send your `ORQ_API_KEY` as a bearer token. Tool calls you make (agents, deployments, datasets, experiments, traces) go to your orq.ai workspace.
 - **`orq-trace`** (separate plugin, opt-in) sends session, tool-call and LLM-response spans to orq.ai over OTLP, with secrets redacted. See [plugins/trace-hooks/README.md](plugins/trace-hooks/README.md#privacy--content-control) to strip content entirely or disable it per session.
 
 Privacy policy: <https://orq.ai/legal/privacy> · Terms: <https://orq.ai/legal/terms-of-service>

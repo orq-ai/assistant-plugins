@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.11.0] - 2026-12-21
+
+### Changed
+
+- `orq-quickstart`: the default setup is now the orq CLI with no API key. The skill checks for the orq.ai MCP tools itself instead of asking whether the user is set up. Without them, it looks for an orq.ai server already in the agent's MCP list (plugin servers included) and only asks for the sign-in when there is one. Otherwise it installs the CLI if it is missing, runs `orq connect <agent> mcp`, and ends the turn: the user restarts the agent, signs in to `orq-workspace` in the browser and runs the quickstart again. It adds `skills` only when the orq skills are missing, because every install route already ships them. It leaves `gateway` and `capture` out unless the user asks, because they act on the coding agent itself. pi, which has no MCP, goes to `orq-cli`. When the assistant cannot run commands, or a sandbox blocks the install, the user runs them in a terminal or with the `!` prefix; with no terminal at all, the user adds the MCP server as an OAuth connector. The Claude plugin and the API key (for CI and agents `orq connect` does not support) remain as their own routes. The CLI's own login is mentioned as optional, for users who want to run `orq` commands.
+- `orq-cli`: `coding-agents.md` names the session-capture capability `capture` (formerly `otel`, which still works) in its `orq connect` examples and says `orq connect` mints a key only for `gateway` and `capture`.
+- README and MANUAL_INSTALL: the prerequisites, the quickstart description, the Codex section (a keyless `orq connect codex mcp` line) and the data note say that `orq connect` wires MCP with a sign-in and no key; an API key is for CI and unsupported agents.
+
+### Fixed
+
+- `tests/skills.md`: the `orq-quickstart` "already connected" scenario checks the `prompt` read the skill does, not an `agent` read.
+
 ## [6.10.0] - 2026-12-17
 
 ### Added
