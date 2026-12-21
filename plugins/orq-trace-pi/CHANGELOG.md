@@ -2,7 +2,7 @@
 
 All notable changes to the `orq-trace-pi` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.1.0] - 2026-12-18
 
 ### Added
 - Session layer: records each Pi session in the repository's open-sessions file, sends start and end facts, and sets `x-session-id` on calls to the orq router so they group into one thread.

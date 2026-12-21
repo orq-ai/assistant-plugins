@@ -2,7 +2,16 @@
 
 Pi extension that records each Pi session as an orq coding thread. It sends start and end facts, one session span, one model span per model call, one tool span per tool call, and git commit, push and pull request links. It also sets a session id header on Pi's calls to the orq router so those calls group into the same thread.
 
-The extension is plain ESM with no dependencies, so the directory loads without `node_modules`. Load it with `pi -e <path to this directory>`.
+The extension is plain ESM with no dependencies, so the directory loads without `node_modules`. It needs Pi 0.80.4 or later, the release that added the `before_provider_headers` and `agent_settled` events; on an older Pi the router calls are not grouped and no spans are sent.
+
+## Install
+
+| How | What it does |
+| --- | --- |
+| `orq launch pi` | Loads the copy embedded in the orq CLI for that run only, with the endpoint of the active profile. `--capture off` turns it off. |
+| `orq connect pi capture` | Installs it for every `pi` run with `pi install`, and writes the endpoint to `orq/orq-trace-pi.json` under Pi's agent directory. `orq disconnect pi capture` removes both. |
+| `pi install git:github.com/orq-ai/assistant-plugins` | The same install by hand. The repository's root `package.json` is the Pi package manifest and loads only this extension. |
+| `pi -e <path to this directory>` | Loads it from a checkout for one run, for development. |
 
 ## Behavior
 
@@ -26,12 +35,14 @@ The header is set even when capture is off or no API key is present: it carries 
 | Setting | Source |
 | --- | --- |
 | API key | `ORQ_API_KEY` |
-| OTLP endpoint | `ORQ_OTLP_ENDPOINT`, else `endpoint` in `orq/orq-trace-pi.json` under Pi's agent directory (written by `orq connect pi`), else derived from `ORQ_BASE_URL` |
+| OTLP endpoint | `ORQ_OTLP_ENDPOINT`, else `endpoint` in `orq/orq-trace-pi.json` under Pi's agent directory (written by `orq connect pi capture`), else derived from `ORQ_BASE_URL` |
 | State directory | `ORQ_PI_STATE_DIR`, else `$XDG_STATE_HOME/orq/pi` |
 | Disable | `ORQ_TRACE_DISABLED=1` |
 | Facts only, no spans | `ORQ_TRACE_MODE=facts` |
 
-Without an API key the extension sends nothing.
+Without an API key the extension sends nothing. On the first call to the `orq` provider it says so once, through Pi's notifications, because the header still groups the router calls and the session would otherwise look captured.
+
+Sending never holds Pi: the handlers only collect, and a background worker posts in order. When Pi quits, the extension waits up to 1.5 seconds; what is still unsent goes to a queue in the state directory and is delivered by the next session's first send.
 
 ## Development
 
