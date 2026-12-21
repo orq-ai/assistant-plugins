@@ -147,6 +147,9 @@ export function setup(pi) {
     const cwd = ctx.cwd || process.cwd();
     const gitDir = getGitDirectory(cwd);
     const state = (await loadSessionState(sessionId).catch(() => null)) ?? {};
+    // Pi ends a session before it starts the next one. If a start ever arrives
+    // without that end, what the open session collected is sent, not dropped.
+    if (open) await safely("building the session spans", () => flush(open));
     open = { sessionId, cwd, gitDir, state, context: [], pending: [], tools: new Map(), model: ctx.model?.id };
     if (gitDir) {
       await safely("registering the open session", () => addActiveThread(gitDir, sessionId));

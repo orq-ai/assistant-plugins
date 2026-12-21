@@ -557,6 +557,25 @@ await test("a shutdown Pi survives is not held by a stuck ingest and queues noth
   assert.equal(queuedFiles().length, before);
 });
 
+await test("a session start with no shutdown before it still sends what the open session collected", async () => {
+  const repo = makeRepo();
+  const { pi, emit } = fakePi();
+  setup(pi);
+  await emit("session_start", { reason: "startup" }, fakeCtx(repo, "ses_unclosed"));
+  await modelCall(
+    emit,
+    fakeCtx(repo, "ses_unclosed"),
+    [{ role: "user", content: "hi" }],
+    assistantMessage([{ type: "text", text: "hello" }], { responseId: "resp_unclosed" }),
+  );
+  await emit("session_start", { reason: "new" }, fakeCtx(repo, "ses_next"));
+
+  const ofUnclosed = () => spans().filter((span) => attrValue(span, "orq.thread_id") === "ses_unclosed");
+  await until(() => ofUnclosed().length === 2);
+  assert.deepEqual(ofUnclosed().map((span) => span.name).sort(), ["chat anthropic/claude-haiku-4-5", "orq.pi.session"]);
+  await emit("session_shutdown", { reason: "quit" }, fakeCtx(repo, "ses_next"));
+});
+
 // One session against the sink, with the variables and the connect file the
 // caller set up. Returns where each post went and which key it carried.
 async function sessionPosts(repo, sessionId) {
