@@ -163,9 +163,14 @@ async function until(condition) {
 
 let passed = 0;
 let failed = 0;
+// The extension keeps one outbox per process. Each test starts with a fresh
+// one, as a new Pi process would.
+const OUTBOX_KEY = Symbol.for("orq-trace-pi.outbox");
+
 async function test(name, fn) {
   captured = [];
   hang = false;
+  delete globalThis[OUTBOX_KEY];
   try {
     await fn();
     console.log(`PASS: ${name}`);
@@ -393,6 +398,12 @@ await test("a secret in context, thinking, tool arguments or tool results is nev
   await emit("session_shutdown", { reason: "quit" }, ctx);
 
   assert.equal(spans().filter((span) => span.name === "execute_tool bash").length, 1);
+  // The context and the thinking travel on the model span, so it has to be
+  // there for the check below to cover them.
+  const chat = spans().filter((span) => span.name.startsWith("chat "));
+  assert.equal(chat.length, 1);
+  assert.match(attrValue(chat[0], "gen_ai.input.messages"), /REDACTED/);
+  assert.match(attrValue(chat[0], "gen_ai.output.messages"), /REDACTED/);
   assert.equal(JSON.stringify(captured).includes(SECRET), false);
 });
 
@@ -530,7 +541,9 @@ await test("a stuck ingest holds no handler, and the unsent data is queued then 
   assert.ok(shutdownMs < 3000, `shutdown was held for ${shutdownMs} ms`);
   assert.equal(queuedFiles().length, 3);
 
+  // The next session runs in a new Pi process, so it has its own outbox.
   hang = false;
+  delete globalThis[OUTBOX_KEY];
   const next = fakePi();
   setup(next.pi);
   const nextCtx = fakeCtx(repo, "ses_after");
@@ -555,6 +568,34 @@ await test("a shutdown Pi survives is not held by a stuck ingest and queues noth
 
   assert.ok(shutdownMs < 500, `shutdown was held for ${shutdownMs} ms`);
   assert.equal(queuedFiles().length, before);
+});
+
+await test("a quit queues what an earlier session of the same process left unsent", async () => {
+  const repo = makeRepo();
+  hang = true;
+  const before = queuedFiles().length;
+
+  // Pi sets the extension up again for the session that follows a /new.
+  const first = fakePi();
+  setup(first.pi);
+  const firstCtx = fakeCtx(repo, "ses_before_new");
+  await first.emit("session_start", { reason: "startup" }, firstCtx);
+  await first.emit("session_shutdown", { reason: "new" }, firstCtx);
+  assert.equal(queuedFiles().length, before);
+
+  const second = fakePi();
+  setup(second.pi);
+  const secondCtx = fakeCtx(repo, "ses_after_new");
+  await second.emit("session_start", { reason: "new" }, secondCtx);
+  await second.emit("session_shutdown", { reason: "quit" }, secondCtx);
+
+  // Start and end of the first session, start and end of the second.
+  assert.equal(queuedFiles().length, before + 4);
+  const queued = fs
+    .readdirSync(path.join(stateDir, "orq_queue"))
+    .map((name) => fs.readFileSync(path.join(stateDir, "orq_queue", name), "utf8"))
+    .join("\n");
+  assert.ok(queued.includes("ses_before_new"), "the first session's records were not queued");
 });
 
 await test("a session start with no shutdown before it still sends what the open session collected", async () => {

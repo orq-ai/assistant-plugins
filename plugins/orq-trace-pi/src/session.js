@@ -77,6 +77,16 @@ function createOutbox() {
   return { add, settle };
 }
 
+// Pi calls setup() again for every new, resumed or forked session, and may load
+// this module again to do it. One outbox per process, so the quit that ends the
+// process settles what every earlier session of it still has unsent.
+const OUTBOX_KEY = Symbol.for("orq-trace-pi.outbox");
+
+function processOutbox() {
+  globalThis[OUTBOX_KEY] ??= createOutbox();
+  return globalThis[OUTBOX_KEY];
+}
+
 function sessionIdOf(ctx) {
   const sessionId = ctx?.sessionManager?.getSessionId?.();
   return typeof sessionId === "string" && sessionId !== "" ? sessionId : null;
@@ -139,7 +149,7 @@ export function setup(pi) {
   pruneStaleFiles().catch(() => {});
 
   let open = null;
-  const outbox = createOutbox();
+  const outbox = processOutbox();
 
   async function onStart(event, ctx) {
     const sessionId = sessionIdOf(ctx);

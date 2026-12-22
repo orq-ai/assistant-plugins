@@ -2,6 +2,11 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
+## [0.8.2] - 2026-12-22
+
+### Changed
+- `buildBatchPayload` and `buildLogsPayload` are exported from `otlp.js`, the shared transport file. No behaviour change.
+
 ## [0.8.1] - 2026-12-18
 
 ### Changed

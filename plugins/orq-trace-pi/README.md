@@ -43,7 +43,7 @@ A session started from a shell without `ORQ_API_KEY` is captured when `orq conne
 
 Without an API key from any of these sources the extension sends nothing. On the first call to the `orq` provider it says so once, through Pi's notifications, because the header still groups the router calls and the session would otherwise look captured.
 
-Sending never holds Pi: the handlers only collect, and a background worker posts in order. When Pi quits, the extension waits up to 1.5 seconds; what is still unsent goes to a queue in the state directory and is delivered by the next session's first send.
+Sending never holds Pi: the handlers only collect, and a background worker posts in order. When Pi quits, the extension waits up to 1.5 seconds; what is still unsent goes to a queue in the state directory and is delivered by the first send of the next session, if that session starts within an hour. Queued data older than an hour is discarded, as in the other capture plugins.
 
 ## Development
 
