@@ -13,7 +13,7 @@
 """Step 9a — rewrite the judge prompt through the single, verdict-space-aware
 meta prompt (propose only, no creation).
 
-RES-978 Part 2 (Workstream B). One meta prompt (`prompts/meta_prompt.md`)
+Workstream B. One meta prompt (`prompts/meta_prompt.md`)
 handles all three judge output types by parameterizing its verdict-space
 section; it replaces PO2's boolean-only split (`prompts/po2.md` stays on disk
 but is no longer routed to). The rewrite reads:

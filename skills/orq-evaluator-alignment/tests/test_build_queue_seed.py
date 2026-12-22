@@ -1,4 +1,4 @@
-"""build_queue surfaces cross-model disagreers as confusers (RES-980 §11.3 opt 4).
+"""build_queue surfaces cross-model disagreers as confusers.
 
 When the primary judge is flat (instability 0 everywhere) the normal confuser
 queue is empty, but datapoints in cross_model.json's `disagreeing_indices` must

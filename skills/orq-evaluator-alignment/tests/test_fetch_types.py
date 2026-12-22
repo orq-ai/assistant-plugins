@@ -1,4 +1,4 @@
-"""Tests for the §5.2 type-gate + capture helpers (RES-978).
+"""Tests for the §5.2 type-gate + capture helpers.
 
 Pins the three pure pieces the multi-type fetch needs, against the *live* record
 shapes confirmed from real evaluators (§8.1):

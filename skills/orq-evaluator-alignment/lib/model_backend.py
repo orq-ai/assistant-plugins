@@ -68,7 +68,7 @@ from typing import Any, Protocol
 
 # Re-exported rather than reimplemented: this module used to carry its own copy of
 # the win32 TLS policy, which drifted out of sync with `orq_client`'s and shipped a
-# second, independently-broken `verify=False` (RES-1387). One function, one place
+# second, independently-broken `verify=False`. One function, one place
 # it can go stale.
 from lib.orq_client import tls_verify as _tls_verify
 

@@ -1,4 +1,4 @@
-"""Tests for the per-type scoring UI's pure bits (RES-978 Part 2, §2.1).
+"""Tests for the per-type scoring UI's pure bits.
 
 Workstream A extracts the type-native logic out of the HTTP server so it is unit-
 testable without a live browser:

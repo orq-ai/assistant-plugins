@@ -232,6 +232,36 @@ def test_conversation_gaps_read_text_and_json_parts():
                                    ("assistant", [{"type": "text", "text": "  "}]))) == "no_output"
 
 
+def test_conversation_gaps_read_responses_items():
+    def conv(*items):
+        return {"trace_id": "t", "span_id": "s", "items": list(items)}
+
+    def msg(role, *parts):
+        return {"type": "message", "role": role, "content": [{"type": t, "text": x} for t, x in parts]}
+
+    call = {"type": "function_call", "name": "lookup", "arguments": "{}"}
+    ok = conv(msg("user", ("input_text", "hi")), call, msg("assistant", ("output_text", "hello")))
+    assert h.conversation_gap(ok) is None
+    assert h.conversation_text(ok) == "hi\nhello"
+    assert h.conversation_gap(conv(msg("system", ("input_text", "x")), msg("assistant", ("output_text", "y")))) == "no_input"
+    assert h.conversation_gap(conv(msg("user", ("input_text", "hi")), call)) == "no_output"
+    assert h.conversation_gap(conv({"type": "message", "role": "user", "content": "plain"},
+                                   msg("assistant", ("output_text", "y")))) is None
+    assert h.conversation_messages({"items": []}) == [] and h.conversation_messages({"error": "x"}) is None
+
+
+def test_responses_items_conversation_is_read_not_unobservable(run):
+    tid = next(iter(h.content_traces(run).values()))[0]
+    items = {"trace_id": tid, "span_id": "s1", "items": [
+        {"type": "message", "role": "user", "content": [{"type": "input_text", "text": "synthetic question"}]},
+        {"type": "message", "role": "assistant", "content": [{"type": "output_text", "text": "synthetic answer"}]},
+    ]}
+    (run / "conversation" / f"{tid}.json").write_text(json.dumps(items))
+    assert h.cmd_pii(run)["pii_calls"] == 9
+    card = h.cmd_score(run)
+    assert all(tid not in u.get("reason", "") for u in card["unobservable"] if u["check"] == "content")
+
+
 def test_pii_bodies_skip_empty_conversations(run):
     out = h.cmd_pii(run)
     assert out["pii_calls"] == len(out["bodies"]) == 9

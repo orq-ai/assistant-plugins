@@ -57,7 +57,7 @@ Evaluator Build Progress:
 - `orq-recommend-evaluators` — decide which evaluators an agent should have before building one
 - `orq-generate-synthetic-dataset` — generate test data for evaluator validation
 - `orq-improve-agent` — iterate on prompts based on evaluator results
-- `orq-evaluator-alignment` — measure cross-model stability and judge-human agreement for an evaluator you already created (step 16)
+- `orq-evaluator-alignment` — measure cross-model stability and judge-human agreement for an evaluator you already created (Phase 6)
 - `orq-build-agent` — create agents that evaluators assess
 - **orq-cli** — the same platform operations from a shell, for anything that must run again without an agent present (CI, cron, scripts, bulk): auth via `ORQ_API_KEY`, `-o json` output. See its "MCP tools or the CLI?" table before choosing.
 
@@ -76,8 +76,8 @@ Evaluator Build Progress:
 - Need to identify failure modes first? → `orq-analyze-traces`
 - Need to optimize a prompt? → `orq-improve-agent`
 - Need to generate test data? → `orq-generate-synthetic-dataset`
-- Need the judge to live in code rather than on the platform, or to score with a **panel** of judges? → `evaluatorq`. Its `llm_jury()` defines a judge (or a 3–5 model jury with agreement stats) in the evaluation script itself — no evaluator entity, no ID. Use this skill when the judge must be a reusable platform entity that guardrails, experiments and the UI can reference; use `evaluatorq` when it only has to score one evaluation run.
-- Already have a platform evaluator and want to call it from a Python scorer? → `evaluatorq`, `orq.evals.invoke_async(id=...)` inside the scorer.
+- Need the judge to live in code rather than on the platform, or to score with a **panel** of judges? → `evaluatorq`. Its `llm_jury()` defines a judge (or a 3–5 model jury with agreement stats) in the evaluation script itself — no evaluator entity, no ID. Use this skill when the judge must be a reusable platform entity that guardrails, experiments and the UI can reference; use `evaluatorq` when it only has to score one evaluation run. <!-- requires: evaluatorq -->
+- Already have a platform evaluator and want to call it from a Python scorer? → `evaluatorq`, `orq.evals.invoke_async(id=...)` inside the scorer. <!-- requires: evaluatorq -->
 - Judge already built but disagreeing with humans? → `orq-evaluator-alignment`
 
 ## orq.ai Documentation
@@ -278,12 +278,14 @@ Your JSON Evaluation:
    - See: https://docs.orq.ai/docs/administer/annotation-queue
    <!-- /requires -->
 
+   <!-- requires: annotations -->
    **Using orq.ai Human Review:**
    - Attach human review directly to individual spans in traces
    - Reviewers see full trace context (not just input/output summaries)
    - Create the Human Review definition inside the project, not at workspace level: a definition without a project shows as Legacy in the UI. The short version is `POST /v2/human-evals` with `project_id` in the body, and `PATCH /v2/human-evals/<id>` with the full definition plus `project_id` to fix a Legacy one.
      The full commands are in the [`orq-cli` command map](../orq-cli/resources/command-map.md), "Annotation definitions"; if `orq-cli` is not installed, say so. <!-- requires: orq-cli -->
    - See: https://docs.orq.ai/docs/evaluators/human-review
+   <!-- /requires -->
 
    **Labeling guidelines for reviewers:**
    - Provide the exact Pass/Fail definition from the evaluator criterion
@@ -301,13 +303,32 @@ Your JSON Evaluation:
    - Critical: NEVER include dev/test examples as few-shot examples in the prompt.
 
 10. **Refinement loop** (repeat until the target metric holds on the dev set).
-    Use `POST /v3/evaluators/{id}/invoke` (`resources/api-reference.md`) for rapid single-item checks during iteration, or run a full experiment for batch evaluation.
-    a. Run the evaluator over all dev examples
+    Use `POST /v3/evaluators/{id}/invoke` (`resources/api-reference.md`) for rapid single-item checks during iteration.
+    Run a full experiment for batch evaluation instead of the loop below. <!-- requires: experiments -->
+    a. Run the evaluator over all dev examples (batch loop below)
     b. Compare each judgment to human ground truth
     c. Compute the metric for the output type (below)
     d. Inspect disagreements
     e. Refine the prompt: clarify criteria, swap few-shot examples, add decision rules
     f. Re-run and measure again
+
+    **Batch validation without experiments.** Loop over the labelled rows and call `POST /v3/evaluators/{id}/invoke` once per row. Pass every context field the judge prompt reads, or the variable renders empty and the judge scores a prompt with a hole in it: `input.user_query` always, plus `input.system_instructions`, `input.retrievals` and `input.expected_output` when the row has them, and `output.response` always, plus `output.tools_called` when the row has it (the body shape is in `resources/api-reference.md`, "Programmatic Invoke"). Each row of `labels.jsonl` is `{"id": …, "label": …, "context": {"input": {…}, "output": {…}}}`:
+
+    ```bash
+    set -o pipefail
+    BASE="${ORQ_API_BASE_URL:-https://api.orq.ai}"
+    EVAL_ID="<evaluator-id>"        # id@version pins a published version
+    : > results.jsonl
+    while IFS= read -r row; do
+      resp=$(jq -c '{context: .context}' <<<"$row" | curl --fail-with-body -sS -X POST \
+        "$BASE/v3/evaluators/$EVAL_ID/invoke" \
+        -H "Authorization: Bearer $ORQ_API_KEY" -H "Content-Type: application/json" -d @-) \
+        || { echo "invoke failed: $(jq -r .id <<<"$row")" >&2; continue; }
+      jq -c --argjson r "$resp" '{id, label, verdict: $r.value}' <<<"$row" >> results.jsonl
+    done < labels.jsonl
+    ```
+
+    A failed call is skipped and reported, never scored as a Fail. Compute the step-10 metric from `results.jsonl` against `label`, and read the disagreements row by row. Stay inside the API rate limit: add a short `sleep` between calls on large sets.
 
     **The target metric depends on the output type. TPR/TNR is a 2x2 measure and is undefined for 3+ labels — do not report it for a categorical evaluator.**
 
@@ -384,8 +405,8 @@ Your JSON Evaluation:
     - Use the current template variables (canonical list: `resources/judge-prompt-template.md` §6)
     - For **categorical** evaluators, do NOT use `create_llm_eval` — it cannot supply `categorical_labels`, which the API requires at creation. Use the `POST /v2/evaluators` body in `resources/api-reference.md`.
 
-14. **Create the evaluator** on orq.ai:
-    - Link to relevant dataset and experiment
+14. **Create the evaluator** on orq.ai with the tool chosen in step 13, and record its ID.
+    - Link it to the relevant dataset and experiment. <!-- requires: experiments -->
 
 15. **Document the evaluator**:
     - Criterion name and description
@@ -396,15 +417,16 @@ Your JSON Evaluation:
     - Known limitations or edge cases
 
 <!-- requires: orq-evaluator-alignment -->
-16. **Recommend evaluator alignment** (LLM-as-Judge only):
-    After creating an LLM evaluator, suggest running `orq-evaluator-alignment` to measure cross-model stability and judge-human agreement on production traces. This validates the evaluator beyond the held-out test set and catches drift over time. Not applicable to Python/code-based evaluators.
+**Recommend evaluator alignment** (LLM-as-Judge only): after creating an LLM evaluator, suggest running `orq-evaluator-alignment` to measure cross-model stability and judge-human agreement on production traces. This validates the evaluator beyond the held-out test set and catches drift over time. Not applicable to Python/code-based evaluators.
 <!-- /requires -->
+
 
 ### Phase 7: Ongoing Maintenance
 
-17. **Set up maintenance cadence**:
+16. **Set up maintenance cadence**:
     - Re-run validation after significant pipeline changes
-    - Continue labeling new traces from production via orq.ai Annotation Queues
+    - Continue labeling new traces from production
+    - Use orq.ai Annotation Queues for that labeling. <!-- requires: annotations -->
     - Recompute TPR/TNR regularly; check whether confidence intervals remain tight
     - When new failure modes emerge, create new evaluators (do not expand existing ones)
 

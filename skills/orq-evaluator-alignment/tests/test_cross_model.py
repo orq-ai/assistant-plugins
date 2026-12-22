@@ -1,4 +1,4 @@
-"""Unit tests for lib.cross_model — per-datapoint cross-model disagreement (RES-980 §11.3 opt 4).
+"""Unit tests for lib.cross_model — per-datapoint cross-model disagreement.
 
 When a single judge is unanimous everywhere (flat instability), a second model's
 different verdicts surface the grey zones the first hides. Disagreement is

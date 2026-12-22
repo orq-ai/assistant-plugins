@@ -1,4 +1,4 @@
-"""Unit tests for the win32 TLS-verification policy (RES-1387).
+"""Unit tests for the win32 TLS-verification policy.
 
 `lib.orq_client.tls_verify()` and `lib.model_backend._tls_verify()` (a
 re-export of the same function, see model_backend.py) must never go back to
@@ -49,7 +49,7 @@ def test_tls_verify_true_off_windows(monkeypatch: pytest.MonkeyPatch):
 
 @needs_truststore
 def test_tls_verify_sslcontext_on_windows(monkeypatch: pytest.MonkeyPatch):
-    # Pins the regression: RES-1387 was `sys.platform != 'win32'`, i.e. `False`
+    # Pins the regression: the original check was `sys.platform != 'win32'`, i.e. `False`
     # on Windows. A real verifying SSLContext is the assertion that fails if
     # anything falsy comes back.
     monkeypatch.setattr(sys, 'platform', 'win32')
@@ -61,7 +61,7 @@ def test_tls_verify_sslcontext_on_windows(monkeypatch: pytest.MonkeyPatch):
 
 
 def test_model_backend_tls_verify_is_the_same_function():
-    # RES-1387 follow-up: model_backend used to carry its own independently
+    # Follow-up: model_backend used to carry its own independently
     # broken copy of this policy. Pin that it is now a re-export, not a
     # second implementation that can drift out of sync again.
     assert model_backend._tls_verify is orq_client.tls_verify

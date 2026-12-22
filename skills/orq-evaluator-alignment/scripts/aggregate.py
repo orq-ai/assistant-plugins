@@ -13,7 +13,7 @@
 
 Reads `recommendations.json` (per-datapoint, type-aware — each carries its typed
 disagreement: boolean flip / categorical confusion-pair / numeric signed-error,
-plus the human's reason) and writes two artifacts (RES-978 Part 2 §2.2):
+plus the human's reason) and writes two artifacts:
 
   - `aggregated.md`   — one actionable, human-readable summary: the changes to
     make (grouped disagreements, with the type-native disagreement detail and

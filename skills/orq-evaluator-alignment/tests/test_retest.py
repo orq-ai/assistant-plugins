@@ -1,4 +1,4 @@
-"""Unit tests for retest.py's label-source adapter (RES-980).
+"""Unit tests for retest.py's label-source adapter.
 
 The grey-zone flow makes grey_zone_policy.json the default source of human labels;
 annotations.json stays as the (interactive) UI-fallback source. These pin that

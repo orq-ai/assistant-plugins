@@ -1,4 +1,4 @@
-"""Unit tests for lib.instability — the pure per-row instability formulas (RES-978 §4).
+"""Unit tests for lib.instability — the pure per-row instability formulas.
 
 These are the ticket's worked examples turned into tests, plus the §9 edges. The
 module is pure stdlib (no evaluatorq/orq import), so it is safe to import directly
@@ -18,7 +18,7 @@ import pytest  # noqa: E402
 from lib import instability  # noqa: E402
 
 
-# --- boolean: 2·minority/N (RES-978 redefinition, §2) ---
+# --- boolean: 2·minority/N ---
 
 
 def test_boolean_7t_3f_is_0_6():
