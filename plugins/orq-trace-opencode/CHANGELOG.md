@@ -5,6 +5,7 @@ All notable changes to the `orq-trace-opencode` plugin are documented here. Foll
 ## [Unreleased]
 
 ### Added
+- A `chat <model>` span per model step of a session that does not go through the orq router (for example `claude-agent` or ChatGPT sign-ins), built from OpenCode's session step events: the step's prompts and tool results as input, its reasoning, text and tool calls as output, token usage, finish reason and an error status for a failed step. Subagent steps go to their own line in the root session's thread, typed prompts on the main line count as turns, a compaction starts a new segment, and message numbers are kept across processes. Steps sent to the orq router get no chat span.
 - Model calls bound for the orq router carry `x-orq-coding-request-kind` and, from a subagent, `x-orq-coding-root-session-id`, so orq names title, compaction and generate calls exactly and keeps a session tree in one thread. Calls to other providers get no orq headers.
 - An `orq.opencode.session` root span, sent again after each execution and at the end, with the same `metadata.*` keys as `orq.codex.session` (no permission mode). Subagent tool calls count toward the root.
 - An `execute_tool <name>` span per tool call under the root session, with an error status when the tool fails and `gen_ai.agent.id` when a subagent ran it.
