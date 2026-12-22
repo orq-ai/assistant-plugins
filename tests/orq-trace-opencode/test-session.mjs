@@ -152,13 +152,19 @@ await test("session.created registers an opencode entry and sends one start fact
   await cleanup();
 });
 
-await test("a child session gets its own entry", async () => {
+await test("a child session gets no entry or start fact of its own", async () => {
   const repo = makeRepo();
   const { ctx } = fakeContext(repo, [created("ses_a"), created("ses_b", { parentID: "ses_a" })]);
   const cleanup = await plugin.setup(ctx);
-  await until(() => logRecords().length >= 2);
+  await until(() => logRecords().length >= 1);
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
-  assert.deepEqual(Object.keys(openThreads(repo)).sort(), ["ses_a", "ses_b"]);
+  assert.deepEqual(Object.keys(openThreads(repo)), ["ses_a"]);
+  const starts = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "start");
+  assert.deepEqual(
+    starts.map((record) => attrValue(record, "gen_ai.conversation.id")),
+    ["ses_a"],
+  );
   await cleanup();
 });
 
@@ -200,6 +206,8 @@ await test("execute.after for git push sends a push link", async () => {
     result: { output: "", metadata: { exit: 1 } },
   });
 
+  await until(() => logRecords().some((record) => attrValue(record, "orq.link.kind")));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   const links = logRecords().filter((record) => attrValue(record, "orq.link.kind"));
   assert.equal(links.length, 1);
   assert.equal(attrValue(links[0], "orq.link.kind"), "push");
@@ -224,9 +232,13 @@ await test("session.deleted removes the entry and sends an end fact", async () =
   assert.equal(ends.length, 1);
 });
 
-await test("cleanup removes every open entry and sends one end fact each", async () => {
+await test("cleanup removes every open entry and sends one end fact per root session", async () => {
   const repo = makeRepo();
-  const { ctx } = fakeContext(repo, [created("ses_a"), created("ses_b", { parentID: "ses_a" })]);
+  const { ctx } = fakeContext(repo, [
+    created("ses_a"),
+    created("ses_b", { parentID: "ses_a" }),
+    created("ses_c"),
+  ]);
   const cleanup = await plugin.setup(ctx);
   await until(() => logRecords().length >= 2);
   captured = [];
@@ -236,7 +248,7 @@ await test("cleanup removes every open entry and sends one end fact each", async
   const ends = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "end");
   assert.deepEqual(
     ends.map((record) => attrValue(record, "gen_ai.conversation.id")).sort(),
-    ["ses_a", "ses_b"],
+    ["ses_a", "ses_c"],
   );
 });
 
