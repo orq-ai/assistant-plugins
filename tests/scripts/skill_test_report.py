@@ -3,7 +3,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-"""Merge a factual run and an eval run into one per-skill report (RES-1076).
+"""Merge a factual run and an eval run into one per-skill report.
 
 Deterministic: reads the two JSON outputs, sorts every finding into one bucket per
 skill, and points at the SKILL.md line that names the failing target where one

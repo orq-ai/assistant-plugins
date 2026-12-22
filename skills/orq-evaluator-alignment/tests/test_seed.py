@@ -1,4 +1,4 @@
-"""Unit tests for lib.seed — the pure orq-datapoint ↔ trace-row mapping (RES-980 §11.4).
+"""Unit tests for lib.seed — the pure orq-datapoint ↔ trace-row mapping.
 
 Data seeding pulls rows from an orq dataset (or conductor-generated synthetic
 datapoints) into the alignment pipeline. orq datapoints are

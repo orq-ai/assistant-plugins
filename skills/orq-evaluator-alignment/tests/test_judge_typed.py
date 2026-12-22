@@ -1,4 +1,4 @@
-"""Tests for the §5.3 type-aware judge wiring (RES-978): response format per type,
+"""Tests for the §5.3 type-aware judge wiring: response format per type,
 the wrong_output_type -> abstained mapping, and the off-contract tally.
 
 The routing tests drive build_judge_fn with a monkeypatched execute_response

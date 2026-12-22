@@ -184,7 +184,7 @@ await test("PostToolUse sends a ticket link for a Linear MCP tool", async () => 
       hook_event_name: "PostToolUse",
       tool_name: "mcp__linear__get_issue",
       tool_use_id: "call-2",
-      tool_input: { id: "BOPS-1563" },
+      tool_input: { id: "ENG-123" },
       tool_response: {},
     },
     { codexHome },
@@ -194,7 +194,7 @@ await test("PostToolUse sends a ticket link for a Linear MCP tool", async () => 
   const links = logRecords().filter((record) => attrValue(record, "event.name") === "orq.conversation.link");
   assert.equal(links.length, 1);
   assert.equal(attrValue(links[0], "orq.link.kind"), "ticket");
-  assert.equal(attrValue(links[0], "orq.link.ref"), "BOPS-1563");
+  assert.equal(attrValue(links[0], "orq.link.ref"), "ENG-123");
 });
 
 await test("SessionEnd removes the open session and queues the end fact when the sink hangs", async () => {

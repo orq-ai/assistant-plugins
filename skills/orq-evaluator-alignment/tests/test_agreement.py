@@ -1,4 +1,4 @@
-"""Unit tests for lib.agreement — pure human-vs-judge agreement metrics (RES-978 §2.5).
+"""Unit tests for lib.agreement — pure human-vs-judge agreement metrics.
 
 The retest's honesty signal (b): does the *new* evaluator's verdict match the
 human label on the same confuser? Boolean → TPR/TNR (+ accuracy); categorical →

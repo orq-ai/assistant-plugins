@@ -1,4 +1,4 @@
-"""Unit tests for lib.grey_zone — the pure grey-zone assessment helpers (RES-980).
+"""Unit tests for lib.grey_zone — the pure grey-zone assessment helpers.
 
 Covers the three pure pieces the conductor stage leans on:
 - `assemble_payload`   — queue.json → compact confuser payload for the conductor's

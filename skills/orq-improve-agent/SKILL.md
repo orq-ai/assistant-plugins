@@ -226,7 +226,7 @@ Present the analysis, ask which suggestions to apply, then rewrite:
 
 #### Read-modify-write every nested object you touch, whole
 
-**The full rule, the `model` hazard, and the `settings.tools[]` read-vs-write schema translation: [`trace-queries.md` §7](../orq-shared/resources/trace-queries.md#7-write-path--orq-agents-update).** In short: retrieve the object, change one key, send it back whole — and never drop `tools[]` to dodge a `ZodError` 400, which is the silent tool deletion the guardrail exists to prevent.
+**The full rule, the `model` hazard, and the `settings.tools[]` read-vs-write schema translation: [`trace-queries.md` §9](../orq-shared/resources/trace-queries.md#9-write-path--orq-agents-update).** In short: retrieve the object, change one key, send it back whole — and never drop `tools[]` to dodge a `ZodError` 400, which is the silent tool deletion the guardrail exists to prevent.
 
 ```bash
 # 1. read

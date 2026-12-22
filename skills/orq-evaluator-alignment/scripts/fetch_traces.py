@@ -972,7 +972,7 @@ def main(
         logger.info(line)
 
     # Fetch the registry once so the trace-observed model (a display alias) is
-    # normalised to its routable refId before pinning — else it 403s (RES-978).
+    # normalised to its routable refId before pinning — else it 403s.
     async def _slug_map() -> dict[str, str]:
         async with OrqClient() as client:
             return await client.model_slug_map()
@@ -1007,7 +1007,7 @@ def _resolve_judge_model(
     The model recorded on a span is the string the judge was *called* with —
     a display alias (``openai/gpt-oss-120b``), not the routable provider-qualified
     slug. Pinning that alias sends the stability run down the wrong provider path
-    and 403s (RES-978 slug bug). ``model_map`` (``{model_id: refId}`` from
+    and 403s. ``model_map`` (``{model_id: refId}`` from
     ``/v2/models``) normalises the observed alias to its routable ``refId`` before
     pinning — the same fix ``_routable_slug`` applies in step 1. A model absent
     from the map (a malformed/deprecated slug on a misconfigured production judge)

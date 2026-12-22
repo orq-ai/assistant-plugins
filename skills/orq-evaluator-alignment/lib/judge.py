@@ -40,7 +40,7 @@ from lib.orq_client import tls_verify
 def _strip_code_fences(text: str) -> str:
     """Strip a surrounding ```lang … ``` markdown fence, if present.
 
-    Vendored (RES-978): evaluatorq stopped exporting its private
+    Vendored: evaluatorq stopped exporting its private
     ``_strip_code_fences``, which broke this module's import (and every test that
     loads it). Behaviour matches what parse_verdict relies on: only an *outer*
     fence is removed — a ``` that appears inside a JSON string value is left
@@ -88,7 +88,7 @@ JUDGE_RESPONSE_FORMAT: dict[str, Any] = {
 
 
 def build_response_format(output_type: str, labels: Sequence[str] | None = None) -> dict[str, Any]:
-    """The structured-output contract to request, per output type (RES-978 §5.3).
+    """The structured-output contract to request, per output type.
 
     boolean → `value: boolean`; categorical → `value: string` constrained to an
     `enum` of the K declared labels; numeric → `value: number`. `explanation` is
@@ -196,7 +196,7 @@ def parse_verdict(raw: str) -> EvaluatorResponsePayload:
     return EvaluatorResponsePayload(value=value, explanation=explanation)
 
 
-# ── Categorical / numeric canonicalization (RES-978 §4a) ───────────────────────
+# ── Categorical / numeric canonicalization ───────────────────────
 # instability.py only ever sees clean, canonical verdicts, so all the messy
 # "what did the judge actually emit" logic lives here. A completion that parses
 # but is off-contract (a non-K label, a non-number, a number outside the declared
@@ -608,7 +608,7 @@ def make_judge_client() -> Any:
     (Azure/proxy) without disturbing ``OPENAI_BASE_URL`` used elsewhere.
 
     On some Windows Python builds the default httpx SSL context aborts the
-    process with ``OPENSSL_Uplink(...): no OPENSSL_Applink`` (RES-1387: not
+    process with ``OPENSSL_Uplink(...): no OPENSSL_Applink`` (not
     conda-specific, and reproduces from ``ssl.create_default_context()`` alone,
     before any network call). We build the client explicitly on win32 for both
     branches so it can pass ``tls_verify()`` — which uses `truststore` to

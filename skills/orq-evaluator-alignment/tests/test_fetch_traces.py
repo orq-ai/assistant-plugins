@@ -35,7 +35,7 @@ def _q(row):
 
 # --- _resolve_judge_model: the trace-observed model must be normalised to a
 # routable refId before it is pinned, else the display alias (openai/gpt-oss-120b)
-# reaches the router on the wrong provider path and 403s (RES-978 slug bug). ---
+# reaches the router on the wrong provider path and 403s. ---
 
 
 def test_resolve_judge_model_normalizes_observed_alias_to_refid(tmp_path):

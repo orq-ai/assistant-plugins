@@ -1,6 +1,6 @@
 # The six checks
 
-Every command here was run on 2026-10-12 (`orq` CLI 11.0.2) unless marked `[unverified: …]`. Bodies go in `<run-dir>/body.json` (no BOM), overwritten per query, per [`trace-queries.md`](../../orq-shared/resources/trace-queries.md) §2. Compute the window at call time with the bash, BSD or PowerShell form in `trace-queries.md` §8, using **29 days**: that keeps the window inside 30-day retention at any time of day.
+Every command here was run on 2026-10-12 (`orq` CLI 11.0.2) unless marked `[unverified: …]`. Bodies go in `<run-dir>/body.json` (no BOM), overwritten per query, per [`trace-queries.md`](../../orq-shared/resources/trace-queries.md) §2. Compute the window at call time with the bash, BSD or PowerShell form in `trace-queries.md` §7, using **29 days**: that keeps the window inside 30-day retention at any time of day.
 
 ---
 

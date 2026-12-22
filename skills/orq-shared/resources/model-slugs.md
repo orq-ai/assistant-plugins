@@ -17,12 +17,12 @@
 
 When turning a slug *into* something to call, prefer `refId` and fall back to `model_id` only when a row has no `refId`.
 
-## Who implements it
+## Where it is implemented
 
-| Skill | Where | Steps used |
-|---|---|---|
-| `orq-review-agent` | `scripts/model_check.py` → `resolve()` | 1–4 |
-| `orq-evaluator-alignment` | `lib/orq_client.py` → `_routable_slug()` | slug to call (refId first) |
-| `orq-recommend-evaluators` | `resources/create-and-attach.md`, judge model | slug to call (refId first) |
-| `orq-cli` | `resources/command-map.md`, `models list` row | projection on `refId` |
-| `orq-run-experiment`, `orq-build-benchmark` | [`experiments-api.md`](experiments-api.md), prompt task `model` | slug to call (refId first) |
+Apply steps 1–4 anywhere a model id is resolved or compared, and prefer `refId` for anything that is called.
+
+- `orq-review-agent` implements steps 1–4 in `scripts/model_check.py` → `resolve()`.
+- `orq-evaluator-alignment` picks the slug to call (`refId` first) in `lib/orq_client.py` → `_routable_slug()`.
+- `orq-recommend-evaluators` picks the judge model slug to call (`refId` first) in `resources/create-and-attach.md`.
+- `orq-cli` projects on `refId` in the `models list` row of `resources/command-map.md`.
+- `orq-run-experiment` and `orq-build-benchmark` pick the prompt task `model` slug to call (`refId` first), see [`experiments-api.md`](experiments-api.md).

@@ -229,7 +229,7 @@ End with what a pass does and does not show, so nobody reads it as more:
   - Forbidden calls on OpenCode: it hides denied tools, so attempts are only
     observable on Claude.
 
-Closing these gaps is tracked in RES-1648.
+These gaps are not yet closed.
 
 ## 8. Dig deeper (only when the user asks)
 

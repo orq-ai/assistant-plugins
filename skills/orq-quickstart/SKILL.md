@@ -94,7 +94,7 @@ quickstart" again. Stop here until they come back.
 
 ## 4. Verify with a real read
 
-Call the orq.ai MCP tool `search_entities` with `type: "agent"`.
+Call the orq.ai MCP tool `search_entities` with `type: "prompt"`. Prompts exist in every workspace, so this read proves the connection without depending on any one feature.
 
 - **Returns a list (even an empty one)** → connected. Go to step 5.
 - **Auth error (401/403)** → the key is wrong, expired or project-scoped. Send
@@ -156,7 +156,8 @@ Ask what they want to do, and hand off:
 | Goal | Skill |
 |---|---|
 | Build an agent | `orq-build-agent` |
-| Evaluate an existing agent | `orq-analyze-traces`, then `orq-build-evaluator`, then `orq-run-experiment` |
+| Evaluate an existing agent | `orq-analyze-traces`, then `orq-build-evaluator` |
+| Measure a change with an experiment | `orq-run-experiment` |
 | Debug production traces | `orq-analyze-traces` |
 | Improve an agent's instructions | `orq-improve-agent` |
 | Generate test data | `orq-generate-synthetic-dataset` |

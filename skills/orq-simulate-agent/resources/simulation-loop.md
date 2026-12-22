@@ -289,11 +289,11 @@ when seeding a dataset for `orq-run-experiment` or
 ## TypeScript
 
 The TypeScript port (`@orq-ai/evaluatorq`'s `./simulation` export) ships
-the original RES-544 / RES-553 surface: `simulate()`, `wrapSimulationAgent()`,
+the original surface: `simulate()`, `wrapSimulationAgent()`,
 `toOpenResponses()`, plus Vercel AI SDK and LangChain adapters. Python is
 the more complete surface today. Mirroring of Python improvements
 (persona scalars, criteria-driven judge, edge-case flag, OTel) to TS is
-tracked under RES-599 (Todo). Verify TS parity per feature before relying
+not yet done. Verify TS parity per feature before relying
 on it for anything beyond a basic loop.
 
 ## Where outputs land
