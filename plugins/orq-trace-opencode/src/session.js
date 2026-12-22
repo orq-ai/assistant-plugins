@@ -236,6 +236,7 @@ async function startSession(ctx) {
   const startedAtMs = Date.now();
   let work = Promise.resolve();
   let modelHooked = false;
+  const restoredLines = new Set();
 
   // Network, subprocess and git work runs on one ordered chain that neither
   // the event loop nor OpenCode's hooks wait for, so a slow orq never delays
@@ -287,7 +288,10 @@ async function startSession(ctx) {
       return;
     }
     const saved = spansEnabled ? await loadSessionState(sessionId) : null;
-    for (const [lineId, line] of Object.entries(saved?.lines ?? {})) conversation.restore(lineId, line);
+    for (const [lineId, line] of Object.entries(saved?.lines ?? {})) {
+      conversation.restore(lineId, line);
+      restoredLines.add(lineId);
+    }
     state.lineIds = Object.keys(saved?.lines ?? {});
     if (saved) {
       state.startTimeNs = saved.started_at_ns ?? state.startTimeNs;
@@ -323,7 +327,8 @@ async function startSession(ctx) {
       ready: null,
     };
     roots.set(sessionId, state);
-    if (resumed) conversation.restore(sessionId, { numbered: false });
+    // A subagent first seen at its own step keeps the numbers its root restored.
+    if (resumed && !restoredLines.has(sessionId)) conversation.restore(sessionId, { numbered: false });
     state.ready = resumed ? resolveUnknown(sessionId, state) : Promise.resolve();
     return state;
   }
@@ -427,6 +432,7 @@ async function startSession(ctx) {
     const children = childrenOf(sessionId);
     for (const id of [sessionId, ...children, ...(roots.get(sessionId)?.lineIds ?? [])]) {
       conversation.forget(id);
+      restoredLines.delete(id);
       routedBySession.delete(id);
     }
     for (const child of children) parents.delete(child);

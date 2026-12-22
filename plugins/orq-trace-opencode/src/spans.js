@@ -130,7 +130,9 @@ export function buildChatSpan(rootId, call) {
   const system = PROVIDER_SYSTEMS[providerId] ?? providerId ?? null;
   const subagent = call.sessionId !== rootId;
   const hasToolCalls = call.output.some((part) => part.type === "tool_call");
-  const finishReason = call.error ? "error" : (FINISH_REASONS[call.finish] ?? (hasToolCalls ? "tool_call" : "stop"));
+  const finishReason = call.error
+    ? "error"
+    : (FINISH_REASONS[call.finish] ?? (call.finish || (hasToolCalls ? "tool_call" : "stop")));
   const { messages: input } = boundMessages(call.inputs.map(sanitizeMessage));
   const output = sanitizeMessage({ role: "assistant", parts: call.output, finish_reason: finishReason });
   const span = threadSpan(rootId, {
