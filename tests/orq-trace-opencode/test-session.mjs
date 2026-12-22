@@ -106,9 +106,74 @@ function attrValue(record, key) {
   return (record.attributes ?? []).find((attribute) => attribute.key === key)?.value?.stringValue;
 }
 
+function hasThread(repo, sessionId) {
+  const file = path.join(repo.dir, ".git", "orq-open-threads.json");
+  return fs.existsSync(file) && Boolean(openThreads(repo)[sessionId]);
+}
+
 function openThreads(repo) {
   const file = path.join(repo.dir, ".git", "orq-open-threads.json");
   return JSON.parse(fs.readFileSync(file, "utf8")).threads;
+}
+
+function chatSpans() {
+  return captured
+    .filter((request) => request.url.endsWith("/v1/traces"))
+    .flatMap((request) =>
+      (request.body.resourceSpans ?? []).flatMap((resourceSpan) =>
+        (resourceSpan.scopeSpans ?? []).flatMap((scopeSpan) => scopeSpan.spans ?? []),
+      ),
+    )
+    .filter((span) => span.name.startsWith("chat "));
+}
+
+function spanAttr(span, key) {
+  const value = (span.attributes ?? []).find((attribute) => attribute.key === key)?.value;
+  if (!value) return undefined;
+  if ("arrayValue" in value) return (value.arrayValue.values ?? []).map((item) => item.stringValue);
+  return value.stringValue ?? value.boolValue ?? (value.intValue === undefined ? undefined : Number(value.intValue));
+}
+
+// A context with OpenCode's model call hook and session lookup, so steps that
+// skip the router are known as unrouted and resumed sessions can be resolved.
+function stepContext(repo, scriptedEvents, sessionInfo = {}) {
+  const fake = fakeContext(repo, scriptedEvents);
+  fake.ctx.session = {
+    async hook(name, callback) {
+      fake.hooks[name] = callback;
+      return { dispose: async () => {} };
+    },
+    async get({ sessionID }) {
+      return sessionInfo[sessionID] ?? null;
+    },
+  };
+  return fake;
+}
+
+const MODEL = { providerID: "claude-agent", id: "claude-sonnet-4-5" };
+
+function modelRequest(sessionID) {
+  return { sessionID, kind: "primary", baseURL: "https://api.anthropic.com/v1", model: MODEL, headers: {} };
+}
+
+function stepEvents(sessionID, messageID, { prompt, toolCall, ending = "session.step.ended", finish = "stop", error }) {
+  const events = [];
+  if (prompt) {
+    const inboxID = `inb_${messageID}`;
+    events.push({ type: "session.inbox.enqueued", data: { sessionID, inboxID, item: { type: "user", payload: { text: prompt } } } });
+    events.push({ type: "session.inbox.delivered", data: { sessionID, inboxID } });
+  }
+  events.push({ type: "session.step.started", data: { sessionID, assistantMessageID: messageID, model: MODEL, started: Date.now() } });
+  if (toolCall) {
+    events.push({ type: "session.tool.input.started", data: { sessionID, assistantMessageID: messageID, id: toolCall.id, name: toolCall.name } });
+    events.push({ type: "session.tool.called", data: { sessionID, assistantMessageID: messageID, id: toolCall.id, input: toolCall.input } });
+  } else {
+    events.push({ type: "session.text.ended", data: { sessionID, assistantMessageID: messageID, text: "done" } });
+  }
+  const data = { sessionID, assistantMessageID: messageID, finish, tokens: { input: 10, output: 5, reasoning: 0, cache: { read: 0, write: 0 } } };
+  if (error) data.error = { message: error };
+  events.push({ type: ending, data });
+  return events;
 }
 
 async function until(condition) {
@@ -152,13 +217,19 @@ await test("session.created registers an opencode entry and sends one start fact
   await cleanup();
 });
 
-await test("a child session gets its own entry", async () => {
+await test("a child session gets no entry or start fact of its own", async () => {
   const repo = makeRepo();
   const { ctx } = fakeContext(repo, [created("ses_a"), created("ses_b", { parentID: "ses_a" })]);
   const cleanup = await plugin.setup(ctx);
-  await until(() => logRecords().length >= 2);
+  await until(() => logRecords().length >= 1);
+  await new Promise((resolve) => setTimeout(resolve, 100));
 
-  assert.deepEqual(Object.keys(openThreads(repo)).sort(), ["ses_a", "ses_b"]);
+  assert.deepEqual(Object.keys(openThreads(repo)), ["ses_a"]);
+  const starts = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "start");
+  assert.deepEqual(
+    starts.map((record) => attrValue(record, "gen_ai.conversation.id")),
+    ["ses_a"],
+  );
   await cleanup();
 });
 
@@ -200,6 +271,8 @@ await test("execute.after for git push sends a push link", async () => {
     result: { output: "", metadata: { exit: 1 } },
   });
 
+  await until(() => logRecords().some((record) => attrValue(record, "orq.link.kind")));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   const links = logRecords().filter((record) => attrValue(record, "orq.link.kind"));
   assert.equal(links.length, 1);
   assert.equal(attrValue(links[0], "orq.link.kind"), "push");
@@ -224,9 +297,13 @@ await test("session.deleted removes the entry and sends an end fact", async () =
   assert.equal(ends.length, 1);
 });
 
-await test("cleanup removes every open entry and sends one end fact each", async () => {
+await test("cleanup removes every open entry and sends one end fact per root session", async () => {
   const repo = makeRepo();
-  const { ctx } = fakeContext(repo, [created("ses_a"), created("ses_b", { parentID: "ses_a" })]);
+  const { ctx } = fakeContext(repo, [
+    created("ses_a"),
+    created("ses_b", { parentID: "ses_a" }),
+    created("ses_c"),
+  ]);
   const cleanup = await plugin.setup(ctx);
   await until(() => logRecords().length >= 2);
   captured = [];
@@ -236,7 +313,7 @@ await test("cleanup removes every open entry and sends one end fact each", async
   const ends = logRecords().filter((record) => attrValue(record, "orq.session.fact") === "end");
   assert.deepEqual(
     ends.map((record) => attrValue(record, "gen_ai.conversation.id")).sort(),
-    ["ses_a", "ses_b"],
+    ["ses_a", "ses_c"],
   );
 });
 
@@ -354,6 +431,118 @@ await test("a rejecting tool.hook does not throw out of setup", async () => {
   };
   const cleanup = await plugin.setup(ctx);
   assert.equal(typeof cleanup, "function");
+  await cleanup();
+});
+
+await test("a model step outside the router sends a chat span with its prompt and tool call", async () => {
+  const repo = makeRepo();
+  const { ctx, hooks, push } = stepContext(repo, [created("ses_a")]);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => hasThread(repo, "ses_a"));
+
+  hooks["model.request"](modelRequest("ses_a"));
+  for (const event of stepEvents("ses_a", "msg_1", {
+    prompt: "list the files",
+    toolCall: { id: "call_1", name: "bash", input: { command: "ls" } },
+    finish: "tool-calls",
+  })) {
+    push(event);
+  }
+  push({ type: "session.execution.succeeded", data: { sessionID: "ses_a" } });
+  await until(() => chatSpans().length >= 1);
+
+  const [span] = chatSpans();
+  assert.equal(span.name, "chat claude-sonnet-4-5");
+  assert.deepEqual(spanAttr(span, "gen_ai.response.finish_reasons"), ["tool_call"]);
+  assert.equal(spanAttr(span, "orq.coding_assistant.call"), "main");
+  assert.equal(spanAttr(span, "orq.conversation.user_turn"), true);
+  assert.equal(spanAttr(span, "orq.conversation.message_from"), 0);
+  assert.equal(spanAttr(span, "gen_ai.usage.input_tokens"), 10);
+  assert.match(spanAttr(span, "gen_ai.input.messages"), /list the files/);
+  const [output] = JSON.parse(spanAttr(span, "gen_ai.output.messages"));
+  assert.equal(output.parts[0].type, "tool_call");
+  assert.equal(output.parts[0].name, "bash");
+  assert.notEqual(span.status?.code, 2);
+  await cleanup();
+});
+
+await test("a step sent to the orq router sends no chat span", async () => {
+  const repo = makeRepo();
+  const { ctx, hooks, push } = stepContext(repo, [created("ses_a")]);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => hasThread(repo, "ses_a"));
+
+  hooks["model.request"]({ ...modelRequest("ses_a"), baseURL: "https://my.orq.ai/v3/router" });
+  for (const event of stepEvents("ses_a", "msg_1", { prompt: "hi" })) push(event);
+  push({ type: "session.execution.succeeded", data: { sessionID: "ses_a" } });
+  await until(() => captured.some((request) => request.url.endsWith("/v1/traces")));
+  await cleanup();
+
+  assert.equal(chatSpans().length, 0);
+});
+
+await test("a failed step is an error chat span and an unmapped finish keeps its value", async () => {
+  const repo = makeRepo();
+  const { ctx, hooks, push } = stepContext(repo, [created("ses_a")]);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => hasThread(repo, "ses_a"));
+
+  hooks["model.request"](modelRequest("ses_a"));
+  for (const event of stepEvents("ses_a", "msg_1", { prompt: "first", finish: "other" })) push(event);
+  hooks["model.request"](modelRequest("ses_a"));
+  for (const event of stepEvents("ses_a", "msg_2", { prompt: "second", ending: "session.step.failed", error: "overloaded" })) {
+    push(event);
+  }
+  push({ type: "session.execution.failed", data: { sessionID: "ses_a" } });
+  await until(() => chatSpans().length >= 2);
+
+  const [other, failed] = chatSpans().sort(
+    (a, b) => spanAttr(a, "orq.conversation.message_from") - spanAttr(b, "orq.conversation.message_from"),
+  );
+  assert.deepEqual(spanAttr(other, "gen_ai.response.finish_reasons"), ["other"]);
+  assert.notEqual(other.status?.code, 2);
+  assert.deepEqual(spanAttr(failed, "gen_ai.response.finish_reasons"), ["error"]);
+  assert.equal(failed.status.code, 2);
+  assert.equal(failed.status.message, "overloaded");
+  const [output] = JSON.parse(spanAttr(failed, "gen_ai.output.messages"));
+  assert.equal(output.finish_reason, "error");
+  await cleanup();
+});
+
+await test("a resumed subagent first seen at its own step keeps its saved numbers", async () => {
+  const repo = makeRepo();
+  const stateDir = path.join(process.env.ORQ_OPENCODE_STATE_DIR, "orq_sessions");
+  fs.mkdirSync(stateDir, { recursive: true });
+  fs.writeFileSync(
+    path.join(stateDir, "ses_root.json"),
+    JSON.stringify({
+      started_at_ns: "1",
+      total_turns: 1,
+      total_tool_calls: 0,
+      model: null,
+      lines: {
+        ses_root: { segment: 0, next: 4, numbered: true },
+        ses_child: { segment: 0, next: 6, numbered: true },
+      },
+    }),
+  );
+  const sessionInfo = {
+    ses_root: { id: "ses_root", time: { created: 1 } },
+    ses_child: { id: "ses_child", parentID: "ses_root", time: { created: 1 } },
+  };
+  const { ctx, push } = stepContext(repo, [{ type: "session.execution.succeeded", data: { sessionID: "ses_root" } }], sessionInfo);
+  const cleanup = await plugin.setup(ctx);
+  await until(() => hasThread(repo, "ses_root"));
+  await new Promise((resolve) => setTimeout(resolve, 100));
+
+  for (const event of stepEvents("ses_child", "msg_c1", {})) push(event);
+  push({ type: "session.execution.succeeded", data: { sessionID: "ses_root" } });
+  await until(() => chatSpans().length >= 1);
+
+  const [span] = chatSpans();
+  assert.equal(spanAttr(span, "orq.coding_assistant.call"), "subagent");
+  assert.equal(spanAttr(span, "gen_ai.agent.id"), "ses_child");
+  assert.equal(spanAttr(span, "orq.conversation.message_from"), 6);
   await cleanup();
 });
 
