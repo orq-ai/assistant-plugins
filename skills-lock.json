@@ -94,7 +94,7 @@
     "orq-quickstart": {
       "source": "orq-ai/assistant-plugins",
       "sourceType": "github",
-      "computedHash": "d787ac4f88c9ed08b97c4507946878f13c90ce0fc1b58745a343c2912a1ae2f0"
+      "computedHash": "bd7297a142acc4f11b54b8e85d7ab561c54e507f1c24a0afc12083a1a8811f06"
     },
     "orq-recommend-evaluators": {
       "source": "orq-ai/assistant-plugins",
