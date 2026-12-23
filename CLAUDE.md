@@ -123,6 +123,15 @@ A generated subset, `directory/orq/`, was built for this in 6.5.0 and later remo
 - Start from the closed PR #134, which closes the gaps left by skills that hand off to skills outside the subset.
 - If the organization is Verified by then, scripts and narrow `Bash(...)` grants become acceptable. Re-check the limits first; the full suite may need less cutting.
 
+## Pi package manifest (root `package.json`)
+
+The root `package.json` is not an npm package. It is the Pi package manifest: `pi install git:github.com/orq-ai/assistant-plugins`, which `orq connect pi capture` runs, clones this repo and loads what its `pi` key lists.
+
+- Keep the `pi` key, and keep it to `extensions` only. Without a `pi` key Pi falls back to its conventional directories and loads every skill under `skills/` into the user's Pi.
+- `pi.extensions` must point at `plugins/orq-trace-pi/index.js`. Moving or renaming that file without updating the manifest installs cleanly and captures nothing.
+- Keep the `pi-package` keyword; Pi's package gallery finds the repo by it.
+- `tests/orq-trace-pi/test-package-manifest.mjs` checks all three in CI.
+
 ## Sub-plugin versioning
 
 `plugins/trace-hooks` has its own independent version, in the `orq-trace` entry of `.claude-plugin/marketplace.json`. It deliberately has no `plugins/trace-hooks/.claude-plugin/plugin.json`: that entry is `strict: false` and carries the manifest inline, because Claude Desktop's marketplace sync skips the `./`-sourced plugins (`orq-skills`, `orq-mcp`) when it finds a nested `.claude-plugin/plugin.json` under their root. Do not re-add the nested file. Bump it whenever files under `plugins/trace-hooks/` are touched in a commit — same semver rules apply. Do **not** bump the root 4-manifest version for trace-hooks-only changes.

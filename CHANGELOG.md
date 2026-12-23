@@ -5,6 +5,12 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.11.1] - 2026-12-23
+
+### Changed
+
+- `orq-cli`: the coding-agents resource lists Pi among the agents whose sessions `orq connect <agent> capture` and `orq launch` capture. The `orq-trace-pi` extension is installed with `pi install` from this repository, and needs Pi 0.80.4 or later; connect stores the API key and the trace address in a 0600 file under Pi's agent directory. It needs a CLI release that includes orq-ai/orq-cli#210.
+
 ## [6.11.0] - 2026-12-21
 
 ### Changed

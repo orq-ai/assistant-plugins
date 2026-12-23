@@ -2,9 +2,10 @@
 
 All notable changes to the `orq-trace` plugin are documented here. Follows [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [0.8.2] - 2026-12-22
 
 ### Changed
+- `buildBatchPayload` and `buildLogsPayload` are exported from `otlp.js`, the shared transport file. No behaviour change.
 - The Claude plan reader moved to `shared/claude-subscription.js`, shared with `orq-trace-opencode`; with `ORQ_DEBUG=1` a failed read is logged with its reason.
 
 ## [0.8.1] - 2026-12-18
