@@ -12,6 +12,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 const pluginRoot = path.resolve(import.meta.dirname, "../../plugins/orq-trace-pi");
 
@@ -583,8 +584,13 @@ await test("a quit queues what an earlier session of the same process left unsen
   await first.emit("session_shutdown", { reason: "new" }, firstCtx);
   assert.equal(queuedFiles().length, before);
 
+  // Pi loads the extension's module again for the new session, so a variable
+  // of the module would not survive. The second setup comes from a new load.
+  const sessionUrl = pathToFileURL(path.join(pluginRoot, "src", "session.js")).href;
+  const reloaded = await import(`${sessionUrl}?reload`);
+  assert.notEqual(reloaded.setup, setup);
   const second = fakePi();
-  setup(second.pi);
+  reloaded.setup(second.pi);
   const secondCtx = fakeCtx(repo, "ses_after_new");
   await second.emit("session_start", { reason: "new" }, secondCtx);
   await second.emit("session_shutdown", { reason: "quit" }, secondCtx);

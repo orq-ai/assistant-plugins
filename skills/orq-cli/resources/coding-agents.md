@@ -26,9 +26,10 @@ platform. Treat them as changes to the user's machine, not as reads.
 Agents (12.20.1): `claude`, `codex`, `cursor`, `kilo`, `kimi`, `omp`, `opencode`, `pi`. Capabilities:
 `gateway` (routes model calls, needs a credential), `skills` (installs the orq
 skills, offline, no credential), `mcp` (writes the MCP server URL only — the
-agent does its own OAuth), and `otel`, which captures the agent's coding
-sessions as orq threads (see "Capturing sessions and linking commits" below).
-`--no-otel` leaves it out of a run.
+agent does its own OAuth), and `capture` (formerly `otel`, which still
+works), which captures the agent's coding sessions as orq threads
+(see "Capturing sessions and linking commits" below). `--no-capture` leaves it
+out of a run.
 
 **Always start with `--status` or `--dry-run`.** These commands edit files the
 user's other tools depend on, so confirm before writing.
@@ -55,7 +56,7 @@ non-zero as failure rather than matching specific values.
 > `--help`. On 12.17.3 and earlier, `otel` configures Claude Code's native
 > exporters only, and none of the commands below exist.
 
-`orq connect <agent> otel` (and the `otel` choice in `orq setup`) installs a
+`orq connect <agent> capture` (and the `capture` choice in `orq setup`) installs a
 trace plugin that records each session as an orq thread:
 
 | Agent | Plugin | Where the key goes |
@@ -100,7 +101,7 @@ orq threads git remove            # take the orq blocks out again
   but only when every hook file is missing or already orq's and `core.hooksPath`
   is unset. Otherwise it prints the `orq threads git setup` hint.
   `--no-link-commits` turns this off.
-- `orq connect <agent> otel` and `orq setup` ask "Link commits in <repo> to
+- `orq connect <agent> capture` and `orq setup` ask "Link commits in <repo> to
   coding threads?" when run inside a repository (default yes; `--yes` accepts,
   `--no-input` prints the hint). `orq disconnect` offers to remove the hooks
   again: default yes for a full disconnect, no when agents are named.
@@ -108,7 +109,8 @@ orq threads git remove            # take the orq blocks out again
 ## Credentials these commands mint
 
 `orq setup` and `orq connect` mint an API key and write it into agent config
-files. Two things follow from that:
+files when they wire `gateway` or `capture` (OpenCode's capture stores none); `skills` and `mcp` need no key.
+Two things follow from that:
 
 - **The minted key is gateway-scoped**, not workspace-wide — the gateway domains
   plus read-only model listing. It is stored as `gateway_key` in
