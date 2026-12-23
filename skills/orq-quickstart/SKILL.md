@@ -88,7 +88,8 @@ asks for the plugin goes to 3d.
   link and a code, then waits for the browser approval), and verify with
   `orq search --type prompt --limit 5`. A list, even an empty one, proves the
   connection: skip step 4 and do step 5 with `orq search --type <type> --limit 5`
-  in place of `search_entities`.
+  in place of `search_entities`. `orq search` has no `has_more`: a type listed in
+  `truncated` (in text output, "More matches exist for: ...") is the same signal.
 
 1. Look for an orq.ai server that is already registered, under any name, in
    your own MCP list: `claude mcp list` (it includes plugin servers),
