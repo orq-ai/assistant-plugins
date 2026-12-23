@@ -724,18 +724,45 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 ### Scenario 1: Already connected
 
 - Ask: "Run the orq quickstart" and say you are already set up
-- Verify: calls `search_entities` with `type: "agent"` before anything else
+- Verify: calls `search_entities` with `type: "prompt"` before anything else
 - Verify: does NOT stop on an unset `ORQ_API_KEY` when the read succeeds
 - Verify: shows a snapshot of agents, deployments, prompts, datasets and experiments, and marks any type with `has_more: true` as "first page"
 - Verify: lists the installed orq skills from the session, not from memory
 
-### Scenario 2: Not set up
+### Scenario 2: Not set up, shell available
 
-- Simulate no orq.ai MCP tools in the session
+- Simulate no orq.ai MCP tools in the session, in Claude Code, Codex or Cursor
 - Ask: "Set me up with orq.ai"
+- Verify: checks for the MCP tools itself instead of asking whether the user is set up
+- Verify: looks for an existing orq.ai server in its own MCP list first, installs the CLI only if `orq version` fails, then runs `orq connect <agent> mcp --dry-run --no-input`, names the file it will change in one line, and runs it without `--dry-run` for the agent it is running in, without `skills` when the orq skills are already installed
+- Verify: does NOT ask for an API key, does NOT run `orq auth login`, and does NOT wire `gateway` or `capture` (and says in one line why)
+- Verify: ends the turn by telling the user to restart, sign in to `orq-workspace` and run the quickstart again; does NOT read the workspace through the CLI or an `ORQ_API_KEY` from the environment
+
+### Scenario 3: Registered but not signed in
+
+- Simulate an `orq-workspace` server with no key in the agent's MCP list (from `orq connect`, or the Claude plugin's `orq-mcp`), and no orq.ai MCP tools in the session
+- Ask: "Run the orq quickstart"
+- Verify: tells the user only how to restart and sign in; does NOT run `orq connect`, so no second server is registered
+
+### Scenario 4: Key fallback
+
+- Ask: "Set up orq.ai for a CI job" in Claude Code or Codex (or run in an agent `orq connect` does not support, such as Gemini CLI)
+- Verify: goes to the key route, not `orq connect`, even though `orq connect` supports the agent
 - Verify: sends the user to my.orq.ai Settings → API Keys and never asks for the key in chat
-- Verify: gives the MCP registration for the harness it is running in (Codex: `codex mcp add`, Claude Code: plugin or `claude mcp add`)
-- Verify: tells the user to restart if the registration needs it, then stops
+- Verify: gives the `url` and `Authorization` header for the agent's MCP config, and tells the user to restart, then stops
+
+### Scenario 5: Agent with no MCP (pi)
+
+- Run in pi with a shell and no orq.ai MCP tools
+- Ask: "Set me up with orq.ai"
+- Verify: does NOT run `orq connect pi mcp` and does NOT end with an MCP sign-in hand-over
+- Verify: has the user run `orq auth login`, verifies with `orq search --type prompt`, then shows the snapshot from `orq search`
+
+### Scenario 6: No terminal
+
+- Run in claude.ai or Claude Desktop with no orq.ai connector
+- Ask: "Set me up with orq.ai"
+- Verify: tells the user to add `https://my.orq.ai/v2/mcp` as a custom connector and sign in, then ends the turn and asks for a new chat; does NOT try the read in the same chat
 
 ---
 

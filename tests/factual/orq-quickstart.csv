@@ -3,3 +3,18 @@ mcp_tool_exists,search_entities,,search_entities listed on MCP server
 doc_url,https://github.com/orq-ai/assistant-plugins/blob/main/MANUAL_INSTALL.md,,MANUAL_INSTALL.md page reachable
 doc_url,https://docs.orq.ai/docs/quick-start,,quick-start page reachable
 github_repo,orq-ai/assistant-plugins,,orq-ai/assistant-plugins exists
+cli_subcommand,connect,,orq connect exists
+cli_flag,connect,--status,orq connect accepts --status
+cli_flag,connect,--no-input,orq connect accepts --no-input
+cli_flag,connect,--dry-run,orq connect accepts --dry-run
+cli_subcommand,search,,orq search exists
+cli_flag,search,--type,orq search accepts --type
+cli_flag,search,--limit,orq search accepts --limit
+cli_subcommand,auth login,,orq auth login exists
+cli_subcommand,version,,orq version exists
+cli_subcommand,workspace list,,orq workspace list exists
+cli_subcommand,workspace use,,orq workspace use exists
+npm_package,@orq-ai/cli,,@orq-ai/cli on npm
+doc_url,https://cli.orq.ai/install.sh,,CLI installer reachable
+doc_url,https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp,,orq MCP guide reachable
+doc_url,https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1,,Windows CLI installer reachable
