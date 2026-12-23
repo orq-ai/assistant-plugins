@@ -180,7 +180,7 @@ Load the resource that matches the task before running it:
 
 ## Wiring coding agents
 
-`connect`, `disconnect`, `setup`, `launch` and `update` write local config files instead of calling the platform. **Always start with `orq connect --status` or `--dry-run`.** Capability matrix and scoping: [resources/coding-agents.md](resources/coding-agents.md).
+`connect`, `disconnect`, `setup`, `launch` and `update` write local config files instead of calling the platform. **Always start with `orq connect status` or `orq connect --dry-run`** (before CLI 12.25.0, status is `orq connect --status`). Capability matrix and scoping: [resources/coding-agents.md](resources/coding-agents.md).
 
 `orq launch <agent>` is the non-persistent option and passes through the launched agent's exit status.
 
