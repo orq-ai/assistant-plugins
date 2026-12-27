@@ -83,7 +83,7 @@ cli_flag,agents delete,--force,orq agents delete accepts --force
 cli_flag,request,--force,orq request accepts --force
 cli_subcommand,agents retrieve,,orq agents retrieve exists
 cli_subcommand,datasets retrieve,,orq datasets retrieve exists
-cli_flag,connect,--status,orq connect accepts --status
+cli_subcommand,connect status,,orq connect status exists
 cli_subcommand,launch,,orq launch exists
 cli_subcommand,server current,,orq server current exists
 cli_flag,doctor,--report,orq doctor accepts --report

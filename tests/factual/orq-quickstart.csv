@@ -4,7 +4,7 @@ doc_url,https://github.com/orq-ai/assistant-plugins/blob/main/MANUAL_INSTALL.md,
 doc_url,https://docs.orq.ai/docs/quick-start,,quick-start page reachable
 github_repo,orq-ai/assistant-plugins,,orq-ai/assistant-plugins exists
 cli_subcommand,connect,,orq connect exists
-cli_flag,connect,--status,orq connect accepts --status
+cli_subcommand,connect status,,orq connect status exists
 cli_flag,connect,--no-input,orq connect accepts --no-input
 cli_flag,connect,--dry-run,orq connect accepts --dry-run
 cli_subcommand,search,,orq search exists

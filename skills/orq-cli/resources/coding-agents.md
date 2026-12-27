@@ -1,10 +1,12 @@
 # Wiring coding agents to orq
 
 > **Probed against 8.6.9 (API 4.14.20), 2026-09-21,** by reading `--help` and running `orq connect --status` under a scratch `HOME`. Nothing was written to any agent's config, so the write behaviour below dates from 5.1.0.
+>
+> **Probed `orq connect status` against 12.25.0 (API 4.19.18), 2026-12-23,** by running it and its `--help` under a scratch `HOME`.
 
 `connect`, `disconnect`, `setup`, `launch` and `update` are hand-written rather than generated: they **write to local config files** instead of calling the platform, wiring a coding agent (`claude`, `codex`, `cursor`, `kilo`, `kimi`, `omp`, `opencode`, `pi` for `connect` on 12.20.1; `launch` has the same list without `cursor`, plus `copilot` and `gemini`) to the orq AI Gateway, MCP server, or skills directory.
 
-**Always start with `orq connect --status` or `--dry-run`** — these edit files the user's other tools depend on. `orq launch <agent>` is the non-persistent option, and it propagates the launched agent's exit status verbatim, so it is the one command whose exit code is not the contract below.
+**Always start with `orq connect status` or `orq connect --dry-run`** — these edit files the user's other tools depend on. `orq launch <agent>` is the non-persistent option, and it propagates the launched agent's exit status verbatim, so it is the one command whose exit code is not the contract below.
 
 Companion to [`../SKILL.md`](../SKILL.md). Verified against orq CLI 5.1.0 on
 2026-08-31, from `--help` and the upstream CHANGELOG.
@@ -18,7 +20,7 @@ platform. Treat them as changes to the user's machine, not as reads.
 |---|---|
 | `orq setup` | Authenticate, mint a gateway key, and wire the detected agents |
 | `orq connect [agent…] [capability…]` | Wire specific agents/capabilities |
-| `orq connect --status` | Report what is wired; changes nothing |
+| `orq connect status [agent…] [capability…]` | Report what is wired; changes nothing. Prints JSON off a terminal or with `-o json`: `wired`, `unwired`, `unsupported`, `warnings` |
 | `orq connect --dry-run` | Show the files that would change; writes nothing |
 | `orq disconnect` | Undo what `connect` wrote (names every file first) |
 | `orq launch <agent>` | Run one agent through the orq AI Router, no persistent change |
@@ -31,7 +33,7 @@ works), which captures the agent's coding sessions as orq threads
 (see "Capturing sessions and linking commits" below). `--no-capture` leaves it
 out of a run.
 
-**Always start with `--status` or `--dry-run`.** These commands edit files the
+**Always start with `orq connect status` or `--dry-run`.** These commands edit files the
 user's other tools depend on, so confirm before writing.
 
 Two traps worth knowing:

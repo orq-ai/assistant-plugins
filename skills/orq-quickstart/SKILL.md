@@ -11,7 +11,7 @@ description: >
   "onboard me", or another orq skill fails because the MCP server is missing or
   the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli)
   or to instrument an application with tracing (use orq-setup-observability).
-allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*)
+allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect status:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*)
 ---
 
 # orq.ai Quickstart
@@ -113,7 +113,11 @@ asks for the plugin goes to 3d.
    URL only, with no login and no key, and prints how to sign in to it. If this
    session lists no orq skill other than this one, add `skills` to both
    commands (`orq connect <agent> skills mcp ...`).
-4. Run `orq connect --status` and show the user the row for their agent.
+4. Run `orq connect status <agent> mcp` and tell the user what it reports for
+   their agent. In an agent shell it prints JSON: a `wired` entry (give its
+   `path` and `status`, plus anything in the top-level `warnings`), or the agent
+   under `unwired` or `unsupported`. CLIs before 12.25.0 use
+   `orq connect --status` instead.
 5. End here and hand over to the user. The new server loads only in a new
    session, so tell the user to:
    - restart the agent;
