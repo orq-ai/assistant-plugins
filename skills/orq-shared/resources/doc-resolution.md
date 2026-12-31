@@ -5,9 +5,12 @@ this order and trust the source higher in the list:
 
 1. **Live queries** — the orq MCP read tools and `orq` CLI read verbs. API
    responses are always authoritative. Each skill names the specific calls that
-   answer its own questions first.
+   answer its own questions first. The MCP tool names differ between the legacy
+   and the v3 server: [`mcp-versions.md`](mcp-versions.md).
 2. **orq.ai documentation MCP** — `search_orq_ai_documentation` /
    `get_page_orq_ai_documentation` to look up platform docs programmatically.
+   The orq MCP server's own `search_docs` (same name on legacy and hosted v3)
+   does the same. `orq mcp` has no docs tool: go to 3.
 3. **[docs.orq.ai](https://docs.orq.ai)** — browse the official documentation
    directly. Each skill's own `## orq.ai Documentation` section carries the deep
    links for its domain.

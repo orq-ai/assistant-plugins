@@ -1,6 +1,6 @@
 # Report a problem to orq.ai
 
-Use the `submit_feedback` tool of the orq MCP server to tell the orq.ai team about:
+Use the `submit_feedback` (v3: `feedback_submit`) tool of the orq MCP server to tell the orq.ai team about:
 
 - a bug: a tool, API or SDK call fails or returns the wrong thing (`category: "bug"`)
 - a missing feature (`category: "feature_request"`)
@@ -26,8 +26,10 @@ submit_feedback(
 )
 ```
 
+`feedback_submit` takes the same four arguments. Which one is connected: [mcp-versions.md](mcp-versions.md) §1.
+
 Only `message` and `category` are required. Give the user the `feedback_id` from the reply. Do not send again if the call fails or times out: it may have gone through.
 
 Without the MCP server, use `orq feedback submit --category bug --message "..."`. Do not use `orq feedback create`: it rates a trace.
 
-For a mistake in the documentation, follow [Report a docs problem](https://docs.orq.ai/ai-studio/report-docs-problems). It uses a different `submit_feedback` tool, on the docs MCP server.
+For a mistake in the documentation, follow [Report a docs problem](https://docs.orq.ai/ai-studio/report-docs-problems). It uses a different `submit_feedback` tool, on the docs MCP server, which has no v3 name.

@@ -19,7 +19,7 @@ You can chain references: a Skill's `instructions` may itself contain `{{snippet
 **Implications:**
 - The `display_name` is load-bearing. Renaming a Skill changes the lookup key and silently breaks every existing reference. See [known-caveats.md](known-caveats.md).
 - There is no per-agent attachment list. The relationship between an agent and a Skill is implicit — it lives in the agent's `instructions` text, not in a structured `skills[]` array on the agent. (The `AgentCard.skills` field is unrelated AI-generated capability metadata. See [known-caveats.md](known-caveats.md).)
-- To soft-retire a Skill, add a `retired` tag via `update_skill`. There is no `enabled` field — the `retired` tag convention is visible in the Studio and reversible.
+- To soft-retire a Skill, add a `retired` tag via `update_skill` (v3: `skills_update`). There is no `enabled` field — the `retired` tag convention is visible in the Studio and reversible.
 
 ---
 
@@ -37,12 +37,17 @@ There is no `list_consumers(skill_id)` API. To find every place a Skill is refer
 2. For each candidate, fetch its full body with the appropriate get_* tool
    (get_deployment, get_agent, get_skill, or `orq prompts retrieve <id>`;
    search_entities returns metadata only).
+   v3 names: finder_search_entities, skills_list, deployments_retrieve,
+   agents_retrieve (agent_key), skills_get, prompts_retrieve (id).
+   `orq mcp` lacks the first and third: see known-caveats.md.
+   With legacy next to `orq mcp`, run the whole scan with the legacy tools;
+   a prompt body that cannot be read makes the scan partial.
 3. Substring-match both `{{skill.<display_name>}}` and `{{snippet.<display_name>}}` (case-sensitive) in the body.
 4. Collect the matches.
 ```
 
 **When to do the scan:**
-- Before `delete_skill` (mandatory).
+- Before `delete_skill` (v3: `skills_delete`) (mandatory).
 - Before renaming `display_name` (mandatory).
 - When the user asks "where is this Skill used?"
 - When auditing workspace-wide Skills for ownership / sunset candidates.
@@ -60,7 +65,7 @@ There is no first-class "owner" field on a Skill today. Establish ownership conv
 - **Tag** — add an `owner:<team-or-handle>` tag (e.g., `owner:cs-team`) to workspace-wide Skills.
 - **Description** — for project-scoped Skills, ownership is implicit in the project. For workspace-wide, mention the owning team in the description's trailing context if it matters for incident response.
 
-Audit unowned workspace-wide Skills periodically: paginate `list_skills`, filter `project_id is None` client-side, then look for missing `owner:` tags.
+Audit unowned workspace-wide Skills periodically: paginate `list_skills` (v3: `skills_list`), filter `project_id is None` client-side, then look for missing `owner:` tags.
 
 ---
 
@@ -91,9 +96,9 @@ Retire a Skill when:
 
 1. Run the reference scan (above) to identify every consumer of the Skill.
 2. Decide per consumer: replace (point them at the new Skill name) or remove (drop the placeholder).
-3. **Tag as retired first, delete later.** Add a `retired` tag via `update_skill` and wait at least one full traffic cycle (a day, a week — depends on how the prompts run). If nothing breaks, proceed to delete. If something breaks, remove the `retired` tag, investigate, and fix the missed reference.
+3. **Tag as retired first, delete later.** Add a `retired` tag via `update_skill` (v3: `skills_update`) and wait at least one full traffic cycle (a day, a week — depends on how the prompts run). If nothing breaks, proceed to delete. If something breaks, remove the `retired` tag, investigate, and fix the missed reference.
 4. **Wire replacements before deleting**, not after — atomicity matters.
-5. Run `delete_skill`.
+5. Run `delete_skill` (v3: `skills_delete`).
 6. Note retirement in the workspace changelog if your team keeps one.
 
 The platform records a semantic-version *activity log entry* on each create/update (visible in the Skill's history view). The Skill object carries a read-only `version` field stamped server-side — you cannot set it via the API, so don't design workflows that treat it as a user-settable value.

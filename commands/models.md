@@ -2,7 +2,7 @@
 name: models
 description: List available AI models and their capabilities
 argument-hint: [search-term]
-allowed-tools: AskUserQuestion, mcp__orq-workspace__list_models
+allowed-tools: AskUserQuestion, mcp__orq-workspace__list_models, mcp__orq-workspace__models_list_by_type, mcp__orq-workspace__models_list, mcp__orq-workspace__model_catalog_list
 ---
 
 # Models
@@ -10,6 +10,8 @@ allowed-tools: AskUserQuestion, mcp__orq-workspace__list_models
 List the AI models available in the user's orq.ai workspace. Optionally filter by a search term.
 
 ## Instructions
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: `skills/orq-shared/resources/mcp-versions.md`.
 
 ### 1. Parse arguments
 
@@ -21,10 +23,11 @@ If the search term matches a model type (e.g., "chat", "embedding", "image", "tt
 
 ### 2. Fetch data
 
-Use the `list_models` MCP tool to retrieve available models. **Important:** The `modelType` parameter is always required — never call `list_models` without it.
+Use the `list_models` (v3: `models_list_by_type`) MCP tool to retrieve available models. **Important:** Always pass `modelType` (v3: `model_type`). Legacy accepts a call without it but then returns every model type.
 
 - If a model type was identified from the search term, pass it as `modelType`.
-- Otherwise, fetch the default types by calling `list_models` **three times in parallel** with: `modelType: "chat"`, `modelType: "completion"`, and `modelType: "embedding"`.
+- Otherwise, fetch the default types by calling `list_models` (v3: `models_list_by_type`) **three times in parallel** with: `modelType: "chat"`, `modelType: "completion"`, and `modelType: "embedding"`.
+- On `orq mcp` without legacy, which has no `models_list_by_type`: keep the rows whose `model_type` matches from one of these. `models_list` takes no arguments and returns about 1 MB, more than some clients accept, so with a shell run `orq models list -o json -j "[?enabled].{refId: refId, model_type: model_type}"` instead. Without a shell call `models_list`, and if the client refuses the result, `model_catalog_list` with `endpoint` and `limit` (say then that it is the orq catalog, not what the workspace has enabled). `models_list` rows are under `result`; the slug to show and call is `refId` (`model_id` is a display alias shared across providers, see `skills/orq-shared/resources/model-slugs.md`).
 
 ### 3. Display models
 

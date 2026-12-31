@@ -6,7 +6,7 @@ Probed against `orq` 12.12.0-rc.19 (API 4.19.0-rc.57), workspace `orq-research`,
 
 ```json
 {
-  "widget_id": "optional, unique in the monitor, max 64",
+  "widget_id": "unique in the monitor, max 64; optional on the CLI and legacy MCP, required on v3 MCP",
   "type": "timeseries | toplist | table | bignumber | donut | breakdown",
   "title": "1-120 chars",
   "queries": [{ "source": "...", "metric": "...", "operation": "...", "group_by": [], "filters": [], "grain": "auto", "limit": 10, "additional_computes": [] }],
@@ -15,7 +15,7 @@ Probed against `orq` 12.12.0-rc.19 (API 4.19.0-rc.57), workspace `orq-research`,
 }
 ```
 
-Exactly one query. Missing `widget_id` is assigned by the server; keep existing ids when editing so nothing is orphaned.
+Exactly one query. On the CLI and legacy MCP a missing `widget_id` is assigned by the server; the v3 MCP schema of `monitors_create` and `monitors_update` requires it on every widget. Keep existing ids when editing so nothing is orphaned.
 
 ## Rules per widget type
 

@@ -27,3 +27,13 @@ mcp_tool_args,search_entities,"{""type"": ""deployment""}",search_entities(type=
 sdk_signature,orq_ai_sdk.responses.Responses.create,previous_response_id,responses.create accepts previous_response_id (agent multi-turn key)
 sdk_signature,orq_ai_sdk.responses.Responses.create,conversation,responses.create accepts conversation (object {id})
 sdk_signature,orq_ai_sdk.responses.Responses.create,thread,responses.create accepts thread (object {id, tags})
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
+mcp_v3_tool_param,traces_search,from,traces_search takes from
+mcp_v3_tool_param,traces_search,to,traces_search takes to
+mcp_v3_tool_param,traces_search,filters,traces_search takes filters

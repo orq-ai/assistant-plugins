@@ -59,3 +59,28 @@ cli_subcommand,alerts update,,orq alerts update exists
 cli_flag,alerts update,--notifier-ids,orq alerts update accepts --notifier-ids
 cli_flag,notifiers create,--incoming-webhook-url,orq notifiers create accepts --incoming-webhook-url
 cli_flag,notifiers create,--emails,orq notifiers create accepts --emails
+mcp_v3_tool_exists,monitors_list,,monitors_list listed on the v3 orq MCP server
+mcp_v3_tool_exists,monitors_get,,monitors_get listed on the v3 orq MCP server
+mcp_v3_tool_exists,monitors_create,,monitors_create listed on the v3 orq MCP server
+mcp_v3_tool_param,monitors_create,widgets,monitors_create accepts widgets
+mcp_v3_tool_exists,monitors_update,,monitors_update listed on the v3 orq MCP server
+mcp_v3_tool_param,monitors_update,update_mask,monitors_update accepts update_mask
+mcp_v3_tool_param,monitors_update,widgets,monitors_update accepts widgets
+mcp_v3_tool_exists,monitors_delete,,monitors_delete listed on the v3 orq MCP server
+mcp_v3_tool_exists,monitors_list_presets,,monitors_list_presets listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_list,,alerts_list listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_get,,alerts_get listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_create,,alerts_create listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_update,,alerts_update listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_delete,,alerts_delete listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_list_triggers,,alerts_list_triggers listed on the v3 orq MCP server
+mcp_v3_tool_exists,alerts_list_trigger_events,,alerts_list_trigger_events listed on the v3 orq MCP server
+mcp_v3_tool_exists,notifiers_list,,notifiers_list listed on the v3 orq MCP server
+mcp_v3_tool_exists,notifiers_get,,notifiers_get listed on the v3 orq MCP server
+mcp_v3_tool_exists,notifiers_create,,notifiers_create listed on the v3 orq MCP server
+mcp_v3_tool_exists,notifiers_update,,notifiers_update listed on the v3 orq MCP server
+mcp_v3_tool_exists,notifiers_delete,,notifiers_delete listed on the v3 orq MCP server
+mcp_v3_tool_exists,telemetry_list_capabilities,,telemetry_list_capabilities listed on the v3 orq MCP server
+mcp_v3_tool_exists,telemetry_query,,telemetry_query listed on the v3 orq MCP server
+mcp_v3_tool_exists,telemetry_list_facet_values,,telemetry_list_facet_values listed on the v3 orq MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 orq MCP server

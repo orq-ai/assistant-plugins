@@ -17,7 +17,7 @@ Complete guide for creating, populating, searching, and managing orq.ai Knowledg
 ## Check Existing Knowledge Bases
 
 Before creating a new KB, check what exists:
-- Use `search_entities` with `type: "knowledge"` to find existing KBs
+- Use `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `knowledge_bases_list` with `search`) with `type: "knowledge"` to find existing KBs
 - Review whether an existing KB can be reused or extended
 
 ## Create a Knowledge Base

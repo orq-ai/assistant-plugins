@@ -31,3 +31,5 @@ cli_flag,traces get-span,-j,orq traces get-span accepts -j
 cli_subcommand,reporting query,,orq reporting query exists
 cli_flag,reporting query,--from-file,orq reporting query accepts --from-file
 cli_flag,reporting query,--from,orq reporting query accepts --from
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

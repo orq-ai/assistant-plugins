@@ -19,11 +19,13 @@ How the commands behave:
 ## When to use it instead of the MCP tools
 
 - the experiment must be repeatable from a script, CI or cron, with no agent present
-- an agent column pins a version with `agent_tag`, or prompt and agent columns sit side by side in one run (the MCP tool takes one task type per experiment and only an `agent_key` per agent column)
+- an agent column pins a version with `agent_tag`, or prompt and agent columns sit side by side in one run (the legacy MCP tool takes one task type per experiment and only an `agent_key` per agent column)
 - a variant runs as a new run of the same experiment and is compared to a baseline run with deltas
 - you need to re-run only failed or new cells, cancel a run, or read per-cell outputs and trace IDs
 
-`create_experiment` (MCP) creates an experiment with prompt models or agents and can queue it in one call (`auto_run`), which is fine for a quick one-off from chat. It cannot add columns to an existing run, re-run only failed or new cells, compare against a baseline run or page through cells.
+`create_experiment` (legacy MCP) creates an experiment with prompt models or agents and can queue it in one call (`auto_run`), which is fine for a quick one-off from chat. It cannot add columns to an existing run, re-run only failed or new cells, compare against a baseline run or page through cells.
+
+The v3 MCP server has no `create_experiment`. It has one tool per command in this file, named after it with the same fields: `orq experiments create-task` is `experiments_create_task`, with `experiment_id` and `run_id` as arguments instead of positionals. So on v3 every step below also works as a tool call, and the limits of the legacy tool do not apply. The four calls that replace `create_experiment`: [mcp-versions.md](mcp-versions.md), "Creating an experiment".
 
 ## Model
 

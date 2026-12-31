@@ -13,7 +13,7 @@ description: >
   when an agent is external) or when running orq.ai-native experiments on
   prompts or orq.ai agents with platform evaluators (use orq-run-experiment,
   which drives the Experiments API).
-allowed-tools: Bash(eq redteam *), Bash(eq sim *), Bash(eq dashboard *), Bash(pip install evaluatorq*), Bash(pip install 'evaluatorq*), Bash(pip install orq-ai-sdk*), Bash(python evaluate.py*), Bash(npx tsx evaluate.ts*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities
+allowed-tools: Bash(eq redteam *), Bash(eq sim *), Bash(eq dashboard *), Bash(pip install evaluatorq*), Bash(pip install 'evaluatorq*), Bash(pip install orq-ai-sdk*), Bash(python evaluate.py*), Bash(npx tsx evaluate.ts*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__evals_list, mcp__orq-workspace__evals_all, mcp__orq-workspace__agents_list, mcp__orq-workspace__deployments_list, mcp__orq-workspace__datasets_list
 ---
 
 # Evaluatorq
@@ -24,12 +24,14 @@ You are an **evaluatorq specialist**. You help users write evaluation scripts us
 
 **Invocation policy (models and agents):** Default to `POST /v3/router/responses` or `orq responses create`. Set `model` to `provider/model-id` for a model or `agent/<key>` for a managed agent, and pass `input`. Use `openai/gpt-6-luna` for default model command examples unless the user specifies another model. Prefer Responses over Chat Completions; do not use v2 inference routes. Use another inference interface only when the user explicitly requests it. Legacy agent execution APIs remain deprecated. Never fall back to v2, Chat Completions, or legacy agent endpoints after a routing or model error. Use Responses for streaming and continuation too. Prefer the orq SDK for new code and when it is already imported. If orq is not imported and OpenAI already is, reuse OpenAI instead of adding a second SDK. Configuration, deployment, evaluator, and telemetry APIs retain their own contracts. When using a framework adapter, confirm its installed version routes model and agent calls through general Responses. If it uses another inference interface, upgrade it or provide a Responses-backed callable; an adapter limitation is not an implicit exception.
 
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
 ## Constraints
 
 - **ALWAYS** show a trace or span to the user as a Studio link (`[<first 8 chars>](<url>)`), never a bare id. Format, workspace key and host: [`orq-trace-format`](../orq-trace-format/SKILL.md).
 - **NEVER** report a score from fewer than 5 datapoints without saying it is not a score — a 1–4 row inline run is a smoke test of the script, never a measurement. Delegate to `orq-generate-synthetic-dataset` when a dataset does not exist.
 - **NEVER** use `orq.evaluators.invoke()` — use `orq.evals.invoke_async()` inside async scorers or `orq.evals.invoke()` for synchronous calls.
-- **NEVER** invent evaluator IDs — fetch them from the user or **browse** via `search_entities` MCP tool (`type: "evaluator"`).
+- **NEVER** invent evaluator IDs — fetch them from the user or **browse** via `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `evals_list` (named `evals_all` on hosted v3 and older CLIs)) MCP tool (`type: "evaluator"`).
 - **ALWAYS** test the job function in isolation (call it with one DataPoint) before running the full evaluation.
 - **ALWAYS** prefer `dataset_id` (Python) / `datasetId` (TypeScript) over inlining data when a platform dataset exists.
 - **NEVER** build a judge panel out of `orq/*` router ids, and default to a cross-family panel — correlated judges cannot vote away a shared bias. The `"single-provider-trio"` preset is the one deliberate exception, for one-vendor workspaces, and buys less independence than any cross-family preset.
@@ -104,7 +106,7 @@ The library ships LLM-graded evaluators too: `llm_jury()` (one judge or a panel;
 - What is the agent key (orq.ai) or the function/endpoint to call?
 - What language — Python or TypeScript?
 
-For orq.ai targets, use `search_entities` MCP tool to **browse** available keys (`type: "agent"` or `type: "deployment"`). Then **verify the key with the run key** via REST or SDK (see [run-key preflight](../orq-shared/resources/run-key-preflight.md)) — agents via `GET /v2/agents/<key>` (confirm `"status":"live"`), deployments via `POST /v2/deployments/get_config` (200 = invokable; 204 = no published version, stop and ask).
+For orq.ai targets, use `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `agents_list` or `deployments_list`, paged to the end with `starting_after` while `has_more`) MCP tool to **browse** available keys (`type: "agent"` or `type: "deployment"`). Then **verify the key with the run key** via REST or SDK (see [run-key preflight](../orq-shared/resources/run-key-preflight.md)) — agents via `GET /v2/agents/<key>` (confirm `"status":"live"`), deployments via `POST /v2/deployments/get_config` (200 = invokable; 204 = no published version, stop and ask).
 
 **For CLI** (`eq redteam` or `eq sim`): orient the user, then hand off to the appropriate companion skill — `orq-red-team` for adversarial testing, `orq-simulate-agent` for user simulation.
 
@@ -132,7 +134,7 @@ DataPoint(inputs={"question": "..."}, expected_output="...")   # inputs is free-
 
 **Re-scoring without re-generating:** Leave `inference` unset for `ExperimentInput` or `TraceInput`: it resolves to `False`, skips the jobs entirely, and runs evaluators against the response already in each row. Inline rows and datasets resolve to `True`; pass `inference=False` explicitly to replay their recorded responses. This is how you try a new judge against an old run without paying for generation twice.
 
-Check whether a dataset exists (MCP `search_entities` with `type: "dataset"`, or ask the user). If none exists, delegate to `orq-generate-synthetic-dataset`. Target 10–30 datapoints for meaningful scores (a head-to-head comparison planned in `orq-run-experiment` sets its own floor there). 1–4 rows are fine to prove the script runs, but report that run as a smoke test, not as a score.
+Check whether a dataset exists (MCP `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `datasets_list`) with `type: "dataset"`, or ask the user). If none exists, delegate to `orq-generate-synthetic-dataset`. Target 10–30 datapoints for meaningful scores (a head-to-head comparison planned in `orq-run-experiment` sets its own floor there). 1–4 rows are fine to prove the script runs, but report that run as a smoke test, not as a score.
 
 ---
 
@@ -395,4 +397,4 @@ Environment variables:
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

@@ -60,7 +60,7 @@ def make_job(model: str):
     @job(model)
     async def run(dp, _i):
         # call_model: define this yourself. Invoke the candidate on the datapoint
-        # input via your orq client / invoke_model and return its text output; keep
+        # input via your orq client / invoke_model (v3: responses_create) and return its text output; keep
         # every candidate identical except the model id. This example dataset uses a
         # 'text' input column for the prompt (see step 2 of SKILL.md), so dp.inputs['text'] is the prompt.
         # For an `agentic` task, return the produced file's text: that text is the
@@ -105,7 +105,7 @@ async def main():
 asyncio.run(main())
 ```
 
-Every job runs against every datapoint, so each candidate is one column. Verify the candidate model ids against `list_models` (orq MCP) before running; do not invent model ids.
+Every job runs against every datapoint, so each candidate is one column. Verify the candidate model ids against `list_models` (v3: `models_list_by_type`; on `orq mcp` without legacy: `models_list`) on the orq MCP before running; do not invent model ids.
 
 ## Read the results
 

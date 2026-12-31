@@ -34,3 +34,4 @@ doc_url,https://docs.orq.ai/docs/proxy/frameworks/openclaw,,openclaw page reacha
 doc_url,https://docs.orq.ai/docs/proxy/frameworks/pydantic-ai,,pydantic-ai page reachable
 doc_url,https://docs.orq.ai/docs/proxy/frameworks/semantic-kernel,,semantic-kernel page reachable
 doc_url,https://docs.orq.ai/docs/proxy/frameworks/smolagents,,smolagents page reachable
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 orq MCP server

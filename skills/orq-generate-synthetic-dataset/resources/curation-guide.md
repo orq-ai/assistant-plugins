@@ -13,7 +13,7 @@ Clean, deduplicate, balance, and augment an existing dataset — improving exper
 ## Phase 1: Fetch and Inventory
 
 1. **Find the target dataset:**
-   - Use `search_entities` with `type: "dataset"` to find datasets
+   - Use `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `datasets_list` with `search`) with `type: "dataset"` to find datasets. Legacy or v3: [mcp-versions.md](../../orq-shared/resources/mcp-versions.md)
    - Use HTTP API to get full dataset details and datapoints
 
 2. **Build an inventory:**
@@ -103,17 +103,17 @@ ALWAYS use this exact template:
 
 9. **Deduplicate** (with user confirmation):
    - Keep the most complete version of each duplicate group
-   - Use `delete_datapoints` to remove duplicates
+   - Use `delete_datapoints` (v3: `datasets_delete_datapoints`, where `datapoint_ids` becomes `item_ids`) to remove duplicates
    - Report: "[N] duplicates removed, [M] datapoints remaining"
 
 10. **Remove low-quality datapoints** (with user confirmation):
     - Show each datapoint marked for removal with reason
-    - Use `delete_datapoints` after confirmation
+    - Use `delete_datapoints` (v3: `datasets_delete_datapoints`) after confirmation
 
 11. **Resolve contradictions** (with user input):
     - Present each contradiction pair to the user
     - Ask which expected output is correct
-    - Use `update_datapoint` to fix or `delete_datapoints` to remove
+    - Use `update_datapoint` (v3: `datasets_update_datapoint`) to fix or `delete_datapoints` (v3: `datasets_delete_datapoints`) to remove
 
 12. **Rebalance** (with user confirmation):
     - For over-represented categories: optionally remove excess datapoints
@@ -124,7 +124,7 @@ ALWAYS use this exact template:
 13. **Generate targeted new datapoints** for gaps:
     - Use Mode 1 (structured generation) for maximum diversity when filling gaps
     - Focus on: under-represented categories, missing edge cases, missing difficulty levels
-    - Use `create_datapoints` to add new datapoints
+    - Use `create_datapoints` (v3: `datasets_create_datapoints`, `items` in place of `datapoints`) to add new datapoints
 
 14. **Validate new datapoints:**
     - Review generated datapoints for quality

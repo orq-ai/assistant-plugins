@@ -94,3 +94,124 @@ doc_url,https://docs.orq.ai/ai-studio/report-docs-problems,,report-docs-problems
 mcp_tool_args,submit_feedback,"{""category"": ""bug"", ""message"": ""list_traces returned no rows"", ""request_id"": ""req_1"", ""url"": ""https://my.orq.ai""}",the submit_feedback example arguments validate
 cli_flag,feedback submit,--category,orq feedback submit accepts --category
 cli_flag,feedback submit,--message,orq feedback submit accepts --message
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed by orq mcp
+mcp_v3_tool_param,feedback_submit,category,feedback_submit takes category
+mcp_v3_tool_param,feedback_submit,message,feedback_submit takes message
+mcp_v3_tool_param,feedback_submit,request_id,feedback_submit takes request_id
+mcp_v3_tool_param,feedback_submit,url,feedback_submit takes url
+mcp_v3_tool_exists,search_docs,,search_docs is a v3 tool (hosted only)
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities is a v3 tool (hosted only)
+mcp_v3_tool_exists,agents_list,,agents_list listed by orq mcp
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed by orq mcp
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_exists,agents_update,,agents_update listed by orq mcp
+mcp_v3_tool_param,agents_update,agent_key,agents_update takes agent_key
+mcp_v3_tool_param,agents_update,settings,agents_update takes settings at the top level
+mcp_v3_tool_exists,traces_list_fields,,traces_list_fields listed by orq mcp
+mcp_v3_tool_exists,traces_search,,traces_search listed by orq mcp
+mcp_v3_tool_param,traces_search,from,traces_search takes from
+mcp_v3_tool_param,traces_search,to,traces_search takes to
+mcp_v3_tool_param,traces_search,filters,traces_search takes filters
+mcp_v3_tool_param,traces_search,page_token,traces_search takes page_token
+mcp_v3_tool_exists,traces_aggregate,,traces_aggregate listed by orq mcp
+mcp_v3_tool_param,traces_aggregate,compute,traces_aggregate takes compute
+mcp_v3_tool_param,traces_aggregate,group_by,traces_aggregate takes group_by
+mcp_v3_tool_param,traces_aggregate,filters,traces_aggregate takes filters
+mcp_v3_tool_exists,traces_list_spans,,traces_list_spans listed by orq mcp
+mcp_v3_tool_param,traces_list_spans,trace_id,traces_list_spans takes trace_id
+mcp_v3_tool_param,traces_list_spans,page_token,traces_list_spans takes page_token
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed by orq mcp
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span takes trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span takes span_id
+mcp_v3_tool_exists,traces_get_conversation,,traces_get_conversation listed by orq mcp
+mcp_v3_tool_param,traces_get_conversation,trace_id,traces_get_conversation takes trace_id
+mcp_v3_tool_param,traces_get_conversation,span_id,traces_get_conversation takes span_id
+mcp_v3_tool_exists,reporting_query,,reporting_query listed by orq mcp
+mcp_v3_tool_param,reporting_query,metric,reporting_query takes metric
+mcp_v3_tool_param,reporting_query,group_by,reporting_query takes group_by
+mcp_v3_tool_param,reporting_query,mode,reporting_query takes mode
+mcp_v3_tool_exists,telemetry_query,,telemetry_query listed by orq mcp
+mcp_v3_tool_exists,analytics_query,,analytics_query is a v3 tool (hosted only)
+mcp_v3_tool_exists,get_analytics_overview,,get_analytics_overview is a v3 tool (hosted only)
+mcp_v3_tool_exists,experiments_create_task,,experiments_create_task listed by orq mcp
+mcp_v3_tool_param,experiments_create_task,experiment_id,experiments_create_task takes experiment_id
+mcp_v3_tool_param,experiments_create_task,run_id,experiments_create_task takes run_id
+mcp_tool_exists,list_traces,,list_traces listed on MCP server
+mcp_tool_exists,create_experiment,,create_experiment listed on MCP server
+mcp_tool_exists,search_docs,,search_docs listed on MCP server
+mcp_v3_tool_exists,evals_all,,evals_all (or evals_list) listed on the v3 MCP server
+mcp_v3_tool_exists,logs_search,,logs_search listed on the v3 MCP server
+mcp_v3_tool_exists,logs_query,,logs_query listed on the v3 MCP server
+mcp_v3_tool_exists,logs_get_context,,logs_get_context listed on the v3 MCP server
+mcp_v3_tool_exists,logs_get_patterns,,logs_get_patterns listed on the v3 MCP server
+mcp_v3_tool_exists,logs_list_facets,,logs_list_facets listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_query_run,,experiments_query_run listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_get_config,,deployments_get_config listed on the v3 MCP server
+mcp_v3_tool_exists,pii_detect,,pii_detect listed on the v3 MCP server
+mcp_v3_tool_exists,agents_create,,agents_create listed on the v3 MCP server
+mcp_v3_tool_exists,responses_create,,responses_create listed on the v3 MCP server
+mcp_v3_tool_exists,responses_get,,responses_get listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create,,datasets_create listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_delete,,datasets_delete listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list_datapoints,,datasets_list_datapoints listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create_datapoints,,datasets_create_datapoints listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_update_datapoint,,datasets_update_datapoint listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_delete_datapoints,,datasets_delete_datapoints listed on the v3 MCP server
+mcp_v3_tool_exists,evals_create,,evals_create listed on the v3 MCP server
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_exists,evals_update,,evals_update listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_list_runs,,experiments_list_runs listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_get_run,,experiments_get_run listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create,,experiments_create listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create_eval,,experiments_create_eval listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_execute_run,,experiments_execute_run listed on the v3 MCP server
+mcp_v3_tool_exists,skills_create,,skills_create listed on the v3 MCP server
+mcp_v3_tool_exists,skills_get,,skills_get listed on the v3 MCP server
+mcp_v3_tool_exists,skills_list,,skills_list listed on the v3 MCP server
+mcp_v3_tool_exists,skills_update,,skills_update listed on the v3 MCP server
+mcp_v3_tool_exists,skills_delete,,skills_delete listed on the v3 MCP server
+mcp_v3_tool_exists,logs_get,,logs_get listed on the v3 MCP server
+mcp_v3_tool_exists,logs_list_trace,,logs_list_trace listed on the v3 MCP server
+mcp_v3_tool_exists,logs_list_facet_values,,logs_list_facet_values listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_list,,monitors_list listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_list_presets,,monitors_list_presets listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_get,,monitors_get listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_create,,monitors_create listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_update,,monitors_update listed on the v3 MCP server
+mcp_v3_tool_exists,monitors_delete,,monitors_delete listed on the v3 MCP server
+mcp_v3_tool_exists,projects_list,,projects_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,prompts_list,,prompts_list listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list,,datasets_list listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_list,,experiments_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_list,,evals_list listed on the v3 MCP server
+mcp_v3_tool_exists,knowledge_bases_list,,knowledge_bases_list listed on the v3 MCP server
+mcp_v3_tool_exists,memory_stores_list,,memory_stores_list listed on the v3 MCP server
+mcp_v3_tool_exists,agents_delete,,agents_delete listed on the v3 MCP server
+mcp_v3_tool_exists,evals_delete,,evals_delete listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_delete,,experiments_delete listed on the v3 MCP server
+mcp_v3_tool_exists,prompts_delete,,prompts_delete listed on the v3 MCP server
+mcp_v3_tool_exists,knowledge_bases_delete,,knowledge_bases_delete listed on the v3 MCP server
+mcp_v3_tool_exists,memory_stores_delete,,memory_stores_delete listed on the v3 MCP server
+mcp_v3_tool_exists,tools_delete,,tools_delete listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list_versions,,deployments_list_versions listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,model_catalog_list,,model_catalog_list listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create_run,,experiments_create_run listed on the v3 MCP server
+mcp_v3_tool_exists,models_list_2,,models_list_2 listed on the v3 MCP server
+mcp_tool_exists,create_deployment,,create_deployment listed on MCP server
+mcp_tool_exists,delete_dataset,,delete_dataset listed on MCP server
+mcp_tool_exists,delete_entity,,delete_entity listed on MCP server
+mcp_tool_exists,find_log_patterns,,find_log_patterns listed on MCP server
+mcp_tool_exists,get_log,,get_log listed on MCP server
+mcp_tool_exists,get_log_context,,get_log_context listed on MCP server
+mcp_tool_exists,invoke_agent,,invoke_agent listed on MCP server
+mcp_tool_exists,invoke_model,,invoke_model listed on MCP server
+mcp_tool_exists,list_log_facet_values,,list_log_facet_values listed on MCP server
+mcp_tool_exists,list_log_facets,,list_log_facets listed on MCP server
+mcp_tool_exists,list_trace_logs,,list_trace_logs listed on MCP server
+mcp_tool_exists,query_log_aggregates,,query_log_aggregates listed on MCP server
+mcp_tool_exists,retrieve_agent_response,,retrieve_agent_response listed on MCP server
+mcp_tool_exists,search_logs,,search_logs listed on MCP server
+mcp_tool_exists,update_llm_eval,,update_llm_eval listed on MCP server
+mcp_tool_exists,update_python_eval,,update_python_eval listed on MCP server

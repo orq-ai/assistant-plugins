@@ -11,24 +11,26 @@ MCP tools and HTTP API endpoints used by the orq-run-experiment skill.
 
 ## MCP Tools
 
-Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback.
+Use the orq MCP server as the primary interface: legacy (`https://my.orq.ai/v2/mcp`) or v3 (hosted, or `orq mcp`). For operations not yet available via MCP, use the HTTP API as fallback.
 
-| Tool | Purpose |
-|------|---------|
-| `create_llm_eval` | Create an LLM evaluator |
-| `create_python_eval` | Create a Python evaluator for code-based checks |
-| `get_llm_eval` / `get_python_eval` | Retrieve an evaluator by ID |
-| `list_traces` | List and filter traces for error analysis |
-| `list_spans` | List spans within a trace |
-| `get_span` | Get detailed span information |
-| `get_agent` | Get agent configuration and details |
-| `create_agent` | Create a new agent |
-| `create_experiment` | Create and run an experiment |
-| `list_experiment_runs` | List experiment runs |
-| `get_experiment_run` | Get experiment run details |
-| `list_models` | List available models (including embedding models) |
-| `get_analytics_overview` | Quick health check — error rate, request volume before experiments |
-| `query_analytics` | Drill-down analytics — correlate experiment results with production metrics |
+Which one is connected, argument differences and the fallback for the v3 tools `orq mcp` lacks: [mcp-versions.md](../../orq-shared/resources/mcp-versions.md).
+
+| Legacy tool | v3 tool | Purpose |
+|------|------|---------|
+| `create_llm_eval` | `evals_create` (`body.type: "llm_eval"`) | Create an LLM evaluator |
+| `create_python_eval` | `evals_create` (`body.type: "python_eval"`) | Create a Python evaluator for code-based checks |
+| `get_llm_eval` / `get_python_eval` | `evals_get` (`id` only, no key) | Retrieve an evaluator by ID |
+| `list_traces` | `traces_search` (`from` and `to` required) | List and filter traces for error analysis |
+| `list_spans` | `traces_list_spans` | List spans within a trace |
+| `get_span` | `traces_get_span` (`trace_id` and `span_id`) | Get detailed span information |
+| `get_agent` | `agents_retrieve` (`agent_key`) | Get agent configuration and details |
+| `create_agent` | `agents_create` | Create a new agent |
+| `create_experiment` | `experiments_create`, `experiments_create_task`, `experiments_create_eval`, `experiments_execute_run` | Create and run an experiment |
+| `list_experiment_runs` | `experiments_list_runs` (`experiment_id`) | List experiment runs |
+| `get_experiment_run` | `experiments_get_run`, then `experiments_query_run` for rows | Get experiment run details |
+| `list_models` | `models_list_by_type` (hosted v3 only; on `orq mcp` without legacy: `models_list`) | List available models (including embedding models) |
+| `get_analytics_overview` | `get_analytics_overview` (hosted v3 only; on `orq mcp` without legacy: `reporting_query`) | Quick health check — error rate, request volume before experiments |
+| `query_analytics` | `analytics_query` (hosted v3 only; on `orq mcp` without legacy: `reporting_query`) | Drill-down analytics — correlate experiment results with production metrics |
 
 ## Experiments API (v3)
 

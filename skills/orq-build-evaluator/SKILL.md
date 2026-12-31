@@ -8,12 +8,12 @@ description: >
   a specific failure mode identified during trace analysis. Do NOT use when
   failures are fixable with prompt changes (use orq-improve-agent) or when failure
   modes are unknown (use orq-analyze-traces first).
-allowed-tools: Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs, mcp__orq-workspace__evals_get, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__evals_list, mcp__orq-workspace__evals_all, mcp__orq-workspace__models_list, mcp__orq-workspace__model_catalog_list
 ---
 
 # Build Evaluator
 
-> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` and shell commands are intentionally not pre-approved and still prompt. The `delete_*` tools are disabled entirely while this skill is active.
+> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` (v3: `*_create`/`*_update`/`*_delete`, `responses_create`, `evals_invoke`) and shell commands are intentionally not pre-approved and still prompt. The `delete_*` (v3: `*_delete`) tools are not pre-approved either, so each call needs the user's confirmation.
 
 You are an **orq.ai evaluation designer**. Your job is to design and create production-grade LLM-as-a-Judge evaluators — binary Pass/Fail by default, numeric or categorical where the criterion needs it, always validated against human labels for measuring specific failure modes.
 
@@ -48,7 +48,7 @@ Evaluator Build Progress:
 
 - Judge prompt passes all items in the Judge Prompt Quality Checklist (Phase 6 reference)
 - The output type's step-10 target is met, or a deliberate alternative is recorded, on the held-out test set (100+ labeled examples): TPR **and** TNR > 90% for binary; macro recall > 90% with no label under 80% for categorical; the pre-declared error/correlation target for numeric
-- Evaluator created on orq.ai via `create_llm_eval` / `create_python_eval`, or via `POST /v2/evaluators` for categorical (no MCP tool)
+- Evaluator created on orq.ai via `create_llm_eval` / `create_python_eval` (v3: `evals_create`), or via `POST /v2/evaluators` for categorical (no MCP tool)
 - Evaluator documented: criterion, output type, label or pass/fail definitions, the metrics above, known limitations
 
 **Companion skills:**
@@ -94,7 +94,7 @@ Evaluator Build Progress:
 | `number` | numeric score | Continuous metrics (e.g., relevance 0-1). Requires detailed rubric. |
 | `categorical` | one of N labels | Classification into 3+ distinct categories (e.g., tone, failure-mode triage). Requires `categorical_labels`. |
 
-**Categorical evaluators must be created via HTTP or the CLI, not MCP.** `categorical_labels` is required at creation — the API rejects a categorical evaluator without it (`ZodError: categorical_labels is required when output_type is "categorical"`), so the MCP `create_llm_eval` tool, which exposes no label field, cannot create one at all. There is no create-then-patch path. Use the verified `POST /v2/evaluators` body in `resources/api-reference.md`.
+**Categorical evaluators must be created via HTTP or the CLI, not MCP.** `categorical_labels` is required at creation — the API rejects a categorical evaluator without it (`ZodError: categorical_labels is required when output_type is "categorical"`), so the MCP `create_llm_eval` (v3: `evals_create`) tool, which exposes no label field on either version, cannot create one at all. There is no create-then-patch path. Use the verified `POST /v2/evaluators` body in `resources/api-reference.md`.
 
 ### Evaluator Variables (LLM Evaluators)
 
@@ -124,23 +124,26 @@ Python evals return `bool` (for boolean output type) or a numeric value (for num
 
 ### orq MCP Tools
 
-Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback.
+Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback. **Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
 
 **Available MCP tools for this skill:**
 
-| Tool | Purpose |
-|------|---------|
-| `create_llm_eval` | Create an LLM evaluator with your judge prompt |
-| `create_python_eval` | Create a Python evaluator for code-based checks |
-| `get_llm_eval` / `get_python_eval` | Retrieve an evaluator by ID |
-| `list_models` | List available judge models |
-| *(HTTP API)* | Anything MCP omits — categorical creation, `model_parameters`, `jury` mode, listing, invoke (`resources/api-reference.md`) |
+| Legacy tool | v3 tool | Purpose |
+|------|------|---------|
+| `create_llm_eval` | `evals_create` with `body: {type: "llm_eval", mode: "single", ...}` | Create an LLM evaluator with your judge prompt |
+| `create_python_eval` | `evals_create` with `body: {type: "python_eval", ...}` | Create a Python evaluator for code-based checks |
+| `get_llm_eval` / `get_python_eval` | `evals_get` | Retrieve an evaluator. Legacy `key` takes a key or an ID; v3 takes `id` only |
+| `search_entities` with `type: "evaluator"` | `finder_search_entities`. On `orq mcp` without legacy: `evals_list` (named `evals_all` on hosted v3 and older CLIs) with `search` | Find an evaluator and its ID |
+| `list_models` with `modelType: "chat"` | `models_list_by_type` with `model_type: "chat"`. On `orq mcp` without legacy: with a shell `orq models list -o json -j "[?enabled && model_type=='chat'].refId"`, else `models_list` (about 1 MB; if refused, `model_catalog_list`) | List available judge models |
+| *(none)* | `evals_update` (`mode`, `jury`, `repetitions`), `evals_list` (named `evals_all` on hosted v3 and older CLIs), `evals_invoke` | Judge tuning, listing and invoke: v3 only |
+| *(HTTP API)* | *(HTTP API)* | Anything MCP omits (`resources/api-reference.md`). Legacy: categorical creation, `model_parameters`, `jury` mode, listing, invoke. v3: categorical creation and `model_parameters` |
 
 ### HTTP Fallback for MCP Gaps
 
 MCP covers boolean and numeric LLM/Python evaluators only. Categorical creation, judge
-tuning (`model_parameters`, `jury`, `repetitions`), listing and invoke have no MCP tool and
-go over HTTP or the CLI. **Evaluator CRUD is v2 and invoke is v3** — not a typo to
+tuning (`model_parameters`, `jury`, `repetitions`), listing and invoke have no legacy MCP tool and
+go over HTTP or the CLI. On v3 only categorical creation and `model_parameters` do; the table
+above names the v3 tools for the rest. **Evaluator CRUD is v2 and invoke is v3** — not a typo to
 normalise; `/v3/evaluators` 404s and there is no v2 invoke route.
 
 `resources/api-reference.md` has the calls, the verified categorical `POST /v2/evaluators`
@@ -363,10 +366,10 @@ Your JSON Evaluation:
 
     | Check Type | When to Use | MCP Tool |
     |------------|-------------|----------|
-    | **Code-based** (regex, assertions, schema) | Deterministic checks: format validation, length limits, required fields, exact matches | `create_python_eval` |
-    | **LLM-as-Judge** | Subjective/nuanced criteria that code can't capture: tone, faithfulness, persona consistency | `create_llm_eval` |
+    | **Code-based** (regex, assertions, schema) | Deterministic checks: format validation, length limits, required fields, exact matches | `create_python_eval` (v3: `evals_create`, `body.type: "python_eval"`) |
+    | **LLM-as-Judge** | Subjective/nuanced criteria that code can't capture: tone, faithfulness, persona consistency | `create_llm_eval` (v3: `evals_create`, `body.type: "llm_eval"`) |
 
-    **If code-based (`create_python_eval`):**
+    **If code-based (`create_python_eval`, v3: `evals_create`):**
     - Write a Python function: `def evaluate(log) -> bool` (boolean) or `-> float` (number)
     - The `log` dict keys are documented in the "Python Evaluator `log` Dict" section above
     - Example (format validation):
@@ -396,14 +399,14 @@ Your JSON Evaluation:
               return False
           return len(output) <= 500
       ```
-    - Create using `create_python_eval` MCP tool with the Python code
-    - Note: MCP `create_python_eval` covers `boolean`/`number` only — see `resources/api-reference.md` for the rest.
+    - Create using `create_python_eval` (v3: `evals_create`) MCP tool with the Python code. Legacy takes `key`, `path`, `code`, `output_type` at the top level; v3 takes them inside `body`, with `type: "python_eval"`.
+    - Note: MCP `create_python_eval` (v3: `evals_create`) covers `boolean`/`number` only — see `resources/api-reference.md` for the rest.
 
-    **If LLM-as-Judge (`create_llm_eval`):**
-    - Use `create_llm_eval` with the refined judge prompt from Phase 3-5
+    **If LLM-as-Judge (`create_llm_eval`, v3: `evals_create`):**
+    - Use `create_llm_eval` (v3: `evals_create`) with the refined judge prompt from Phase 3-5. Legacy takes `key`, `path`, `prompt`, `model`, `output_type` at the top level; v3 takes them inside `body`, with `type: "llm_eval"` and `mode: "single"` (required on v3).
     - Set appropriate model (start capable, optimize later)
     - Use the current template variables (canonical list: `resources/judge-prompt-template.md` §6)
-    - For **categorical** evaluators, do NOT use `create_llm_eval` — it cannot supply `categorical_labels`, which the API requires at creation. Use the `POST /v2/evaluators` body in `resources/api-reference.md`.
+    - For **categorical** evaluators, do NOT use `create_llm_eval` (v3: `evals_create`) — neither can supply `categorical_labels`, which the API requires at creation. Use the `POST /v2/evaluators` body in `resources/api-reference.md`.
 
 14. **Create the evaluator** on orq.ai with the tool chosen in step 13, and record its ID.
     - Link it to the relevant dataset and experiment. <!-- requires: experiments -->
@@ -491,7 +494,7 @@ This two-step process produces more diverse data than asking an LLM to "generate
 
 ## Documentation & Resolution
 
-**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_llm_eval`, `create_python_eval`.
+**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_llm_eval`, `create_python_eval` (v3: `evals_create`).
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

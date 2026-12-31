@@ -15,6 +15,10 @@ Bare MCP tool names are confirmed against the live server, so set ORQ_API_KEY.
 Names the server does not list are printed, not written: add one by hand only
 when the skill really means an orq MCP tool (that is drift).
 
+v3 tool names (`agents_retrieve`) become mcp_v3_* rows: every non-legacy-shaped
+`mcp__server__name`, and every backticked name `orq mcp list` or the hosted-only
+set knows. Without the orq CLI only the first name in each `(v3: ...)` is taken.
+
 Usage:
     uv run --no-project python tests/scripts/bootstrap_factual_tests.py --skill X          # new skill
     uv run --no-project python tests/scripts/bootstrap_factual_tests.py --dry-run          # preview all
@@ -40,7 +44,10 @@ from run_factual_tests import (
     MCP_URL,
     PHASE1_TYPES,
     REQUIRED_COLUMNS,
+    V3_HOSTED_ONLY,
+    FactualTestRunner,
     MCPClient,
+    SkipCheck,
 )
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent
@@ -58,6 +65,12 @@ MCP_BACKTICK_RE = re.compile(rf"(?<![\w.])`({MCP_NAME})(?:\(\))?`")
 MCP_CALL_RE = re.compile(rf"(?<![\w.`])({MCP_NAME})\(([^()\n]*)\)")
 # `search_entities` ... (`type: "evaluator"`) on one line
 MCP_BACKTICK_PARAM_RE = re.compile(rf"`({MCP_NAME})`[^\n`]{{0,60}}`([a-z_][a-z0-9_]*)\s*:")
+# Legacy tools are verb_noun, v3 tools resource_verb: no v3 tool starts with a legacy verb
+# except the two hosted-only ones that kept their legacy name.
+LEGACY_SHAPE_RE = re.compile(rf"(?:{'|'.join(MCP_VERBS)}|submit)_")
+# `get_agent` (v3: `agents_retrieve`), possibly several names and a note on arguments.
+V3_INLINE_RE = re.compile(r"\(v3:([^)\n]*)\)")
+BACKTICK_NAME_RE = re.compile(r"`([a-z][a-z0-9]*(?:_[a-z0-9]+)+)`")
 KWARG_RE = re.compile(r"(?:^|,)\s*([a-z_][a-z0-9_]*)\s*=")
 
 IMPORT_FROM_RE = re.compile(r"\bfrom\s+([\w.]+)\s+import\s+\(?([\w*, \t]+)\)?")
@@ -182,6 +195,38 @@ def live_mcp_tools() -> set[str] | None:
     return set(MCPClient(MCP_URL, api_key).list_tools())
 
 
+def v3_tool_names() -> set[str] | None:
+    """Every v3 tool name (`orq mcp list` plus the hosted-only ones), or None without a CLI that has `orq mcp`."""
+    try:
+        return set(FactualTestRunner().v3_tools()) | V3_HOSTED_ONLY
+    except (SkipCheck, RuntimeError) as exc:
+        print(f"orq mcp list: {exc}", file=sys.stderr)
+        return None
+
+
+def extract_mcp_v3(frontmatter: dict[str, str], body: str, rows: Rows, v3: set[str] | None, unknown: set[str]) -> None:
+    def add(tool: str) -> None:
+        rows.add("mcp_v3_tool_exists", tool, "", f"{tool} listed on the v3 MCP server")
+
+    for text in (frontmatter.get("allowed-tools", ""), body):
+        for m in MCP_TOOL_RE.finditer(text):
+            if not LEGACY_SHAPE_RE.match(m.group(1)):
+                add(m.group(1))
+    for m in V3_INLINE_RE.finditer(body):
+        names = BACKTICK_NAME_RE.findall(m.group(1))
+        if v3 is None:
+            names = names[:1]  # the rest may be arguments; they cannot be told apart
+        for name in names:
+            if v3 is None or name in v3:
+                add(name)
+            elif names.index(name) == 0:
+                unknown.add(name)
+    if v3 is not None:
+        for m in BACKTICK_NAME_RE.finditer(body):
+            if m.group(1) in v3 and not LEGACY_SHAPE_RE.match(m.group(1)):
+                add(m.group(1))
+
+
 def extract_mcp(frontmatter: dict[str, str], body: str, rows: Rows, live: set[str] | None, unknown: set[str]) -> None:
     """A `mcp__server__tool` name is a claim and always becomes a row. A bare
     `verb_noun` name is only a candidate: agent built-in tools, framework
@@ -189,7 +234,8 @@ def extract_mcp(frontmatter: dict[str, str], body: str, rows: Rows, live: set[st
     live server lists it, and lands in `unknown` for review otherwise."""
     for text in (frontmatter.get("allowed-tools", ""), body):
         for m in MCP_TOOL_RE.finditer(text):
-            rows.add("mcp_tool_exists", m.group(1), "", f"{m.group(1)} listed on MCP server")
+            if LEGACY_SHAPE_RE.match(m.group(1)):  # the rest are v3 names, see extract_mcp_v3
+                rows.add("mcp_tool_exists", m.group(1), "", f"{m.group(1)} listed on MCP server")
 
     def candidate(tool: str) -> bool:
         if live is not None and tool in live:
@@ -338,7 +384,9 @@ def extract_packages(body: str, rows: Rows) -> None:
         rows.add("npm_package", pkg, "", f"{pkg} on npm")
 
 
-def process_skill(skill_dir: Path, live: set[str] | None, unknown: set[str]) -> list[TestRow]:
+def process_skill(
+    skill_dir: Path, live: set[str] | None, unknown: set[str], v3: set[str] | None = None, unknown_v3: set[str] | None = None
+) -> list[TestRow]:
     skill_md = skill_dir / "SKILL.md"
     if not skill_md.exists():
         return []
@@ -353,6 +401,7 @@ def process_skill(skill_dir: Path, live: set[str] | None, unknown: set[str]) -> 
 
     rows = Rows()
     extract_mcp(frontmatter, body, rows, live, unknown)
+    extract_mcp_v3(frontmatter, body, rows, v3, unknown_v3 if unknown_v3 is not None else set())
     extract_sdk_imports(body, rows)
     extract_sdk_methods(body, rows)
     extract_cli(body, rows)
@@ -378,6 +427,10 @@ def main() -> None:
     if live is None:
         print("ORQ_API_KEY not set: bare MCP tool names cannot be confirmed and are all listed for review", file=sys.stderr)
 
+    v3 = v3_tool_names()
+    if v3 is None:
+        print("no orq CLI with `orq mcp`: v3 tool names are taken from mcp__ names and the first name in each (v3: ...) only", file=sys.stderr)
+
     total = 0
     skills_written = 0
     kept: list[str] = []
@@ -390,8 +443,11 @@ def main() -> None:
             continue
 
         unknown: set[str] = set()
-        rows = process_skill(skill_dir, live, unknown)
+        unknown_v3: set[str] = set()
+        rows = process_skill(skill_dir, live, unknown, v3, unknown_v3)
         name = skill_dir.name
+        if unknown_v3:
+            print(f"{name}: written as (v3: ...) but not a v3 tool, check for drift: {', '.join(sorted(unknown_v3))}", file=sys.stderr)
         if unknown:
             print(f"{name}: not on the MCP server, add by hand only if it is drift: {', '.join(sorted(unknown))}", file=sys.stderr)
         csv_path = FACTUAL_DIR / f"{name}.csv"

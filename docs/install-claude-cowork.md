@@ -41,6 +41,8 @@ For CI or a machine without a browser, add the server yourself with an API key i
 claude mcp add --transport http orq https://my.orq.ai/v2/mcp --header "Authorization: Bearer $ORQ_API_KEY"
 ```
 
+The v3 orq MCP server in the orq CLI (`orq mcp`, tools named like `agents_retrieve`) works with the skills too, alone or next to this server: see [`orq mcp` in MANUAL_INSTALL.md](../MANUAL_INSTALL.md#v3-server-from-the-orq-cli-orq-mcp). In Claude Code: `claude mcp add orq-cli -- orq mcp`.
+
 ---
 
 ## Verify

@@ -10,19 +10,21 @@ MCP tools and HTTP API endpoints used by the orq-build-agent skill.
 
 ## MCP Tools
 
-Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback.
+Use the orq MCP server as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback.
 
-| Tool | Purpose |
-|------|---------|
-| `create_agent` | Create a new agent with configuration |
-| `get_agent` | Get agent details — verify configuration after creation or updates |
-| `update_agent` | Update agent configuration (instructions, model, tools) — iterate without recreating |
-| `search_entities` | Find agents, knowledge bases (`type: "knowledge"`), memory stores (`type: "memory_store"`), evaluators (`type: "evaluator"`) |
-| `search_directories` | Discover workspace project structure and paths — useful for KB `path` selection |
-| `list_models` | List available models for agent configuration |
-| `create_llm_eval` | Create evaluators for quality comparison |
-| `get_llm_eval` / `get_python_eval` | Retrieve an evaluator by ID |
-| `list_traces` | Inspect traces for latency/cost data |
+Two versions exist: legacy (hosted at `https://my.orq.ai/v2/mcp`) and v3 (hosted, or `orq mcp` from the CLI). Use the column whose names the session offers; both offered means v3. Detection, arguments and fallbacks: [`mcp-versions.md`](../../orq-shared/resources/mcp-versions.md).
+
+| Legacy tool | v3 tool | Purpose |
+|------|------|---------|
+| `create_agent` | `agents_create` (also requires `role` and `settings`) | Create a new agent with configuration |
+| `get_agent` | `agents_retrieve` (`agent_key`, not `key`) | Get agent details — verify configuration after creation or updates |
+| `update_agent` | `agents_update` (`agent_key` and the changed fields at the top level, no `updates` object; legacy `updates` requires `versionIncrement` and `versionDescription`, v3 `version_increment` and `version_description` are optional) | Update agent configuration (instructions, model, tools) — iterate without recreating |
+| `search_entities` | `finder_search_entities`. On `orq mcp` without legacy: `agents_list`, `knowledge_bases_list`, `memory_stores_list`, `evals_list` (named `evals_all` on hosted v3 and older CLIs) | Find agents, knowledge bases (`type: "knowledge"`), memory stores (`type: "memory_store"`), evaluators (`type: "evaluator"`) |
+| `search_directories` | `finder_list_directories`. On `orq mcp` without legacy: `projects_list`, then reuse an existing entity's `path` | Discover workspace project structure and paths — useful for KB `path` selection |
+| `list_models` | `models_list_by_type` (`model_type`). On `orq mcp` without legacy: `models_list`, filter on `model_type` | List available models for agent configuration |
+| `create_llm_eval` | `evals_create` (fields inside `body`, with `type: "llm_eval"` and `mode: "single"`) | Create evaluators for quality comparison |
+| `get_llm_eval` / `get_python_eval` | `evals_get` (`id` only, never a key) | Retrieve an evaluator by ID |
+| `list_traces` | `traces_search` (`from` and `to` required, filters in a `filters` list) | Inspect traces for latency/cost data |
 
 ## HTTP API
 

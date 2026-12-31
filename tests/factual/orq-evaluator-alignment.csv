@@ -1,1 +1,2 @@
 test_type,target,assertion,description
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

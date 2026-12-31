@@ -48,3 +48,51 @@ doc_url,https://docs.orq.ai/reference/experiments/create-a-run,,Experiments API 
 cli_subcommand,experiments,,orq experiments exists
 mcp_tool_param,search_entities,type,search_entities takes type
 mcp_tool_args,search_entities,"{""type"": ""agent""}",search_entities(type=agent) matches the schema
+mcp_v3_tool_exists,experiments_list_runs,,experiments_list_runs listed on the v3 MCP server
+mcp_v3_tool_param,experiments_list_runs,experiment_id,experiments_list_runs takes experiment_id
+mcp_v3_tool_exists,experiments_get_run,,experiments_get_run listed on the v3 MCP server
+mcp_v3_tool_param,experiments_get_run,experiment_id,experiments_get_run takes experiment_id
+mcp_v3_tool_param,experiments_get_run,run_id,experiments_get_run takes run_id
+mcp_v3_tool_exists,experiments_query_run,,experiments_query_run listed on the v3 MCP server
+mcp_v3_tool_param,experiments_query_run,experiment_id,experiments_query_run takes experiment_id
+mcp_v3_tool_param,experiments_query_run,run_id,experiments_query_run takes run_id
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list_datapoints,,datasets_list_datapoints listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list,,datasets_list listed on the v3 MCP server
+mcp_v3_tool_param,datasets_list,search,datasets_list takes search
+mcp_v3_tool_exists,datasets_create,,datasets_create listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create_datapoints,,datasets_create_datapoints listed on the v3 MCP server
+mcp_v3_tool_param,datasets_create_datapoints,items,datasets_create_datapoints takes items
+mcp_v3_tool_exists,evals_create,,evals_create listed on the v3 MCP server
+mcp_v3_tool_param,evals_create,body,evals_create takes body
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_param,evals_get,id,evals_get takes id
+mcp_v3_tool_exists,experiments_create,,experiments_create listed on the v3 MCP server
+mcp_v3_tool_param,experiments_create,display_name,experiments_create takes display_name
+mcp_v3_tool_param,experiments_create,dataset_id,experiments_create takes dataset_id
+mcp_v3_tool_exists,experiments_create_task,,experiments_create_task listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create_eval,,experiments_create_eval listed on the v3 MCP server
+mcp_v3_tool_param,experiments_create_eval,evaluator_id,experiments_create_eval takes evaluator_id
+mcp_v3_tool_exists,experiments_execute_run,,experiments_execute_run listed on the v3 MCP server
+mcp_v3_tool_param,experiments_execute_run,scope,experiments_execute_run takes scope
+mcp_v3_tool_exists,experiments_create_run,,experiments_create_run listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_get_run_metrics,,experiments_get_run_metrics listed on the v3 MCP server
+mcp_v3_tool_param,experiments_get_run_metrics,baseline_run_id,experiments_get_run_metrics takes baseline_run_id
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 MCP server
+mcp_v3_tool_param,traces_search,from,traces_search takes from
+mcp_v3_tool_param,traces_search,to,traces_search takes to
+mcp_v3_tool_exists,traces_list_spans,,traces_list_spans listed on the v3 MCP server
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed on the v3 MCP server
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span takes trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span takes span_id
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_exists,agents_create,,agents_create listed on the v3 MCP server
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,get_analytics_overview,,get_analytics_overview listed on the v3 MCP server
+mcp_v3_tool_exists,analytics_query,,analytics_query listed on the v3 MCP server
+mcp_v3_tool_exists,reporting_query,,reporting_query listed on the v3 MCP server
+mcp_v3_tool_exists,search_docs,,search_docs listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

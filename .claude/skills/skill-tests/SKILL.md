@@ -40,7 +40,8 @@ before they approve it.
   `uv run --no-project python tests/scripts/bootstrap_factual_tests.py --skill <name> --dry-run`,
   show the rows, and let the user prune false positives (delete whole rows) before
   writing without `--dry-run` (`--new` adds missing rows to an existing CSV and keeps
-  its review). It needs `ORQ_API_KEY` to confirm MCP tool names.
+  its review). It needs `ORQ_API_KEY` to confirm legacy MCP tool names, and the orq
+  CLI to confirm v3 ones (`orq mcp list`, no key).
 - **Eval cases** are hand-written in the format in [Case format](#case-format).
   Read the skill's SKILL.md, then draft in the conversation only:
   - an invocation case: a prompt a real user would type, in their words, not the
@@ -76,6 +77,12 @@ nothing yet.
 **Factual setup:** one row per thing a SKILL.md names, in `tests/factual/<skill>.csv`,
 checked against the live CLI, MCP server, package indexes and docs. Count the rows for
 the selected skills (lines in their CSVs minus the header). Free, about a minute.
+`mcp_tool_*` rows check the legacy hosted MCP server (needs `ORQ_API_KEY`);
+`mcp_v3_tool_exists` and `mcp_v3_tool_param` rows check v3 tool names against
+`orq mcp list` (no key) plus the nine tools only the hosted v3 server has. Those nine
+pass an existence check by name alone, and a param row on one is skipped: their
+schemas are not in the CLI. `evals_list` and `evals_all` are one tool (`V3_RENAMED` in
+`run_factual_tests.py`): a row naming either passes when the CLI lists either.
 
 **Eval setup:** list the selected cases, the number of agent runs, the model per
 agent, and each case's runs and threshold (load `.env` first, as in step 6):
@@ -122,6 +129,23 @@ Before running anything, state the config and wait for the user to confirm it:
   Code only Claude models; a wrong one fails as a run error. Lite and nano tiers tend
   to fail as models before they reach the skill decision, so recommend a flash, mini
   or haiku tier as the floor, but the choice is the user's.
+- **MCP server:** `--mcp legacy` (default, the hosted server) or `--mcp v3` (`orq mcp`
+  on stdio, under the same server name). To compare, run the same selection once
+  with each and a separate `--json` file; the summary records `mcp`. v3 limits:
+  - It needs `--unsafe-host`: the container image's orq CLI has no `orq mcp`, so
+    `--container --mcp v3` is refused.
+  - Cases stay in legacy names and are translated through `LEGACY_TO_V3` in
+    `run_evals.py`. An expected legacy tool passes when any one of its v3
+    replacements is called.
+  - The agent is offered only the v3 replacements of the legacy tools, not all of
+    `orq mcp`, and no write tools unless `--mcp-v3-writes` is passed. Without it a
+    forbidden write cannot be attempted, so an "asks first" case shows less on v3
+    than on legacy; a case that allows a write is refused until the flag is set. `traces_list_fields`
+    is offered with `list_traces` (`V3_COMPANIONS`) and never counts as it.
+  - `orq mcp` lacks the hosted-only tools (`finder_search_entities`,
+    `models_list_by_type`, `search_docs`, ...). The translation also allows the tools
+    `orq mcp` has for the same step (`agents_list`, `models_list`, ...); `search_docs`
+    and `create_deployment` have none.
 - **Cost cap and upload:** the cap (`--max-cost-usd`), and whether results upload to
   orq (`--no-send` skips it).
 
@@ -169,6 +193,7 @@ Each Bash call starts a fresh shell, so load `.env` in the same call as the runn
 mkdir -p tests/eval-results
 uv run tests/scripts/run_factual_tests.py --json [--skill <name>] > tests/eval-results/factual.json
 uv run tests/scripts/run_evals.py --container --json tests/eval-results/evals.json [--skill <name>] [--case <id>] [--agent <agent>] [--runs <n>] [--pass-threshold <x>] [--claude-model <id>] [--opencode-model <id>]
+uv run tests/scripts/run_evals.py --unsafe-host --mcp v3 [--mcp-v3-writes] --json tests/eval-results/evals-v3.json [same filters]
 uv run tests/scripts/skill_test_report.py [--factual tests/eval-results/factual.json] [--evals tests/eval-results/evals.json]
 ```
 
@@ -245,7 +270,9 @@ observations next to the scored result; never re-score a case from a trace.
 One YAML file per case at `tests/evals/<folder>/<id>.yaml`. The folder is the skill's
 name, or `_no-skill` (prompts that must fire no orq skill) or `_general` (anything
 else not owned by one skill). Tool names are bare orq MCP names without the agent's
-prefix (`list_models`, not `mcp__plugin_orq_orq-workspace__list_models`).
+prefix (`list_models`, not `mcp__plugin_orq_orq-workspace__list_models`), in legacy
+names: `--mcp v3` translates them. A name that is not a legacy tool is taken as a v3
+name and passes through unchanged, for a v3 tool with no legacy counterpart.
 
 | Field | Required | Default | Meaning |
 |---|---|---|---|

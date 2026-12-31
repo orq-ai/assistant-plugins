@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [6.12.0] - 2026-12-31
+
+### Added
+
+- Every skill and command that uses the orq MCP server now works with both servers: the original one (tools such as `get_agent` and `search_entities`) and the v3 one, whose tools follow the API and the orq CLI command tree (`agents_retrieve`, `traces_search`). The v3 server is what `orq mcp` serves, and it is also hosted at `/v3/mcp` where a deployment offers it.
+- `orq-shared`: `resources/mcp-versions.md` is the reference for this. It says how to tell which version is connected from the tool names on offer, maps all 53 original tools to their v3 names with the argument differences, and gives the fallback for the tools `orq mcp` does not have.
+- Each tool instruction names both tools, as `get_agent` (v3: `agents_retrieve`), and `allowed-tools` lists the v3 names next to the original ones. With both servers connected a skill uses v3 and keeps the original tool for what v3 lacks.
+- README, MANUAL_INSTALL and the install guides describe adding the v3 server next to the existing setup.
+
+### Changed
+
+- Tests: the factual checks have `mcp_v3_tool_exists` and `mcp_v3_tool_param` rows, checked against `orq mcp list`, and `run_evals.py` takes `--mcp legacy|v3` to run the same cases against either server.
+
 ## [6.11.2] - 2026-12-23
 
 ### Changed

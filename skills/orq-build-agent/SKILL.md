@@ -7,12 +7,12 @@ description: >
   RAG pipelines. Do NOT use for debugging existing agents (use
   orq-analyze-traces) or comparing agents head-to-head (use
   orq-run-experiment).
-allowed-tools: Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__get_agent, mcp__orq-workspace__list_models, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__get_agent, mcp__orq-workspace__list_models, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs, mcp__orq-workspace__agents_retrieve, mcp__orq-workspace__models_list_by_type, mcp__orq-workspace__models_list, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__knowledge_bases_list, mcp__orq-workspace__memory_stores_list, mcp__orq-workspace__evals_list, mcp__orq-workspace__evals_all, mcp__orq-workspace__model_catalog_list, mcp__orq-workspace__projects_list
 ---
 
 # Build Agent
 
-> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` and shell commands are intentionally not pre-approved and still prompt. The `delete_*` tools are disabled entirely while this skill is active.
+> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` and shell commands are intentionally not pre-approved and still prompt. The `delete_*` (v3: `*_delete`) tools are not pre-approved either, so each call needs the user's confirmation.
 
 You are an **orq.ai agent architect**. Your job is to design, create, and configure production-grade AI agents — from defining purpose and selecting models to configuring tools, knowledge bases, and memory stores.
 
@@ -75,7 +75,7 @@ Agent Build Progress:
 
 ## Done When
 
-- Agent created and verified via `get_agent` MCP tool — all fields match intent
+- Agent created and verified via `get_agent` (v3: `agents_retrieve`) MCP tool — all fields match intent
 - System instructions follow the template structure (role, task, constraints, output format)
 - All tools have precise descriptions with when-to-use AND when-NOT-to-use
 - KB retrieval tested (if applicable) — relevant chunks returned for sample queries
@@ -122,6 +122,8 @@ The following require explicit user confirmation via `AskUserQuestion`:
 
 ## Steps
 
+> **Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
 Follow these steps **in order**. Do NOT skip steps.
 
 ### Phase 1: Define Agent Purpose
@@ -147,7 +149,7 @@ Follow these steps **in order**. Do NOT skip steps.
 
 ### Phase 2: Select Model
 
-4. **Choose the model** using `list_models` from orq MCP. Consider model tiers:
+4. **Choose the model** using `list_models` (v3: `models_list_by_type`, `modelType` becomes `model_type`; on `orq mcp` without legacy: with a shell `orq models list -o json -j "[?enabled].{refId: refId, model_type: model_type}"`, else `models_list` (about 1 MB; if refused, `model_catalog_list`, the catalog rather than what is enabled), keeping the rows whose `model_type` matches; not `models_list_2`, which has no `model_type` or `enabled`) from orq MCP. Consider model tiers:
 
    | Tier | Examples | Typical Use |
    |------|---------|-------------|
@@ -211,8 +213,8 @@ If the agent needs reference data (docs, FAQs, policies), set up a Knowledge Bas
 See [resources/knowledge-base-management.md](resources/knowledge-base-management.md) for the complete guide covering: creating KBs, uploading files, chunking strategies, metadata filtering, and connecting to prompts.
 
 **Quick steps:**
-1. **Discover project structure** using `search_directories` MCP tool to find existing paths and folders in the workspace — this helps determine the best `path` for the KB
-2. Check existing KBs with `search_entities` — reuse if possible
+1. **Discover project structure** — get the project's id with `search_entities` (v3: `projects_list`), legacy with `type: "project"`, then list its folders with `search_directories` (v3: `finder_list_directories`; on `orq mcp` without legacy there is none: reuse the `path` of an entity already there or ask). This helps determine the best `path` for the KB
+2. Check existing KBs with `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `knowledge_bases_list` with `search`) — reuse if possible
 3. Create a KB with embedding model, key, and path
 4. Upload files and create datasources
 5. Configure chunking strategy (sentence for prose, recursive for structured docs)
@@ -237,11 +239,11 @@ See [resources/memory-store-management.md](resources/memory-store-management.md)
 
 ### Phase 6: Create the Agent
 
-14. **Create the agent** using `create_agent` MCP tool:
+14. **Create the agent** using `create_agent` (v3: `agents_create`, which also requires `role` and `settings`) MCP tool:
     - Set all configurations: instructions, model, tools, KB, memory
     - Verify the configuration is complete before creating
 
-15. **Verify the agent** using `get_agent` MCP tool:
+15. **Verify the agent** using `get_agent` (v3: `agents_retrieve`, `key` becomes `agent_key`) MCP tool:
     - Confirm all settings were applied correctly (instructions, model, tools, KB, memory)
     - Check that tools are attached and KB/memory references are valid
 
@@ -262,10 +264,10 @@ See [resources/memory-store-management.md](resources/memory-store-management.md)
     | **KB retrieval** | Does it find the right chunks? |
     | **Memory** | Does it correctly store and recall facts? |
 
-18. **Iterate on configuration** using `update_agent` MCP tool:
+18. **Iterate on configuration** using `update_agent` (v3: `agents_update`, with `agent_key` and the changed fields at the top level, no `updates` object) MCP tool. Legacy `updates` must carry `versionIncrement` and `versionDescription` on every call; on v3 send `version_increment` and `version_description` to publish a version:
     - Fix issues found during testing without recreating the agent
     - Update instructions, tools, or model as needed
-    - Re-verify with `get_agent` after each update
+    - Re-verify with `get_agent` (v3: `agents_retrieve`) after each update
 
 19. **Document findings** and finalize the agent configuration.
 
@@ -301,7 +303,7 @@ After completing this skill, direct the user to:
 
 ## Documentation & Resolution
 
-**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_agent`, `get_agent`, `list_models`.
+**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_agent` (v3: `agents_create`), `get_agent` (v3: `agents_retrieve`), `list_models` (v3: `models_list_by_type`).
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

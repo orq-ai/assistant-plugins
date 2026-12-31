@@ -13,13 +13,13 @@ MCP tools and HTTP API endpoints used by the orq-invoke-deployment skill.
 
 ## MCP Tools
 
-Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface.
+Use the orq MCP server as the primary interface. Two versions exist: legacy (hosted at `https://my.orq.ai/v2/mcp`) and v3 (hosted, or `orq mcp` from the CLI). Use the column whose names the session offers; both offered means v3. Detection, arguments and fallbacks: [`mcp-versions.md`](../../orq-shared/resources/mcp-versions.md).
 
-| Tool | Purpose |
-|------|---------|
-| `search_entities` | Find deployments (`type: "deployment"`), agents (`type: "agent"`) |
-| `list_models` | List available models for AI Router calls |
-| `list_traces` | Inspect traces after invocation |
+| Legacy tool | v3 tool | Purpose |
+|------|------|---------|
+| `search_entities` | `finder_search_entities`. On `orq mcp` without legacy: `deployments_list`, `agents_list` | Find deployments (`type: "deployment"`), agents (`type: "agent"`) |
+| `list_models` | `models_list_by_type` (`model_type`). On `orq mcp` without legacy: `models_list`, filter on `model_type` | List available models for AI Router calls |
+| `list_traces` | `traces_search` (`from` and `to` required, filters in a `filters` list) | Inspect traces after invocation |
 
 ## HTTP API
 

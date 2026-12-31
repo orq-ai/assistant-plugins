@@ -14,3 +14,18 @@ doc_url,https://docs.orq.ai/docs/datasets/creating,,creating page reachable
 doc_url,https://docs.orq.ai/docs/datasets/api-usage,,api-usage page reachable
 doc_url,https://docs.orq.ai/docs/experiments/creating,,creating page reachable
 mcp_tool_args,search_entities,"{""type"": ""dataset""}",search_entities(type=dataset) matches the schema
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list,,datasets_list listed on the v3 MCP server
+mcp_v3_tool_param,datasets_list,search,datasets_list takes search
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list_datapoints,,datasets_list_datapoints listed on the v3 MCP server
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_param,evals_get,id,evals_get takes id
+mcp_v3_tool_exists,datasets_create,,datasets_create listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create_datapoints,,datasets_create_datapoints listed on the v3 MCP server
+mcp_v3_tool_param,datasets_create_datapoints,items,datasets_create_datapoints takes items
+mcp_v3_tool_exists,datasets_update_datapoint,,datasets_update_datapoint listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_delete_datapoints,,datasets_delete_datapoints listed on the v3 MCP server
+mcp_v3_tool_param,datasets_delete_datapoints,item_ids,datasets_delete_datapoints takes item_ids
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

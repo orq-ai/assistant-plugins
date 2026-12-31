@@ -37,7 +37,7 @@ curl -s -o /dev/null -w 'HTTP %{http_code}\n' "https://api.orq.ai/v2/models" \
 # 000 → TLS failure, NOT a verdict — see "HTTP 000 is not a verdict" below
 ```
 
-To confirm the key reaches the project that holds the data you need, read one trace with it (`POST /v3/traces/search` with the same bearer key and a one-row body, or MCP `list_traces`). An empty result in the wrong project looks the same as an empty result in the right one, so compare the project or trace ids with what the user named.
+To confirm the key reaches the project that holds the data you need, read one trace with it (`POST /v3/traces/search` with the same bearer key and a one-row body, or MCP `list_traces` (v3: `traces_search`, which needs `from` and `to`)). An empty result in the wrong project looks the same as an empty result in the right one, so compare the project or trace ids with what the user named.
 
 <!-- requires: managed_agents.agents -->
 ## Check agent existence
@@ -139,7 +139,7 @@ verifying request succeeds.
 
 ## MCP caveat — a miss is not proof of nonexistence
 
-The orq MCP (`search_entities` and the entity getters) is convenient for *browsing* and **can be correct**, but it uses its own key, often in a **different project** than the run. Neither verdict is authoritative:
+The orq MCP (`search_entities` (v3: `finder_search_entities`) and the entity getters, such as `get_agent` (v3: `agents_retrieve`)) is convenient for *browsing* and **can be correct**, but it uses its own key, often in a **different project** than the run (`orq mcp` uses the CLI's active profile, which can differ from the run key in the same way). Neither verdict is authoritative:
 
 - **MCP miss ≠ entity absent** — its key may be in the wrong project; the entity may exist for the run key.
 - **MCP hit ≠ run will work** — it may see the entity in a project the run key can't reach; the run still dies with a *not found* error.

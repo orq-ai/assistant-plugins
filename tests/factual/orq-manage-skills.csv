@@ -21,3 +21,33 @@ mcp_tool_args,search_entities,"{""type"": ""prompt""}",search_entities(type=prom
 mcp_tool_args,search_entities,"{""type"": ""skill""}",search_entities(type=skill) matches the schema
 mcp_tool_args,list_skills,"{""limit"": 200}",list_skills(limit=200) matches the schema
 mcp_tool_args,search_entities,"{""type"": ""prompt"", ""limit"": 100, ""starting_after"": ""x""}","search_entities(type, limit=100, starting_after) matches the schema"
+mcp_v3_tool_exists,skills_list,,skills_list listed on the v3 MCP server
+mcp_v3_tool_exists,skills_get,,skills_get listed on the v3 MCP server
+mcp_v3_tool_exists,skills_create,,skills_create listed on the v3 MCP server
+mcp_v3_tool_exists,skills_update,,skills_update listed on the v3 MCP server
+mcp_v3_tool_exists,skills_delete,,skills_delete listed on the v3 MCP server
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the hosted v3 MCP server
+mcp_v3_tool_exists,finder_list_directories,,finder_list_directories listed on the hosted v3 MCP server
+mcp_v3_tool_exists,deployments_retrieve,,deployments_retrieve listed on the hosted v3 MCP server
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,prompts_retrieve,,prompts_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,prompts_list,,prompts_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_get_config,,deployments_get_config listed on the v3 MCP server
+mcp_v3_tool_exists,projects_list,,projects_list listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
+mcp_v3_tool_param,skills_list,limit,skills_list takes limit
+mcp_v3_tool_param,skills_list,starting_after,skills_list takes starting_after
+mcp_v3_tool_param,skills_list,ending_before,skills_list takes ending_before
+mcp_v3_tool_param,skills_list,project_id,skills_list takes project_id
+mcp_v3_tool_param,skills_list,search,skills_list takes search
+mcp_v3_tool_param,skills_get,skill_id,skills_get takes skill_id
+mcp_v3_tool_param,skills_delete,skill_id,skills_delete takes skill_id
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_param,prompts_retrieve,id,prompts_retrieve takes id
+mcp_v3_tool_param,deployments_get_config,key,deployments_get_config takes key
+mcp_v3_tool_param,prompts_list,starting_after,prompts_list takes starting_after
+mcp_v3_tool_param,deployments_list,starting_after,deployments_list takes starting_after
+mcp_v3_tool_param,agents_list,starting_after,agents_list takes starting_after
+mcp_tool_exists,submit_feedback,,submit_feedback listed on MCP server

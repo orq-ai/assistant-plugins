@@ -2,7 +2,7 @@
 name: workspace
 description: Show a workspace overview — agents, deployments, prompts, datasets, experiments, projects, and knowledge bases
 argument-hint: [section]
-allowed-tools: AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__get_analytics_overview
+allowed-tools: AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__get_analytics_overview, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__agents_list, mcp__orq-workspace__deployments_list, mcp__orq-workspace__prompts_list, mcp__orq-workspace__datasets_list, mcp__orq-workspace__experiments_list, mcp__orq-workspace__projects_list, mcp__orq-workspace__knowledge_bases_list, mcp__orq-workspace__evals_list, mcp__orq-workspace__evals_all, mcp__orq-workspace__reporting_query
 ---
 
 # Workspace
@@ -10,6 +10,8 @@ allowed-tools: AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-wo
 Show a quick overview of the user's orq.ai workspace — agents, deployments, prompts, datasets, experiments, projects, and knowledge bases. Optionally filter to a specific section.
 
 ## Instructions
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: `skills/orq-shared/resources/mcp-versions.md`.
 
 ### 1. Parse arguments
 
@@ -27,7 +29,7 @@ If empty, show all sections.
 
 ### 2. Fetch data
 
-Use the `search_entities` MCP tool and `get_analytics_overview` MCP tool to fetch data. Run all applicable calls in parallel.
+Use the `search_entities` (v3: `finder_search_entities`, same `type`) MCP tool and `get_analytics_overview` (same name on hosted v3) MCP tool to fetch data. Run all applicable calls in parallel.
 
 - **Analytics overview:** `get_analytics_overview` — fetches request volume, cost, error rate for the summary line
 - **Agents:** `search_entities` with `type: "agent"`
@@ -38,6 +40,10 @@ Use the `search_entities` MCP tool and `get_analytics_overview` MCP tool to fetc
 - **Projects:** `search_entities` with `type: "project"`
 - **Knowledge:** `search_entities` with `type: "knowledge"`
 - **Evaluator:** `search_entities` with `type: "evaluator"`
+
+On `orq mcp` without legacy, which has neither tool, call the list tool of each type instead: `agents_list`, `deployments_list`, `prompts_list`, `datasets_list`, `experiments_list`, `projects_list`, `knowledge_bases_list`, `evals_list` (named `evals_all` on hosted v3 and older CLIs). These lists are paged (some return 10 rows by default): pass `limit: 50` and page with `starting_after` while `has_more` is true, and show a count as `N+` if you stop early. Never present a page size as a total. For the summary line use `reporting_query` with `mode: "scalar"`, `from`, `to` and one `metric` per call: `genai.requests`, `genai.cost`, `genai.error_rate`.
+
+`orq mcp` reads only the projects the CLI's key can reach: retry an empty or unexpectedly short result on the legacy tool if connected, else say the result covers only those projects.
 
 Fetch only the sections needed based on arguments. Always fetch analytics overview regardless of section filter.
 

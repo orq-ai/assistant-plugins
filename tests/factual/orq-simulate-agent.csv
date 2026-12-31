@@ -16,3 +16,7 @@ sdk_import,evaluatorq.simulation.TerminatedBy,,TerminatedBy importable from eval
 sdk_import,evaluatorq.simulation.evaluators.SIMULATION_EVALUATORS,,SIMULATION_EVALUATORS importable from evaluatorq.simulation.evaluators
 mcp_tool_args,search_entities,"{""type"": ""agent""}",search_entities(type=agent) matches the schema
 mcp_tool_args,search_entities,"{""type"": ""deployment""}",search_entities(type=deployment) matches the schema
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
