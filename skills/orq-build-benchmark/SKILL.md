@@ -242,7 +242,10 @@ user and get approval before creating anything. Do not create orq objects until 
 ### 2. Create the orq dataset
 
 One datapoint per task seed. Use the orq MCP tools (`create_dataset` then
-`create_datapoints`) or the orq CLI.
+`create_datapoints`; v3: `datasets_create` then `datasets_create_datapoints`, where
+the `datapoints` array is named `items`) or the orq CLI.
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
 
 - `inputs`: the task input. For `qa`, the question text. For `document_input`, the question plus the attached file content (or a reference the job can load). For `agentic`, the instruction plus any input files. Step 4 assumes the prompt sits in an input column named `text` and templates it as `{{text}}` (the evaluatorq path reads `dp.inputs['text']`); if you name the column differently, change both to match.
 - `expected_output`: the established answer from the seed. For `agentic`
@@ -255,7 +258,9 @@ One datapoint per task seed. Use the orq MCP tools (`create_dataset` then
 Check the marketplace first, then fill the gaps.
 
 - Reuse from the marketplace. Search existing workspace evaluators with
-  `search_entities` (type `evaluator`), or list them over the API at
+  `search_entities` (v3: `finder_search_entities`), type `evaluator`; on `orq mcp` without legacy,
+  which has neither, `evals_list` (named `evals_all` on hosted v3 and older CLIs)
+  with `search`. Or list them over the API at
   `GET /v2/evaluators`. A built-in function evaluator (for example
   `orq_pii_detection`, `valid_json`, `orq_harmful_moderation`) attaches with no
   configuration. A hub LLM-judge or Ragas template needs configuration, so it must
@@ -263,7 +268,8 @@ Check the marketplace first, then fill the gaps.
   `/v2/evaluators`) you can then attach by id. Prefer reusing a marketplace evaluator over writing a new one
   when it fits the criteria.
 - Rubric judge, when no marketplace evaluator fits: an LLM evaluator whose criteria
-  are the "good vs bad" observations. Build it with `create_llm_eval` (orq MCP) or
+  are the "good vs bad" observations. Build it with `create_llm_eval` (v3: `evals_create`, with the
+  fields inside `body` plus `type: "llm_eval"` and `mode: "single"`) on the orq MCP, or
   evaluatorq's `llm_jury` at run time. (The `orq-build-evaluator` skill in this same
   plugin set builds a judge with its own approval gates; reach for it when you want
   that flow instead of hand-writing the rubric here.)
@@ -275,7 +281,7 @@ Check the marketplace first, then fill the gaps.
 Use the Experiments API through `orq experiments`, following [experiments-api.md](../orq-shared/resources/experiments-api.md). Steps 1 to 3 do not change.
 
 - Create one experiment on the step 2 dataset, and in its first run add one `prompt` task column per candidate model. Every column gets the same messages, for example a user message of `{{text}}` (the input column from step 2), so the model is the only difference. Resolve each candidate's `refId` from `orq models list` per [model-slugs.md](../orq-shared/resources/model-slugs.md) and use it as `prompt_config.model` and as the column's `display_name`; do not invent model ids.
-- Add the step 3 evaluators once, by ID. Each one scores every candidate column. The rubric judge must be an orq evaluator here (`create_llm_eval`), numeric, and its model must not be one of the candidates: a model scoring its own answer self-prefers and inflates its grade.
+- Add the step 3 evaluators once, by ID. Each one scores every candidate column. The rubric judge must be an orq evaluator here (`create_llm_eval`; v3: `evals_create`), numeric, and its model must not be one of the candidates: a model scoring its own answer self-prefers and inflates its grade.
 - Execute with `EXECUTE_SCOPE_FULL`, poll until terminal, and check `cell_status_counts.failed`. A failed candidate cell carries the reason in `error_message` (a deprecated model fails every cell in its column). Handle failures per [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells).
 - Keep every candidate in this one run. Adding a candidate later means a new column and `EXECUTE_SCOPE_PARTIAL`, which runs only the new and failed cells.
 
@@ -328,4 +334,4 @@ Report the winner with its margin and where it is weak, following two rules:
 - Get user approval on the plan before creating orq objects.
 - Verify every model id and evaluator against the orq platform; do not invent them.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

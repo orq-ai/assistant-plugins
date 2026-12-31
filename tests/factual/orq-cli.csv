@@ -158,3 +158,19 @@ cli_exit_code,--version -o json,0,--version -o json prints the version object an
 cli_exit_code,datasets delete x,2,a delete without --force exits 2 in a non-interactive shell
 cli_exit_code,auth list-profiles,2,the renamed auth list-profiles is an unknown command and exits 2
 cli_exit_code,traces list-spans,2,a missing positional argument exits 2 (pins the documented contract; a CLI that changes it fails here)
+mcp_v3_tool_exists,agents_retrieve,,"agents_retrieve, the v3 detection tool, listed by orq mcp"
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities is a v3 tool (hosted only)
+mcp_v3_tool_exists,search_docs,,search_docs is a v3 tool (hosted only)
+mcp_v3_tool_exists,projects_list,,projects_list listed by orq mcp
+mcp_v3_tool_exists,identities_list,,identities_list listed by orq mcp
+mcp_v3_tool_exists,knowledge_bases_list,,knowledge_bases_list listed by orq mcp
+mcp_v3_tool_exists,alerts_list,,alerts_list listed by orq mcp
+mcp_v3_tool_exists,budgets_list,,budgets_list listed by orq mcp
+mcp_v3_tool_exists,reporting_query,,reporting_query listed by orq mcp
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed by orq mcp
+mcp_tool_exists,get_agent,,"get_agent, the legacy detection tool, listed on MCP server"
+mcp_tool_exists,submit_feedback,,submit_feedback listed on MCP server
+cli_subcommand,mcp list,,orq mcp list exists
+cli_flag,mcp,--read-only,orq mcp takes --read-only
+cli_flag,mcp,--tools,orq mcp takes --tools
+cli_flag,mcp,--groups,orq mcp takes --groups

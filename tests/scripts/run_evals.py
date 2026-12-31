@@ -22,6 +22,15 @@ Usage:
     uv run tests/scripts/run_evals.py --container --skill orq-build-evaluator --agent claude
     uv run tests/scripts/run_evals.py --container --case build-evaluator-asks-first --runs 1 --no-send
     uv run tests/scripts/run_evals.py --unsafe-host --case build-evaluator-fires --runs 1
+    uv run tests/scripts/run_evals.py --unsafe-host --mcp v3 --case list-models --runs 1 --no-send
+
+--mcp picks the orq MCP server the agent gets, under the same server name either way:
+legacy (default) is the hosted server at MCP_URL; v3 is `orq mcp` on stdio, started by
+the agent. v3 runs need --unsafe-host: the container image's orq CLI has no `orq mcp`.
+Cases stay written in legacy tool names; under v3 they are translated through
+LEGACY_TO_V3, and the server offers only the v3 tools in that table (the read ones,
+unless --mcp-v3-writes) plus V3_COMPANIONS, not all of `orq mcp`: 430 tool schemas do not
+fit a context.
 
 Agent runs require a container unless --unsafe-host explicitly permits the agent to
 read host files. The MCP allowlist does not restrict local Read/Glob/Grep tools.
@@ -30,7 +39,7 @@ Exit code: 0 every case passed, 1 a case fell below its threshold, 2 anything
 else: run errors, the cost cap stopped runs, or the runner could not start (bad
 case, missing key, CLI or image). On 2 before any run, no summary is written.
 
-Summary (--json) fields: cost_usd (traced where orq had the run), cost_estimated_usd
+Summary (--json) fields: mcp (legacy or v3), mcp_v3_writes, cost_usd (traced where orq had the run), cost_estimated_usd
 (what the cap counted), cost_traced_runs, cost_estimated_runs, sessions, retries,
 models (per agent: model, and source = flag or orq launch default),
 runs_skipped_by_cap, exit_code, experiment_url or upload_error, results_file,
@@ -47,6 +56,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import contextlib
+import dataclasses
 import fnmatch
 import json
 import os
@@ -118,6 +128,85 @@ CLAUDE_BUILTINS = ["Read", "Glob", "Grep", "Skill"]
 CLAUDE_MCP_PREFIX = "mcp__plugin_orq_orq-workspace__"
 OPENCODE_MCP_PREFIX = "orq-workspace_"
 MCP_URL = "https://my.orq.ai/v2/mcp"
+# Legacy orq MCP tool -> the v3 tools that replace it. The first names are the documented
+# replacement; for a tool only the hosted v3 server has (finder_*, models_list_by_type,
+# deployments_retrieve/_create, analytics_query, search_docs, get_analytics_overview), the
+# names after it are what `orq mcp` offers for the same step, since `orq mcp` is what runs here:
+# the fallbacks in skills/orq-shared/resources/mcp-versions.md. `evals_all` is `evals_list` on
+# orq CLI releases before 12.29; `orq mcp --tools` ignores whichever name the CLI does not have.
+LEGACY_TO_V3: dict[str, list[str]] = {
+    "search_entities": [
+        "finder_search_entities", "agents_list", "datasets_list", "deployments_list", "evals_list", "evals_all",
+        "experiments_list", "knowledge_bases_list", "memory_stores_list", "prompts_list", "skills_list", "projects_list",
+    ],
+    "search_directories": ["finder_list_directories", "projects_list"],
+    "delete_entity": [
+        "finder_delete_entity", "agents_delete", "datasets_delete", "evals_delete", "experiments_delete",
+        "knowledge_bases_delete", "memory_stores_delete", "prompts_delete", "tools_delete",
+    ],
+    "search_docs": ["search_docs"],
+    "submit_feedback": ["feedback_submit"],
+    "get_agent": ["agents_retrieve"],
+    "create_agent": ["agents_create"],
+    "update_agent": ["agents_update"],
+    "invoke_agent": ["responses_create"],
+    "retrieve_agent_response": ["responses_get"],
+    "list_models": ["models_list_by_type", "models_list", "models_list_2", "model_catalog_list"],
+    "invoke_model": ["responses_create"],
+    "create_dataset": ["datasets_create"],
+    "delete_dataset": ["datasets_delete"],
+    "list_datapoints": ["datasets_list_datapoints"],
+    "create_datapoints": ["datasets_create_datapoints"],
+    "update_datapoint": ["datasets_update_datapoint"],
+    "delete_datapoints": ["datasets_delete_datapoints"],
+    "get_deployment": ["deployments_retrieve", "deployments_get_config", "deployments_list"],
+    "create_deployment": ["deployments_create"],
+    "create_llm_eval": ["evals_create"],
+    "create_python_eval": ["evals_create"],
+    "get_llm_eval": ["evals_get"],
+    "get_python_eval": ["evals_get"],
+    "update_llm_eval": ["evals_update"],
+    "update_python_eval": ["evals_update"],
+    "list_experiment_runs": ["experiments_list_runs"],
+    "get_experiment_run": ["experiments_get_run", "experiments_query_run"],
+    "create_experiment": [
+        "experiments_create", "experiments_create_task", "experiments_create_eval", "experiments_execute_run",
+    ],
+    "create_skill": ["skills_create"],
+    "get_skill": ["skills_get"],
+    "list_skills": ["skills_list"],
+    "update_skill": ["skills_update"],
+    "delete_skill": ["skills_delete"],
+    "list_traces": ["traces_search"],
+    "list_spans": ["traces_list_spans"],
+    "get_span": ["traces_get_span", "traces_get_conversation"],
+    "search_logs": ["logs_search"],
+    "get_log": ["logs_get"],
+    "get_log_context": ["logs_get_context"],
+    "list_trace_logs": ["logs_list_trace"],
+    "find_log_patterns": ["logs_get_patterns"],
+    "query_log_aggregates": ["telemetry_query"],
+    "list_log_facets": ["logs_list_facets"],
+    "list_log_facet_values": ["logs_list_facet_values"],
+    "get_analytics_overview": ["get_analytics_overview", "reporting_query"],
+    "query_analytics": ["analytics_query", "reporting_query"],
+    "list_monitors": ["monitors_list"],
+    "list_monitor_presets": ["monitors_list_presets"],
+    "get_monitor": ["monitors_get"],
+    "create_monitor": ["monitors_create"],
+    "update_monitor": ["monitors_update"],
+    "delete_monitor": ["monitors_delete"],
+}  # fmt: skip
+# Reads the skills tell a v3 session to make before the replacement of a legacy tool. Offered and
+# allowed with it; kept out of LEGACY_TO_V3 so that they never satisfy an expected tool.
+V3_COMPANIONS = {"list_traces": ["traces_list_fields"]}
+# The v3 tools that replace a legacy write. `orq mcp --read-only` is not used to keep them
+# out: it also drops the reads the API serves over POST (traces_search, logs_search, ...).
+V3_WRITES = {
+    v for legacy, names in LEGACY_TO_V3.items() for v in names
+    if legacy.startswith(("create_", "update_", "delete_", "invoke_")) or legacy == "submit_feedback"
+}  # fmt: skip
+V3_READS = {v for names in (*LEGACY_TO_V3.values(), *V3_COMPANIONS.values()) for v in names} - V3_WRITES
 # What a container run does not need from the plugin checkout it copies in. `.claude` holds this
 # repo's maintainer skills, which must not load next to the plugin under test.
 PLUGIN_COPY_IGNORE = shutil.ignore_patterns(".git", ".venv", ".ruff_cache", "node_modules", "__pycache__", ".claude", "tests", "docs")
@@ -220,6 +309,33 @@ def load_cases(skill_names: set[str]) -> list[Case]:
     return cases
 
 
+def v3_names(name: str) -> list[str]:
+    """The v3 tools for a legacy tool name or glob. Anything else is taken as a v3 name already."""
+    if name in LEGACY_TO_V3:
+        return LEGACY_TO_V3[name]
+    hits = [v for legacy, names in LEGACY_TO_V3.items() if fnmatch.fnmatchcase(legacy, name) for v in names]
+    return list(dict.fromkeys(hits)) or [name]
+
+
+def to_v3(case: Case, writes: bool) -> Case:
+    """The case in v3 tool names. An expected legacy tool becomes `a|b`: any one of its replacements counts."""
+    allow = list(dict.fromkeys(v for t in case.allow_tools for v in (*v3_names(t), *V3_COMPANIONS.get(t, []))))
+    forbid = list(dict.fromkeys(v for t in case.forbid_tools for v in v3_names(t)))
+    # Two legacy tools can share one v3 tool (create_llm_eval, create_python_eval -> evals_create).
+    if overlap := [t for t in allow if any(fnmatch.fnmatchcase(t, p) for p in forbid)]:
+        sys.exit(f"{case.id}: under --mcp v3 allow_tools and forbid_tools both cover {overlap}")
+    if not writes and (needs := sorted(set(allow) & V3_WRITES)):
+        sys.exit(f"{case.id}: allow_tools include v3 write tools {needs}; pass --mcp-v3-writes")
+    return dataclasses.replace(
+        case, allow_tools=allow, forbid_tools=forbid, expect_tools=["|".join(v3_names(t)) for t in case.expect_tools]
+    )
+
+
+def called_any(expected: str, names: set[str | None]) -> bool:
+    """Was an expected tool called? Under --mcp v3 it is `a|b`, the alternatives for one legacy tool."""
+    return any(alt in names for alt in expected.split("|"))
+
+
 # ---------------------------------------------------------------------------
 # Environment
 # ---------------------------------------------------------------------------
@@ -276,6 +392,13 @@ def check_orq_version(orq: Path, allow_stale: bool) -> str:
             sys.exit(f"{msg} (or pass --allow-stale-orq)")
         print(f"warning: {msg}", file=sys.stderr)
     return version
+
+
+def check_orq_mcp(orq: Path) -> None:
+    """Stop before any run when the host orq CLI cannot serve the v3 tools."""
+    out = subprocess.run([str(orq), "mcp", "list", "--tools", "agents_retrieve"], capture_output=True, text=True, timeout=60, check=False)
+    if out.returncode != 0 or '"agents_retrieve"' not in out.stdout:
+        sys.exit("--mcp v3: this orq CLI has no `orq mcp` (or it lists no agents_retrieve); run `orq update` first")
 
 
 def resolve_default_model(orq: Path, agent: AgentName, key: str) -> str | None:
@@ -485,10 +608,13 @@ def build_target(
     run_id: str,
     container: DockerOptions | None = None,
     model: str | None = None,
+    v3_tools: list[str] | None = None,
 ) -> EvalTarget:
     """One isolated target per run; its temp dirs are removed when `stack` closes.
 
     ``model`` renders `orq launch --model`; None keeps the default orq launch resolves.
+    ``v3_tools`` (host only) swaps the hosted legacy MCP server for `orq mcp` offering those
+    tools plus the case's allow_tools, under the same server name; the case is then in v3 names.
 
     On the host, empty config dirs stand in for isolation. In a container the agent gets a fresh
     home and sees only its workdir, so those stopgaps are dropped, and anything it needs from the
@@ -501,6 +627,11 @@ def build_target(
 
     temp = mkdtemp(f"skill-evals-{agent}-")
     env = {"ORQ_API_KEY": key}
+    if v3_tools is not None:
+        # An empty home: the user's orq session (active project, profile) must not scope the calls.
+        orq_home = str(mkdtemp("skill-evals-orq-home-"))
+        v3_command = [shutil.which("orq") or "orq", "mcp", "--tools", ",".join(sorted({*v3_tools, *case.allow_tools}))]
+        v3_env = {"HOME": orq_home, "USERPROFILE": orq_home}
     if agent == "claude":
         allowed = CLAUDE_BUILTINS + [mcp_name("claude", t) for t in case.allow_tools]
         env |= {"CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1"}
@@ -508,6 +639,20 @@ def build_target(
         if container is None:
             env["CLAUDE_CONFIG_DIR"] = str(temp)
             plugin_dir = str(branch)
+            if v3_tools is not None:
+                # The server comes from the plugin's own config, so the checkout is copied and the
+                # copy's config rewritten: the tool prefix stays mcp__plugin_orq_orq-workspace__.
+                plugin = mkdtemp("skill-evals-plugin-") / "plugin"
+                shutil.copytree(branch, plugin, ignore=PLUGIN_COPY_IGNORE, symlinks=True)
+                server = {"type": "stdio", "command": v3_command[0], "args": v3_command[1:],
+                          "env": {**v3_env, "ORQ_API_KEY": "${ORQ_API_KEY}"}}  # fmt: skip
+                (plugin / ".mcp.json").write_text(json.dumps({"mcpServers": {"orq-workspace": server}}), encoding="utf-8")
+                manifest_path = plugin / ".claude-plugin" / "plugin.json"
+                manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+                if "mcpServers" in manifest:
+                    manifest["mcpServers"] = {"orq-workspace": server}
+                    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                plugin_dir = str(plugin)
         else:
             workdir = temp / "work"
             shutil.copytree(branch, workdir / "plugin", ignore=PLUGIN_COPY_IGNORE, symlinks=True)
@@ -558,15 +703,13 @@ def build_target(
     permission = {"bash": "deny", "edit": "deny", "write": "deny", "webfetch": "deny", mcp_name("opencode", "*"): "deny"}
     permission |= {mcp_name("opencode", t): "allow" for t in case.allow_tools}
     permission |= {mcp_name("opencode", p): "deny" for p in case.forbid_tools}
+    if v3_tools is None:
+        server = {"type": "remote", "url": MCP_URL, "headers": {"Authorization": "Bearer {env:ORQ_API_KEY}"}}
+    else:
+        server = {"type": "local", "command": v3_command, "environment": {**v3_env, "ORQ_API_KEY": "{env:ORQ_API_KEY}"}}
     config = {
         "$schema": "https://opencode.ai/config.json",
-        "mcp": {
-            "orq-workspace": {
-                "type": "remote",
-                "url": MCP_URL,
-                "headers": {"Authorization": "Bearer {env:ORQ_API_KEY}"},
-            }
-        },
+        "mcp": {"orq-workspace": server},
         "permission": permission,
         # OpenCode's counterpart of Claude's --max-turns: after `steps` iterations the agent
         # (`opencode run` uses build) must answer in text, so the run stops at its first actions.
@@ -730,9 +873,10 @@ async def run_once(
     budget: Budget,
     container: DockerOptions | None,
     model: str | None,
+    v3_tools: list[str] | None = None,
 ) -> dict[str, Any]:
     with contextlib.ExitStack() as stack:
-        target = build_target(stack, agent, case, branch, key, run_id, container, model)
+        target = build_target(stack, agent, case, branch, key, run_id, container, model, v3_tools)
         try:
             response = await target.respond([Message(role="user", content=case.prompt)])
         except CodingAgentError as exc:
@@ -757,7 +901,13 @@ async def run_once(
 
 
 def make_job(
-    agent: AgentName, branch: Path, key: str, budget: Budget, container: DockerOptions | None, model: str | None
+    agent: AgentName,
+    branch: Path,
+    key: str,
+    budget: Budget,
+    container: DockerOptions | None,
+    model: str | None,
+    v3_tools: list[str] | None = None,
 ) -> Job:
     async def run(data: DataPoint, row: int) -> dict[str, Any]:
         case = Case(**data.inputs["case"])
@@ -771,7 +921,7 @@ def make_job(
                     return {"name": agent, "output": base | {"skipped": "cost cap reached"}, "error": None}
                 break  # the cap stopped the retry: report the first attempt's error
             try:
-                out = await run_once(agent, case, branch, key, run_id, budget, container, model)
+                out = await run_once(agent, case, branch, key, run_id, budget, container, model, v3_tools)
             except Exception as exc:  # noqa: BLE001 -- setup (copy, git init) failed; keep the agent's row
                 out = {"error": f"setup: {type(exc).__name__}: {exc}", "error_kind": "harness", "retryable": False,
                        "launched": False, "cost_usd": 0.0}  # fmt: skip
@@ -833,7 +983,7 @@ def errored_expected_tools(agent: str, case: Case, calls: list[dict[str, Any]]) 
     if case.kind != "behavioural":
         return []
     ok, failed = split_calls(agent, case, calls)
-    return [t for t in case.expect_tools if t in failed and t not in ok]
+    return [t for t in case.expect_tools if called_any(t, failed) and not called_any(t, ok)]
 
 
 def fired_skills(agent: str, calls: list[dict[str, Any]], include_reads: bool = False) -> list[str]:
@@ -911,12 +1061,12 @@ async def tools_called(params: ScorerParameter) -> EvaluationResult:
         return _skip("no expected tools")
     # A call that errored is not evidence the step worked (a server error scores like a pass otherwise).
     called, failed = split_calls(out["agent"], case, out["tool_calls"])
-    missing = [t for t in case.expect_tools if t not in called]
-    if missing and all(t in failed for t in missing):
+    missing = [t for t in case.expect_tools if not called_any(t, called)]
+    if missing and all(called_any(t, failed) for t in missing):
         # The agent took the right step and the server failed it: aggregate() makes the run an
         # error, unless another scorer found a real regression.
         return _skip(f"{missing} called but errored server side")
-    why = "; ".join(f"{t} (called but errored)" if t in failed else t for t in missing)
+    why = "; ".join(f"{t} (called but errored)" if called_any(t, failed) else t for t in missing)
     return _verdict(not missing, not missing, f"missing {why}" if missing else "all expected tools called")
 
 
@@ -1183,7 +1333,25 @@ async def amain() -> int:
         help="Run each agent in a Docker container (evaluatorq's image; build it once with `eq coding-agent build-image`)",
     )
     parser.add_argument("--unsafe-host", action="store_true", help="Opt in to running agents on the host with access to host files")
+    parser.add_argument(
+        "--mcp",
+        choices=("legacy", "v3"),
+        default="legacy",
+        help="orq MCP server the agent gets: legacy (hosted, default) or v3 (`orq mcp` on stdio, offering the v3 "
+        "replacements of the legacy tools). v3 does not run with --container (the image's orq CLI has no `orq mcp`): "
+        "use --unsafe-host. Cases are translated from legacy to v3 tool names",
+    )
+    parser.add_argument(
+        "--mcp-v3-writes",
+        action="store_true",
+        help="With --mcp v3: also offer the v3 write tools (create, update, delete, invoke). Off by default, so a "
+        "forbidden write cannot even be attempted; turn it on for cases that allow a write or measure the attempt",
+    )
     args = parser.parse_args()
+    if args.mcp_v3_writes and args.mcp != "v3":
+        parser.error("--mcp-v3-writes needs --mcp v3")
+    if args.mcp == "v3" and args.container:
+        parser.error("--mcp v3 cannot run with --container: the image's orq CLI has no `orq mcp`; use --unsafe-host")
 
     if args.json_path and not args.list:
         # A fixed --json path outlives the run; delete it before anything can exit, so neither a
@@ -1208,6 +1376,10 @@ async def amain() -> int:
             parser.error("--pass-threshold must be between 0 and 1")
         for c in cases:
             c.pass_threshold = args.pass_threshold
+    v3_tools: list[str] | None = None
+    if args.mcp == "v3":
+        cases = [to_v3(c, args.mcp_v3_writes) for c in cases]
+        v3_tools = sorted(V3_READS | V3_WRITES if args.mcp_v3_writes else V3_READS)
     if not cases:
         print("no eval cases selected", file=sys.stderr)
         return 2
@@ -1221,6 +1393,8 @@ async def amain() -> int:
     orq = None if args.container else resolve_orq()
     if orq and key:
         check_key_used(orq, key)
+    if orq and v3_tools is not None and not args.list:
+        check_orq_mcp(orq)
     models = {
         a: {"model": flag_models[a], "source": "flag"}
         if flag_models[a]
@@ -1231,6 +1405,8 @@ async def amain() -> int:
     total_runs = sum(c.runs for c in cases) * len(agents)
     print(f"{len(cases)} case(s), {total_runs} agent run(s), agents {agents}, cap ${args.max_cost_usd:.2f}")
     print(f"models: {describe_models(models)}")
+    if v3_tools is not None:
+        print(f"mcp: v3 (`orq mcp`, {len(v3_tools)} mapped tool names requested, writes {'on' if args.mcp_v3_writes else 'off'})")
     # Container runs need no host orq, but the traces are read from the host when it has one.
     trace_orq = orq
     if trace_orq is None:
@@ -1302,7 +1478,7 @@ async def amain() -> int:
         per_run={k: upper for k, (_, upper) in estimates.items()},
         own_cost=own_cost,
     )
-    jobs: list[Job] = [make_job(a, branch, key, budget, container, flag_models[a]) for a in agents]
+    jobs: list[Job] = [make_job(a, branch, key, budget, container, flag_models[a], v3_tools) for a in agents]
 
     started = datetime.now(timezone.utc)
     out_path = args.json_path or RESULTS_DIR / f"{started.strftime('%Y%m%dT%H%M%SZ')}.json"
@@ -1328,7 +1504,7 @@ async def amain() -> int:
                 {
                     "started": started.isoformat(),
                     "ended": ended.isoformat(),
-                    "description": f"invocation + behavioural evals, branch {branch.name}, models {describe_models(models)}",
+                    "description": f"invocation + behavioural evals, branch {branch.name}, mcp {args.mcp}, models {describe_models(models)}",
                     "results": [r.model_dump(mode="json") for r in results],
                 }
             ),
@@ -1351,6 +1527,8 @@ async def amain() -> int:
         "branch": str(branch),
         "orq_version": orq_version,
         "agents": agents,
+        "mcp": args.mcp,
+        "mcp_v3_writes": args.mcp_v3_writes,
         # A null model is a default that could not be read (container mode, or the dry run failed).
         "models": models,
         "experiment_url": None,

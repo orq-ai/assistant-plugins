@@ -8,6 +8,7 @@ to which command, that the MCP schema checks fail when they should, and that
 from __future__ import annotations
 
 import csv
+import subprocess
 import sys
 from pathlib import Path
 
@@ -114,6 +115,89 @@ def test_tool_args_with_a_wrong_type_fail(monkeypatch: pytest.MonkeyPatch) -> No
 
 def test_valid_tool_args_pass(monkeypatch: pytest.MonkeyPatch) -> None:
     assert run(monkeypatch, "mcp_tool_args", "list_skills", '{"limit": 10}').status == "passed"
+
+
+# --- v3 MCP checks (`orq mcp list` manifest plus the hosted-only tools) ---
+
+
+V3_TOOLS = {
+    "agents_retrieve": {"inputSchema": {"type": "object", "properties": {"agent_key": {"type": "string"}}}},
+    "evals_all": {"inputSchema": {"type": "object", "properties": {"search": {"type": "string"}}}},  # a CLI before 12.29
+}
+
+
+@pytest.mark.parametrize(
+    ("test_type", "target", "assertion", "status"),
+    [
+        ("mcp_v3_tool_exists", "agents_retrieve", "", "passed"),
+        ("mcp_v3_tool_exists", "finder_search_entities", "", "passed"),  # hosted-only: not in the manifest
+        ("mcp_v3_tool_exists", "get_agent", "", "failed"),
+        ("mcp_v3_tool_param", "agents_retrieve", "agent_key", "passed"),
+        ("mcp_v3_tool_param", "agents_retrieve", "key", "failed"),
+        ("mcp_v3_tool_param", "get_agent", "key", "failed"),
+        ("mcp_v3_tool_param", "finder_search_entities", "type", "skipped"),
+        ("mcp_v3_tool_param", "agents_retrieve", "", "error"),
+        ("mcp_v3_tool_exists", "evals_list", "", "passed"),  # listed under its other name
+        ("mcp_v3_tool_param", "evals_list", "search", "passed"),
+        ("mcp_v3_tool_param", "evals_list", "key", "failed"),
+    ],
+)
+def test_v3_checks(monkeypatch: pytest.MonkeyPatch, test_type: str, target: str, assertion: str, status: str) -> None:
+    factual = runner.FactualTestRunner()
+    monkeypatch.setattr(factual, "v3_tools", lambda: V3_TOOLS)
+    tc = runner.TestCase(skill="t", test_type=test_type, target=target, assertion=assertion, description="")
+    assert factual.run_test(tc).status == status
+
+
+@pytest.mark.parametrize("fake_orq", [None, "import sys\nsys.exit('unknown command mcp')\n"])
+def test_v3_checks_skip_without_a_cli_that_has_orq_mcp(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_orq: str | None) -> None:
+    fake = tmp_path / "orq"
+    if fake_orq:
+        fake.write_text(f"#!{sys.executable}\n{fake_orq}")
+        fake.chmod(0o755)
+    monkeypatch.setattr(runner.FactualTestRunner, "_resolve", lambda self, name: str(fake) if fake_orq else None)
+    factual = runner.FactualTestRunner()
+    for test_type, assertion in (("mcp_v3_tool_exists", ""), ("mcp_v3_tool_param", "agent_key")):
+        tc = runner.TestCase(skill="t", test_type=test_type, target="agents_retrieve", assertion=assertion, description="")
+        assert factual.run_test(tc).status == "skipped"
+
+
+@pytest.mark.parametrize("fake_orq", ["import sys\nsys.exit('boom')\n", "print('not a manifest')\n", None])
+def test_v3_checks_error_when_orq_mcp_list_fails(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, fake_orq: str | None) -> None:
+    fake = tmp_path / "orq"
+    fake.write_text(f"#!{sys.executable}\n{fake_orq or ''}")
+    fake.chmod(0o755)
+    monkeypatch.setattr(runner.FactualTestRunner, "_resolve", lambda self, name: str(fake))
+    if fake_orq is None:
+
+        def hang(self: object, args: list[str]) -> None:
+            raise subprocess.TimeoutExpired(args, 30)
+
+        monkeypatch.setattr(runner.FactualTestRunner, "_run_orq", hang)
+    tc = runner.TestCase(skill="t", test_type="mcp_v3_tool_exists", target="agents_retrieve", assertion="", description="")
+    assert runner.FactualTestRunner().run_test(tc).status == "error"
+
+
+def v3_rows(frontmatter: dict[str, str], body: str, v3: set[str] | None) -> tuple[set[tuple[str, str]], set[str]]:
+    rows, unknown = bootstrap.Rows(), set()
+    bootstrap.extract_mcp(frontmatter, body, rows, None, set())
+    bootstrap.extract_mcp_v3(frontmatter, body, rows, v3, unknown)
+    return {(kind, target) for kind, target, _, _ in rows.as_list()}, unknown
+
+
+def test_bootstrap_splits_legacy_and_v3_tool_names() -> None:
+    frontmatter = {"allowed-tools": "Bash, mcp__orq-workspace__get_agent, mcp__orq-workspace__agents_retrieve"}
+    body = (
+        "Read it with `get_agent` (v3: `agents_retrieve`, takes `agent_key`).\n"
+        "Then `get_x` (v3: `gone_tool`). List evaluators with `evals_list`; set `display_name`.\n"
+    )
+    v3 = {"agents_retrieve", "evals_list"}
+    rows, unknown = v3_rows(frontmatter, body, v3)
+    assert rows == {("mcp_tool_exists", "get_agent"), ("mcp_v3_tool_exists", "agents_retrieve"), ("mcp_v3_tool_exists", "evals_list")}
+    assert unknown == {"gone_tool"}
+    # Without the manifest only the mcp__ name and the first name in each (v3: ...) count.
+    rows, _ = v3_rows(frontmatter, body, None)
+    assert {t for kind, t in rows if kind == "mcp_v3_tool_exists"} == {"agents_retrieve", "gone_tool"}
 
 
 # --- cli_exit_code ---

@@ -33,7 +33,7 @@ If the user actually needs static reference data, redirect to Knowledge Base Man
 ## Check Existing Stores
 
 Before creating a new store:
-- Use `search_entities` with `type: "memory_store"` to find existing stores
+- Use `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `memory_stores_list` with `search`) with `type: "memory_store"` to find existing stores
 - Check if the target agent already has memory configured
 - If memory already exists, review current configuration, identify gaps, and skip to integration
 

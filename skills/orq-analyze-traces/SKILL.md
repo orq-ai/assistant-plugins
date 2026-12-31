@@ -10,12 +10,12 @@ description: >
   need evaluators (use orq-build-evaluator), datasets
   (use orq-generate-synthetic-dataset), a fix applied (use orq-improve-agent), or
   a setup health check that reads no conversations (use orq-review-agent).
-allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces list-facet-values:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq reporting query:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq skills get:*), mcp__orq-workspace__list_traces, mcp__orq-workspace__list_spans, mcp__orq-workspace__get_span, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_analytics_overview, mcp__orq-workspace__query_analytics, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces list-facet-values:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq reporting query:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq skills get:*), mcp__orq-workspace__list_traces, mcp__orq-workspace__list_spans, mcp__orq-workspace__get_span, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_analytics_overview, mcp__orq-workspace__query_analytics, mcp__orq-workspace__search_entities, mcp__orq-workspace__search_docs, mcp__orq-workspace__traces_search, mcp__orq-workspace__traces_list_spans, mcp__orq-workspace__traces_get_span, mcp__orq-workspace__traces_get_conversation, mcp__orq-workspace__traces_list_fields, mcp__orq-workspace__reporting_query, mcp__orq-workspace__agents_list, mcp__orq-workspace__agents_retrieve, mcp__orq-workspace__deployments_retrieve, mcp__orq-workspace__analytics_query, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__deployments_get_config
 ---
 
 # Analyze Traces
 
-> `allowed-tools` here is a curated read/search allowlist. The shell grant is **enumerated read verbs only**, so a mistyped or hallucinated `orq ... update` / `orq ... delete` still prompts rather than executing silently. A broad `Bash(orq:*)` would prefix-match every write and delete the CLI has, which is why it is not used here. Every other shell command prompts, `create_*`/`update_*`/`delete_*`/`invoke_*` MCP tools prompt, and `delete_*` is disabled entirely while this skill is active. **This skill never writes to the platform.**
+> `allowed-tools` here is a curated read/search allowlist. The shell grant is **enumerated read verbs only**, so a mistyped or hallucinated `orq ... update` / `orq ... delete` still prompts rather than executing silently. A broad `Bash(orq:*)` would prefix-match every write and delete the CLI has, which is why it is not used here. Every other shell command prompts, `create_*`/`update_*`/`delete_*`/`invoke_*` MCP tools (v3: `*_create`/`*_update`/`*_delete`, `responses_create`) prompt, `delete_*` included: each call needs the user's confirmation. **This skill never writes to the platform.**
 > The verbs granted: the `orq traces` query commands, `orq reporting query`, `orq tools retrieve` and `orq evals get`.
 > Agent reads: `orq agents retrieve`, `orq agents get-response`. <!-- requires: managed_agents.agents -->
 > Deployment reads: `orq deployments get-config`. <!-- requires: managed_agents.deployments -->
@@ -35,6 +35,8 @@ For a deployment target, it does the same for the deployment key. <!-- requires:
 
 ### CLI vs MCP — when to use which
 
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
 **Scope, projection, the default rule, and which call to reach for: [`trace-queries.md` → "CLI vs MCP"](../orq-shared/resources/trace-queries.md#cli-vs-mcp--when-to-use-which).** Do not restate those rules here — correct them there.
 
 What this skill leans on each for:
@@ -42,8 +44,8 @@ What this skill leans on each for:
 - **CLI** — aggregate queries, filtered search, projected span detail, and reads of related entities (tools).
   It also reads knowledge bases. <!-- requires: knowledge_bases -->
   It also reads memory stores. <!-- requires: memory_stores -->
-- **MCP** — full conversation content for the deep reading Phase 2 requires. Use `get_span mode=full` selectively, on traces worth reading closely (failures, outliers).
-  It also discovers an agent from a vague description and retrieves its config. <!-- requires: managed_agents.agents -->
+- **MCP** — full conversation content for the deep reading Phase 2 requires. Use `get_span mode=full` (v3: `traces_get_conversation` with `trace_id`; `traces_get_span` has no `mode`) selectively, on traces worth reading closely (failures, outliers).
+  It also discovers an agent from a vague description with `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `agents_list`) and retrieves its config. <!-- requires: managed_agents.agents -->
 
 ## Vocabulary
 
@@ -131,10 +133,10 @@ The target is **optional**, and the config read degrades by mode:
 
 | Mode | Config read | Config write | Behaviour |
 |---|---|---|---|
-| **orq agent** (key or id given) | `mcp__orq-workspace__get_agent key=<key>` (primary, workspace-scoped) or `orq agents retrieve <key> -o json` (fallback, project-scoped — 404s if agent is in another project) | `orq agents update` (in `orq-improve-agent`) | Full loop. | <!-- requires: managed_agents.agents -->
-| **orq deployment** | `mcp__orq-workspace__get_deployment key=<key>` (primary, workspace-scoped) or `orq deployments get-config` (fallback, project-scoped — 404s if the deployment is in another project) | prompt versions via HTTP only | Analysis is full; config fixes are recommended in prose. | <!-- requires: managed_agents.deployments -->
+| **orq agent** (key or id given) | `mcp__orq-workspace__get_agent key=<key>` (v3: `agents_retrieve agent_key=<key>`) (primary; workspace-scoped on the hosted server, `orq mcp` has the CLI's scope: on a 404 there retry legacy `get_agent` when connected, else ask the user) or `orq agents retrieve <key> -o json` (fallback, project-scoped — 404s if agent is in another project) | `orq agents update` (in `orq-improve-agent`) | Full loop. | <!-- requires: managed_agents.agents -->
+| **orq deployment** | `mcp__orq-workspace__get_deployment key=<key>` (v3: `deployments_retrieve key=<key>`; on `orq mcp` without legacy: `deployments_get_config key=<key>`) (primary; workspace-scoped on the hosted server, `orq mcp` has the CLI's scope: a 404 there means another project, ask the user) or `orq deployments get-config` (fallback, project-scoped — 404s if the deployment is in another project) | prompt versions via HTTP only | Analysis is full; config fixes are recommended in prose. | <!-- requires: managed_agents.deployments -->
 | **local / no orq entity** | **ask the user** | none | Full analysis; fixes are handed back as a diff to apply by hand. |
-| **router / direct model calls** (an app calling the orq router or an SDK itself, no agent or deployment entity) | the request setup in the app's code, or the user ([`config-context.md`](../orq-shared/resources/config-context.md)) | none | Full analysis; scope every sweep with filters on `project_id`, `model` and `name` or a metadata field, and on the identity where `list-fields` shows one (MCP `list_traces` takes `identity_id`). Fixes are handed back as a diff to apply by hand. |
+| **router / direct model calls** (an app calling the orq router or an SDK itself, no agent or deployment entity) | the request setup in the app's code, or the user ([`config-context.md`](../orq-shared/resources/config-context.md)) | none | Full analysis; scope every sweep with filters on `project_id`, `model` and `name` or a metadata field, and on the identity where `list-fields` shows one (MCP `list_traces` takes `identity_id`; v3: `traces_search` takes a `filters` entry on the identity field that `traces_list_fields` names). Fixes are handed back as a diff to apply by hand. |
 
 **In local or router mode, ask for the config — do not give up.** A local agent still has a temperature, a `max_tokens` and a tool list; they live in the user's code rather than in orq. Ask the user to paste them or point at a config file. The declared-vs-observed comparisons then work normally.
 
@@ -222,14 +224,14 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
 ### Phase 1: Collect Traces
 
-3. **Get a quick health check** with `get_analytics_overview` before reading individual traces — overall error rate, request volume, top models. A 5% error rate on 10K requests/day is a different situation from 0.1% on 100.
+3. **Get a quick health check** with `get_analytics_overview` (same name on hosted v3; on `orq mcp` without legacy: `reporting_query` with `mode: "scalar"`, one call per metric, or `orq reporting query`) before reading individual traces — overall error rate, request volume, top models. A 5% error rate on 10K requests/day is a different situation from 0.1% on 100.
 
 4. **Gather traces.** Two budgets, sized separately:
 
    - **Random picks count rates.** Ask the user with `AskUserQuestion` for the smallest failure rate they need to be able to see, and draw about 3 ÷ that rate random picks (the rule of three: a mode at that rate then shows up at least once with 95% probability). Default 50 random picks, which resolves about 6%; 2% needs about 150. Record the answer as `random_sized_for` in the artifact.
    - **Failure-driven and outlier picks find modes.** About 30 and 20, on top of the random picks, for theoretical saturation.
 
-   From production: `orq traces search` (see `trace-queries.md` §1 layer 2) or `list_traces`.
+   From production: `orq traces search` (see `trace-queries.md` §1 layer 2) or `list_traces` (v3: `traces_search`, which takes the fields of the CLI body file; `from` and `to` are required).
    With no production data, use `orq-generate-synthetic-dataset` and run the inputs through the pipeline. <!-- requires: orq-generate-synthetic-dataset -->
 
    | Strategy | How | When |
@@ -258,7 +260,7 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
 5. **Ensure trace completeness.** For each trace you need the original input, the final output, all intermediate steps (LLM calls, tool calls with args and responses, retrieved documents, reasoning), and the metadata (latency, tokens, model, cost).
 
-   **For deep reading of specific traces, use `orq traces conversation <trace-id>`** (`-x system` drops the repeated system prompt). Its default render cuts each block at 4,000 characters (`[truncated: N more characters]`): when the rules the agent broke sit in a long system prompt or a pasted document, read with `--max-chars 0`. It renders every turn, each tool call with its arguments, and each tool result. It is cheap enough to run on every trace in a small window. `mcp__orq-workspace__get_span` with `mode=full` returns the same content plus per-message `finish_reason`; use it when the MCP is connected and you need that field. For the span tree and metadata, CLI `list-spans` with `-j` projection stays the compact path.
+   **For deep reading of specific traces, use `orq traces conversation <trace-id>`** (`-x system` drops the repeated system prompt). Its default render cuts each block at 4,000 characters (`[truncated: N more characters]`): when the rules the agent broke sit in a long system prompt or a pasted document, read with `--max-chars 0`. It renders every turn, each tool call with its arguments, and each tool result. It is cheap enough to run on every trace in a small window. `mcp__orq-workspace__get_span` with `mode=full` returns the same content plus per-message `finish_reason`; use it when the MCP is connected and you need that field. On v3, `traces_get_span` has no `mode`: read the content with `traces_get_conversation trace_id=…` and `finish_reason` with `traces_get_span trace_id=… span_id=…` on the chat-completion span (`span.attributes.gen_ai.response.finish_reasons`). For the span tree and metadata, CLI `list-spans` with `-j` projection stays the compact path.
 
 ### Phase 2: Open Coding — Read and Annotate
 
@@ -525,5 +527,5 @@ Runs **before** open coding. Two passes: a **sweep** over the whole window, then
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `orq traces …` and the orq MCP read tools, then [`trace-queries.md`](../orq-shared/resources/trace-queries.md) — the verified CLI contract for everything in this skill.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

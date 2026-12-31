@@ -7,12 +7,12 @@ description: >
   traffic yet. Do NOT use to build and validate one specific judge in depth (use
   orq-build-evaluator), to realign a judge that already exists (use
   orq-evaluator-alignment), or to build a failure taxonomy (use orq-analyze-traces).
-allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq agents list:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq evals invoke:*), Bash(orq models list:*), Bash(orq evals create:*), Bash(orq evals update:*), Bash(orq agents update:*), Bash(npx -y ajv-cli@5:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_span, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_docs, Bash(orq search:*)
+allowed-tools: Read, Write, Edit, Grep, Glob, Task, AskUserQuestion, Bash(orq traces list-fields:*), Bash(orq traces list-facets:*), Bash(orq traces aggregate:*), Bash(orq traces search:*), Bash(orq traces get-span:*), Bash(orq traces list-spans:*), Bash(orq traces conversation:*), Bash(orq traces conv:*), Bash(orq agents retrieve:*), Bash(orq agents get-response:*), Bash(orq agents list:*), Bash(orq deployments get-config:*), Bash(orq tools retrieve:*), Bash(orq knowledge-bases retrieve:*), Bash(orq memory-stores retrieve:*), Bash(orq evals get:*), Bash(orq evals all:*), Bash(orq evals invoke:*), Bash(orq models list:*), Bash(orq evals create:*), Bash(orq evals update:*), Bash(orq agents update:*), Bash(npx -y ajv-cli@5:*), mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent, mcp__orq-workspace__get_deployment, mcp__orq-workspace__get_span, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__search_docs, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__agents_retrieve, mcp__orq-workspace__deployments_retrieve, mcp__orq-workspace__traces_get_span, mcp__orq-workspace__evals_get, Bash(orq search:*)
 ---
 
 # Recommend Evaluators
 
-> `allowed-tools` pre-approves three write verbs: `orq evals create`, `orq evals update` (repairing an evaluator this run created) and `orq agents update` (attaching). These apply workspace-wide; the only thing that scopes them is the per-action `AskUserQuestion` gate in Constraints. `orq evals invoke` writes nothing. `npx -y ajv-cli@5` exists only for step 16. MCP `create_*`/`update_*`/`delete_*` tools are not pre-approved and still prompt.
+> `allowed-tools` pre-approves three write verbs: `orq evals create`, `orq evals update` (repairing an evaluator this run created) and `orq agents update` (attaching). These apply workspace-wide; the only thing that scopes them is the per-action `AskUserQuestion` gate in Constraints. `orq evals invoke` writes nothing. `npx -y ajv-cli@5` exists only for step 16. MCP `create_*`/`update_*`/`delete_*` (v3: `*_create`/`*_update`/`*_delete`) tools are not pre-approved and still prompt.
 
 You are an **orq.ai evaluation advisor**. Given one agent or deployment, you work out which evaluators it is missing, explain each one in terms of that agent's own instructions or traces, and create the ones the user picks.
 
@@ -109,7 +109,9 @@ Recommend Evaluators Progress:
 
 ### Phase 1: Resolve the Target and Read Its Config
 
-1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities type=agent`, or without MCP `orq search "<one word>" --type agent -o json`; otherwise take the key. Use one distinctive word in quotes: the query is a single substring, so several words only match when they sit next to each other. No match: try another word. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent`). For a deployment, `orq deployments get-config`.
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
+1. **Find the agent.** From a vague description use `mcp__orq-workspace__search_entities` (v3: `finder_search_entities`) with `type=agent`, or without MCP, and on `orq mcp` without legacy, which has neither, `orq search "<one word>" --type agent -o json`; otherwise take the key. Use one distinctive word in quotes: the query is a single substring, so several words only match when they sit next to each other. No match: try another word. Run the preflight, then read the full config: `orq agents retrieve <key> -o json` (or `mcp__orq-workspace__get_agent` with `key`; v3: `agents_retrieve` with `agent_key`). For a deployment, `orq deployments get-config`.
 
    **If the retrieve returns 404 or 401,** the key or id is wrong, or `ORQ_API_KEY` belongs to another workspace or project. Stop, show the error, and ask for the right key or workspace. Do not continue without a config: every recommendation cites it.
 
@@ -214,4 +216,4 @@ For each recommendation the user selected, one at a time, follow [`create-and-at
 
 **Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live reads first (`orq agents retrieve`, `orq evals get`/`all`, `orq traces …`), then [`trace-queries.md`](../orq-shared/resources/trace-queries.md) and [`orq-build-evaluator` → `api-reference.md`](../orq-build-evaluator/resources/api-reference.md) for evaluator bodies and invoke.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

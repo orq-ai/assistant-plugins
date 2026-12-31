@@ -153,6 +153,33 @@ Some tools use a slightly different key name for HTTP servers (e.g. `httpUrl` in
 
 > **Tip:** Don't hard-code the API key. If your tool supports env expansion in the config, reference `${ORQ_API_KEY}` instead of pasting the secret.
 
+### v3 server from the orq CLI (`orq mcp`)
+
+The [orq CLI](https://github.com/orq-ai/orq-cli) also serves the v3 orq MCP server: `orq mcp`, a local stdio server whose tools are named after the CLI commands (`agents_retrieve`, `traces_search`). The skills work with it too, on its own or next to the server above: they pick the tool names from what the session offers.
+
+Sign in once with `orq auth login`, or export `ORQ_API_KEY`. Then register the command `orq mcp` as a stdio server:
+
+```bash
+# Claude Code
+claude mcp add orq-cli -- orq mcp
+
+# Codex
+codex mcp add orq-cli -- orq mcp
+```
+
+```json
+{
+  "mcpServers": {
+    "orq-cli": { "command": "orq", "args": ["mcp"] }
+  }
+}
+```
+
+- `orq mcp --read-only` keeps GET operations only, so the trace and log search and aggregate tools, which the API serves over POST, are not offered either. `orq mcp list` prints every tool as JSON.
+- `orq connect <agent> mcp` registers the hosted server above, not `orq mcp`.
+- The skills pre-approve their tools under the server name `orq-workspace`. Under another name, such as `orq-cli`, your agent asks for permission per tool instead.
+- `orq mcp` lacks nine tools that only the hosted server has (workspace search, deployment read and create, analytics). The skills fall back to other tools or the CLI for those.
+
 ---
 
 ## Verifying

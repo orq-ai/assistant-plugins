@@ -20,3 +20,9 @@ pypi_extra,evaluatorq,openai-agents,evaluatorq has extra [openai-agents]
 pypi_extra,evaluatorq,langchain,evaluatorq has extra [langchain]
 pypi_extra,evaluatorq,crewai,evaluatorq has extra [crewai]
 pypi_extra,evaluatorq,pydantic-ai,evaluatorq has extra [pydantic-ai]
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

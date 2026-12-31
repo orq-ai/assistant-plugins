@@ -8,7 +8,7 @@ description: >
   Do NOT use when sufficient real production data exists (use
   orq-analyze-traces instead). Do NOT use for evaluator creation (use
   orq-build-evaluator).
-allowed-tools: Bash(curl -s https://api.orq.ai/v2/*), Bash(curl -s "https://api.orq.ai/v2/*), Bash(curl -s -X POST https://api.orq.ai/v2/*), Bash(curl -s -X POST "https://api.orq.ai/v2/*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_models, mcp__orq-workspace__list_datapoints, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__create_dataset, mcp__orq-workspace__create_datapoints, mcp__orq-workspace__update_datapoint
+allowed-tools: Bash(curl -s https://api.orq.ai/v2/*), Bash(curl -s "https://api.orq.ai/v2/*), Bash(curl -s -X POST https://api.orq.ai/v2/*), Bash(curl -s -X POST "https://api.orq.ai/v2/*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_models, mcp__orq-workspace__list_datapoints, mcp__orq-workspace__get_llm_eval, mcp__orq-workspace__get_python_eval, mcp__orq-workspace__create_dataset, mcp__orq-workspace__create_datapoints, mcp__orq-workspace__update_datapoint, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__models_list_by_type, mcp__orq-workspace__datasets_list_datapoints, mcp__orq-workspace__evals_get, mcp__orq-workspace__datasets_create, mcp__orq-workspace__datasets_create_datapoints, mcp__orq-workspace__datasets_update_datapoint, mcp__orq-workspace__datasets_list, mcp__orq-workspace__models_list
 ---
 
 # Generate Synthetic Dataset
@@ -79,6 +79,8 @@ Dataset Generation Progress:
 
 - **API reference (MCP + HTTP):** See [resources/api-reference.md](resources/api-reference.md)
 - **Dataset curation guide (Mode 4):** See [resources/curation-guide.md](resources/curation-guide.md)
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
 
 ---
 
@@ -171,8 +173,8 @@ Choose based on user needs:
 #### Phase 5: Create on orq.ai
 
 9. **Create the dataset** using orq MCP tools:
-   - `create_dataset` with a descriptive name
-   - `create_datapoints` to add each test case (HTTP API for >50)
+   - `create_dataset` (v3: `datasets_create`) with a descriptive name
+   - `create_datapoints` (v3: `datasets_create_datapoints`, where `datapoints` becomes `items`) to add each test case (HTTP API for >50)
    - Structure: `messages` array with `{role: "user", content: "..."}` and optionally `{role: "assistant", content: "..."}`, plus `inputs` for variables and `expected_output` for evaluator references
 
 10. **Verify:** Confirm all entries created, review a sample, check adversarial cases present, check dimension coverage.
@@ -229,7 +231,7 @@ Choose based on user needs:
 
 #### Phase 1: Load and Analyze
 
-1. **Find the existing dataset** with `search_entities`. List all datapoints. If empty, fall back to Mode 1 or 2.
+1. **Find the existing dataset** with `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `datasets_list` with `search`) and `type: "dataset"`. List all datapoints with `list_datapoints` (v3: `datasets_list_datapoints`). If empty, fall back to Mode 1 or 2.
 
 2. **Analyze current data:**
    ```
@@ -261,7 +263,7 @@ Choose based on user needs:
 
 #### Phase 4: Add to Dataset
 
-8. **Add validated datapoints** to the existing dataset with `create_datapoints`. Do NOT create a new dataset.
+8. **Add validated datapoints** to the existing dataset with `create_datapoints` (v3: `datasets_create_datapoints`, `items` in place of `datapoints`). Do NOT create a new dataset.
 
 9. **Final verification:** Confirm all added, no duplicates introduced.
 
@@ -329,7 +331,7 @@ Aim for **at least 3 adversarial test cases per attack vector** relevant to your
 
 ## Documentation & Resolution
 
-**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_dataset`, `create_datapoints`.
+**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_dataset` (v3: `datasets_create`), `create_datapoints` (v3: `datasets_create_datapoints`).
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

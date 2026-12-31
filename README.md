@@ -144,6 +144,8 @@ For other clients, most accept a JSON block with `url` + `headers`:
 }
 ```
 
+The v3 orq MCP server in the orq CLI (`orq mcp`, tools named like `agents_retrieve`) works with the skills too, alone or next to this server: see [`orq mcp` in MANUAL_INSTALL.md](MANUAL_INSTALL.md#v3-server-from-the-orq-cli-orq-mcp). In Claude Code: `claude mcp add orq-cli -- orq mcp`.
+
 ---
 
 ### Manifest validation
@@ -265,6 +267,7 @@ Skills are triggered by describing what you need. Claude picks the right skill a
 
 - **Skills and commands** run locally in your agent. They send nothing on their own.
 - **MCP server (`orq-workspace`)** talks to `https://my.orq.ai/v2/mcp`. The Claude plugin and agents wired with `orq connect` sign in with your orq.ai account over OAuth; agents set up with a key send your `ORQ_API_KEY` as a bearer token. Tool calls you make (agents, deployments, datasets, experiments, traces) go to your orq.ai workspace.
+- **`orq mcp`** (the v3 server in the orq CLI, if you add it) runs on your machine and calls the orq.ai API with the CLI's login or your `ORQ_API_KEY`.
 - **`orq-trace`** (separate plugin, opt-in) sends session, tool-call and LLM-response spans to orq.ai over OTLP, with secrets redacted. See [plugins/trace-hooks/README.md](plugins/trace-hooks/README.md#privacy--content-control) to strip content entirely or disable it per session.
 
 Privacy policy: <https://orq.ai/legal/privacy> · Terms: <https://orq.ai/legal/terms-of-service>

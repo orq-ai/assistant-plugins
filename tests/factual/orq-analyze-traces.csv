@@ -28,3 +28,25 @@ cli_flag,evals get,-o,orq evals get accepts -o
 cli_subcommand,traces search,,orq traces search exists
 cli_subcommand,traces list-spans,,orq traces list-spans exists
 cli_flag,traces list-spans,-o,orq traces list-spans accepts -o
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_search,from,traces_search accepts from
+mcp_v3_tool_param,traces_search,to,traces_search accepts to
+mcp_v3_tool_param,traces_search,filters,traces_search accepts filters
+mcp_v3_tool_exists,traces_list_spans,,traces_list_spans listed on the v3 orq MCP server
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span accepts trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span accepts span_id
+mcp_v3_tool_exists,traces_get_conversation,,traces_get_conversation listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_get_conversation,trace_id,traces_get_conversation accepts trace_id
+mcp_v3_tool_exists,traces_list_fields,,traces_list_fields listed on the v3 orq MCP server
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 orq MCP server
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve accepts agent_key
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 orq MCP server
+mcp_v3_tool_exists,deployments_retrieve,,deployments_retrieve listed on the v3 orq MCP server
+mcp_v3_tool_exists,deployments_get_config,,deployments_get_config listed on the v3 orq MCP server
+mcp_v3_tool_param,deployments_get_config,key,deployments_get_config accepts key
+mcp_v3_tool_exists,reporting_query,,reporting_query listed on the v3 orq MCP server
+mcp_v3_tool_param,reporting_query,mode,reporting_query accepts mode
+mcp_v3_tool_exists,analytics_query,,analytics_query listed on the v3 orq MCP server
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 orq MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 orq MCP server

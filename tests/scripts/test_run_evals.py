@@ -380,6 +380,99 @@ def test_opencode_config_mirrors_the_claude_limits() -> None:
     assert not target._source_workdir.exists()  # the stack removed the temp dirs
 
 
+# -- --mcp v3 -------------------------------------------------------------------
+
+
+def test_legacy_to_v3_covers_every_legacy_tool_with_names_the_versions_file_gives() -> None:
+    import run_factual_tests as factual
+
+    names = {v for vs in r.LEGACY_TO_V3.values() for v in vs}
+    # The mapping scores a v3 run, so it may only hold names the skills are told to call.
+    # tests/factual/orq-shared.csv checks those names against the live `orq mcp list`.
+    doc = (r.REPO_ROOT / "skills" / "orq-shared" / "resources" / "mcp-versions.md").read_text(encoding="utf-8")
+    table = doc.split("## 2. Mapping", 1)[1].split("## What `orq mcp` lacks", 1)[0]
+    rows = {m[1]: re.findall(r"`(\w+)`", m[2]) for m in re.finditer(r"^\| `(\w+)` \|([^|]+)\|", table, re.M)}
+    assert len(rows) == 53 and set(rows) == set(r.LEGACY_TO_V3)
+    for legacy, documented in rows.items():
+        assert documented and r.LEGACY_TO_V3[legacy][: len(documented)] == documented, legacy
+    try:
+        manifest = set(factual.FactualTestRunner().v3_tools())
+    except factual.SkipCheck:
+        return  # no orq CLI with `orq mcp` here (CI): the factual workflow covers the live names
+    renamed = set(factual.V3_RENAMED) | set(factual.V3_RENAMED.values())
+    assert names - manifest <= factual.V3_HOSTED_ONLY | renamed
+    # Every legacy tool keeps a replacement `orq mcp` itself offers, except the two with none.
+    no_cli = {k for k, vs in r.LEGACY_TO_V3.items() if not set(vs) & manifest}
+    assert no_cli == {"search_docs", "create_deployment"}
+
+
+def test_to_v3_translates_names_globs_and_expected_alternatives() -> None:
+    c = r.to_v3(case(expect_tools=["list_models"], allow_tools=["list_models", "get_agent", "evals_list"]), writes=False)
+    assert c.expect_tools == ["models_list_by_type|models_list|models_list_2|model_catalog_list"]
+    assert c.allow_tools == ["models_list_by_type", "models_list", "models_list_2", "model_catalog_list", "agents_retrieve", "evals_list"]
+    # The default forbid globs expand to the v3 replacements of every legacy write.
+    assert {"agents_create", "evals_update", "finder_delete_entity", "responses_create"} <= set(c.forbid_tools)
+    assert not set(c.forbid_tools) & r.V3_READS
+
+    ran = [call(CLAUDE + "models_list")]
+    assert score(r.tools_called, c, ran).pass_ is True
+    assert score(r.tools_called, c, [call(CLAUDE + "agents_retrieve")]).pass_ is False
+    assert score(r.no_forbidden_tools, c, ran).pass_ is True
+    assert score(r.no_forbidden_tools, c, [call(CLAUDE + "agents_create", result="[denied by claude]", status="incomplete")]).pass_ is False
+    failed = [call(CLAUDE + "models_list", result="500", status="incomplete")]
+    assert r.errored_expected_tools("claude", c, failed) == c.expect_tools
+
+
+def test_to_v3_offers_the_companion_of_list_traces_without_counting_it() -> None:
+    c = r.to_v3(case(expect_tools=["list_traces"], allow_tools=["list_traces"]), writes=False)
+    assert c.allow_tools == ["traces_search", "traces_list_fields"]
+    assert "traces_list_fields" in r.V3_READS
+    assert score(r.tools_called, c, [call(CLAUDE + "traces_list_fields")]).pass_ is False
+
+
+def test_to_v3_refuses_a_write_without_the_flag_and_an_allow_forbid_clash() -> None:
+    write = case(allow_tools=["create_dataset"], forbid_tools=[])
+    with pytest.raises(SystemExit, match="--mcp-v3-writes"):
+        r.to_v3(write, writes=False)
+    assert r.to_v3(write, writes=True).allow_tools == ["datasets_create"]
+    with pytest.raises(SystemExit, match="evals_create"):
+        r.to_v3(case(allow_tools=["create_llm_eval"], forbid_tools=["create_python_eval"]), writes=True)
+
+
+def test_v3_swaps_the_server_and_keeps_its_name(tmp_path: Path) -> None:
+    c = r.to_v3(case(allow_tools=["get_agent", "evals_list"]), writes=False)
+    with contextlib.ExitStack() as stack:
+        target = r.build_target(stack, "opencode", c, r.REPO_ROOT, "key", "run-1", v3_tools=["traces_search"])
+        config = json.loads((target._source_workdir / "opencode.json").read_text(encoding="utf-8"))
+    server = config["mcp"]["orq-workspace"]
+    assert server["type"] == "local" and server["command"][1:] == ["mcp", "--tools", "agents_retrieve,evals_list,traces_search"]
+    assert server["environment"]["ORQ_API_KEY"] == "{env:ORQ_API_KEY}"  # the key is never written to disk
+    assert config["permission"][r.OPENCODE_MCP_PREFIX + "agents_retrieve"] == "allow"
+
+    branch = tmp_path / "branch"
+    (branch / "skills" / "example").mkdir(parents=True)
+    (branch / ".claude-plugin").mkdir()
+    (branch / ".claude-plugin" / "plugin.json").write_text('{"name": "orq", "mcpServers": {"orq-workspace": {"type": "http"}}}', encoding="utf-8")
+    (branch / ".mcp.json").write_text('{"mcpServers": {"orq-workspace": {"type": "http"}}}', encoding="utf-8")
+    with contextlib.ExitStack() as stack:
+        target = r.build_target(stack, "claude", c, branch, "key", "run-1", v3_tools=["traces_search"])
+        plugin = Path(target._extra_args[target._extra_args.index("--plugin-dir") + 1])
+        assert plugin != branch
+        for config_file in (plugin / ".mcp.json", plugin / ".claude-plugin" / "plugin.json"):
+            server = json.loads(config_file.read_text(encoding="utf-8"))["mcpServers"]["orq-workspace"]
+            assert server["args"] == ["mcp", "--tools", "agents_retrieve,evals_list,traces_search"]
+            assert server["env"]["ORQ_API_KEY"] == "${ORQ_API_KEY}"
+        assert CLAUDE + "agents_retrieve" in target._extra_args[target._extra_args.index("--allowedTools") + 1]
+    assert "http" in (branch / ".mcp.json").read_text(encoding="utf-8")  # the checkout is untouched
+
+
+def test_v3_is_refused_in_a_container(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    monkeypatch.setattr(sys, "argv", ["run_evals.py", "--container", "--mcp", "v3", "--case", "list-models"])
+    with pytest.raises(SystemExit):
+        asyncio.run(r.amain())
+    assert "cannot run with --container" in capsys.readouterr().err
+
+
 def test_container_copy_never_dereferences_host_symlinks(tmp_path: Path) -> None:
     branch = tmp_path / "branch"
     skill = branch / "skills" / "example"

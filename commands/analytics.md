@@ -2,7 +2,7 @@
 name: analytics
 description: Show workspace analytics — requests, cost, tokens, errors, top models, and drill-down trends
 argument-hint: "[--last <duration>] [--group-by <dimension>]"
-allowed-tools: AskUserQuestion, mcp__orq-workspace__get_analytics_overview, mcp__orq-workspace__query_analytics
+allowed-tools: AskUserQuestion, mcp__orq-workspace__get_analytics_overview, mcp__orq-workspace__query_analytics, mcp__orq-workspace__analytics_query, mcp__orq-workspace__reporting_query, mcp__orq-workspace__agents_list
 ---
 
 # Analytics
@@ -10,6 +10,8 @@ allowed-tools: AskUserQuestion, mcp__orq-workspace__get_analytics_overview, mcp_
 Show workspace analytics from orq.ai — request volume, cost, token usage, error rates, and top models. Use this to get a quick health check or drill into usage trends.
 
 ## Instructions
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: `skills/orq-shared/resources/mcp-versions.md`.
 
 ### 1. Parse arguments
 
@@ -26,10 +28,17 @@ If the user provides plain text instead of flags (e.g., `/orq:analytics cost by 
 
 Run these MCP calls in parallel:
 
-- **Overview:** Use `get_analytics_overview` to fetch the high-level summary (requests, cost, tokens, errors).
-- **Drill-down (if `--group-by` provided):** Use `query_analytics` with the specified dimension to fetch grouped breakdowns.
+- **Overview:** Use `get_analytics_overview` (same name on hosted v3) to fetch the high-level summary (requests, cost, tokens, errors).
+- **Drill-down (if `--group-by` provided):** Use `query_analytics` (v3: `analytics_query`, same arguments) with the specified dimension to fetch grouped breakdowns. `model` keeps its name, `agent` is `agent_name`, `status` is `http_status_code`. Neither tool has a `deployment` dimension: with any v3 server connected use `reporting_query` (below) with `group_by: ["deployment"]`; on legacy only, say the grouping is unavailable.
 
-If no `--group-by` is specified, still call `query_analytics` grouped by `model` to show the top models breakdown — this is almost always useful context.
+On `orq mcp` without legacy, which has neither tool, use `reporting_query` with `from` and `to` (RFC 3339):
+
+- Overview: `mode: "scalar"`, one call per number, with `metric` set to `genai.requests`, `genai.cost`, `genai.tokens`, `genai.errors`, `genai.error_rate` and `genai.latency.p50`.
+- Drill-down: add `group_by`, for example `["model"]`. `model`, `deployment` and `agent` keep their names. `agent` values are agent `_id`s, not keys: map them to keys with `agents_list` (`_id` to `key`, paged while `has_more` is true) before showing the table. There is no `status` dimension: show `genai.errors` next to `genai.requests` instead.
+
+`orq mcp` reads only the projects the CLI's key can reach: retry an empty or unexpectedly short result on the legacy tool if connected, else say the result covers only those projects.
+
+If no `--group-by` is specified, still call `query_analytics` (v3: `analytics_query`) grouped by `model` to show the top models breakdown — this is almost always useful context.
 
 ### 3. Display the overview
 

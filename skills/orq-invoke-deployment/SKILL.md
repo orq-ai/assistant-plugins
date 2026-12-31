@@ -6,7 +6,7 @@ description: >
   agent in a conversation, or call a model directly through the AI Router.
   Do NOT use for creating or editing deployments/agents (use orq-improve-agent
   or orq-build-agent). Do NOT use for running evaluations (use orq-run-experiment).
-allowed-tools: Bash(orq responses create:*), Bash(curl --fail-with-body -sS https://my.orq.ai/v3/router/responses), Bash(curl -s https://api.orq.ai/v2/*), Bash(curl -s -X POST https://api.orq.ai/v2/*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_models, mcp__orq-workspace__list_traces
+allowed-tools: Bash(orq responses create:*), Bash(curl --fail-with-body -sS https://my.orq.ai/v3/router/responses), Bash(curl -s https://api.orq.ai/v2/*), Bash(curl -s -X POST https://api.orq.ai/v2/*), Read, Write, Edit, Grep, Glob, WebFetch, Task, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_models, mcp__orq-workspace__list_traces, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__agents_list, mcp__orq-workspace__deployments_list, mcp__orq-workspace__models_list_by_type, mcp__orq-workspace__models_list, mcp__orq-workspace__traces_search
 ---
 
 # Invoke Deployment
@@ -23,7 +23,7 @@ You are an **orq.ai integration engineer**. Your job is to help users invoke orq
 - **NEVER** skip `identity.id` in production calls — it links requests to contacts in orq.ai and enables per-user analytics and cost attribution.
 - **ALWAYS** prefer the Python SDK over raw curl in generated code — the SDK handles retries, auth, and streaming correctly.
 - **Prefer streaming for user-facing invocations** — it dramatically improves perceived latency. Stream deployments with `client.deployments.stream(...)` (an `EventStream`), not `invoke(stream=True)`, which is not iterable.
-- **ALWAYS** verify the deployment/agent key with the **run key** via REST/SDK before writing code — wrong keys are silent errors. Use `search_entities` to **browse** for keys, then verify with the run key (see [run-key preflight](../orq-shared/resources/run-key-preflight.md)).
+- **ALWAYS** verify the deployment/agent key with the **run key** via REST/SDK before writing code — wrong keys are silent errors. Use `search_entities` (v3: `finder_search_entities`) to **browse** for keys, then verify with the run key (see [run-key preflight](../orq-shared/resources/run-key-preflight.md)).
 
 **Why these constraints:** Missing prompt variables produce incomplete output silently. Hardcoded API keys are a security risk. Wrong keys waste budget. Skipping identity makes traces unattributable.
 
@@ -116,7 +116,7 @@ Follow these steps **in order**. Do NOT skip steps.
    - **Agent** — prompt + tools + memory + KB, multi-turn conversations via `responses.create`
    - **Model direct call** — OpenAI-compatible AI Router, no template
 
-2. **Find the resource key** (agents and deployments only — skip for model direct calls) if the user doesn't already know it, using `search_entities` MCP tool to **browse**:
+2. **Find the resource key** (agents and deployments only — skip for model direct calls) if the user doesn't already know it, using `search_entities` (v3: `finder_search_entities`, same `type`; on `orq mcp` without legacy: `agents_list` or `deployments_list`, which take no search, so page to the end (`starting_after` while `has_more`) and filter the rows yourself) MCP tool to **browse** (decide the version from the tool names the session offers, not the server name: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md)):
    - Deployments: `type: "deployment"`
    - Agents: `type: "agent"`
 
@@ -484,4 +484,4 @@ After completing this skill, direct the user to:
 
 When this skill conflicts with live API responses or docs.orq.ai, trust the API.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

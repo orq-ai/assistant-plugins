@@ -18,3 +18,20 @@ npm_package,@orq-ai/cli,,@orq-ai/cli on npm
 doc_url,https://cli.orq.ai/install.sh,,CLI installer reachable
 doc_url,https://docs.orq.ai/ai-studio/integrations/code-assistants/orq-mcp,,orq MCP guide reachable
 doc_url,https://github.com/orq-ai/orq-cli/releases/latest/download/install.ps1,,Windows CLI installer reachable
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities is a v3 tool (hosted only)
+mcp_v3_tool_exists,agents_retrieve,,"agents_retrieve, the v3 detection tool, listed by orq mcp"
+mcp_v3_tool_exists,prompts_list,,prompts_list listed by orq mcp (step 4 read on orq mcp)
+mcp_v3_tool_param,prompts_list,limit,prompts_list takes limit
+mcp_v3_tool_exists,agents_list,,agents_list listed by orq mcp
+mcp_v3_tool_param,agents_list,limit,agents_list takes limit
+mcp_v3_tool_exists,deployments_list,,deployments_list listed by orq mcp
+mcp_v3_tool_param,deployments_list,limit,deployments_list takes limit
+mcp_v3_tool_exists,datasets_list,,datasets_list listed by orq mcp
+mcp_v3_tool_param,datasets_list,limit,datasets_list takes limit
+mcp_v3_tool_exists,experiments_list,,experiments_list listed by orq mcp
+mcp_v3_tool_param,experiments_list,limit,experiments_list takes limit
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type is a v3 tool (hosted only)
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed by orq mcp
+mcp_tool_exists,list_models,,list_models listed on MCP server
+mcp_tool_exists,submit_feedback,,submit_feedback listed on MCP server
+cli_subcommand,mcp,,orq mcp exists

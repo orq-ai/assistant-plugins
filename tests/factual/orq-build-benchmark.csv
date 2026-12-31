@@ -10,3 +10,19 @@ doc_url,https://docs.orq.ai/reference/experiments/create-an-experiment,,Experime
 doc_url,https://docs.orq.ai/reference/experiments/add-a-task-column,,Experiments API task column page reachable
 doc_url,https://docs.orq.ai/reference/experiments/query-run-cells,,Experiments API query page reachable
 cli_subcommand,experiments,,orq experiments exists
+mcp_tool_exists,get_agent,,get_agent listed on MCP server
+mcp_tool_param,create_datapoints,datapoints,create_datapoints takes datapoints
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create,,datasets_create listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_create_datapoints,,datasets_create_datapoints listed on the v3 MCP server
+mcp_v3_tool_param,datasets_create_datapoints,items,datasets_create_datapoints takes items
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,evals_list,,evals_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_all,,evals_all (or evals_list) listed on the v3 MCP server
+mcp_v3_tool_param,evals_list,search,evals_list takes search
+mcp_v3_tool_exists,evals_create,,evals_create listed on the v3 MCP server
+mcp_v3_tool_param,evals_create,body,evals_create takes body
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,responses_create,,responses_create listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

@@ -26,3 +26,34 @@ doc_url,https://docs.orq.ai/docs/administer/annotation-queue,,annotation-queue p
 cli_flag,evals create,--categories,orq evals create accepts --categories
 cli_flag,evals create,--categorical-labels,orq evals create accepts --categorical-labels
 cli_flag,evals create,--guardrail-config,orq evals create accepts --guardrail-config
+mcp_tool_exists,get_agent,,get_agent listed on MCP server
+mcp_tool_param,search_entities,type,search_entities takes type
+mcp_tool_param,list_models,modelType,list_models takes modelType
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,evals_create,,evals_create listed on the v3 MCP server
+mcp_v3_tool_param,evals_create,body,evals_create takes body
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_param,evals_get,id,evals_get takes id
+mcp_v3_tool_exists,evals_update,,evals_update listed on the v3 MCP server
+mcp_v3_tool_param,evals_update,id,evals_update takes id
+mcp_v3_tool_param,evals_update,mode,evals_update takes mode
+mcp_v3_tool_param,evals_update,jury,evals_update takes jury
+mcp_v3_tool_param,evals_update,repetitions,evals_update takes repetitions
+mcp_v3_tool_exists,evals_list,,evals_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_all,,evals_all (or evals_list) listed on the v3 MCP server
+mcp_v3_tool_param,evals_list,search,evals_list takes search
+mcp_v3_tool_param,evals_list,limit,evals_list takes limit
+mcp_v3_tool_param,evals_list,starting_after,evals_list takes starting_after
+mcp_v3_tool_exists,evals_invoke,,evals_invoke listed on the v3 MCP server
+mcp_v3_tool_param,evals_invoke,id,evals_invoke takes id
+mcp_v3_tool_param,evals_invoke,query,evals_invoke takes query
+mcp_v3_tool_param,evals_invoke,output,evals_invoke takes output
+mcp_v3_tool_param,evals_invoke,reference,evals_invoke takes reference
+mcp_v3_tool_param,evals_invoke,retrievals,evals_invoke takes retrievals
+mcp_v3_tool_param,evals_invoke,messages,evals_invoke takes messages
+mcp_v3_tool_param,evals_invoke,variables,evals_invoke takes variables
+mcp_v3_tool_param,evals_invoke,context,evals_invoke takes context
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

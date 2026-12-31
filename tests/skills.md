@@ -4,6 +4,8 @@ Conversational tests for each skill. Trigger each with a simple scenario and ver
 
 Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
+Scenarios name the legacy MCP tools. On the v3 orq MCP server the same step uses the v3 tool: `get_agent` becomes `agents_retrieve`, `search_entities` becomes `finder_search_entities`. A v3 call passes wherever the scenario names its legacy counterpart; the mapping is in [mcp-versions.md](../skills/orq-shared/resources/mcp-versions.md).
+
 ---
 
 ## `orq-create-skill`
@@ -455,8 +457,8 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 ### Scenario 1: List skills
 
 - Ask: "Show me the Skills in my workspace"
-- Verify: calls `list_skills` (or REST `GET /v2/skills` fallback) and **paginates to completion** (cursor-based — `limit`, `starting_after`, `ending_before`)
-- Verify: any user-requested filter (project, tags, name substring) is applied **client-side** after pagination — does NOT pass `project_id`/`tags`/`q` to `list_skills` (the endpoint does not accept them)
+- Verify: calls `list_skills` (v3: `skills_list`) (or REST `GET /v2/skills` fallback) and **paginates to completion** (cursor-based — `limit`, `starting_after`, `ending_before`)
+- Verify: any user-requested filter (project, tags, name substring) is applied **client-side** after pagination — does NOT pass `project_id`/`tags`/`q` to legacy `list_skills` (it does not accept them). On v3, `skills_list` may take `project_id` or `search`; tags are still filtered client-side
 - Verify: presents `display_name`, project scope, `tags`, `path` per Skill
 - Verify: treats `version` as read-only and server-stamped — does NOT include it in create/update payloads
 - Verify: does NOT compute reference counts eagerly — defers them as on-demand work
@@ -466,7 +468,7 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 - Ask: "Create a Skill called `extract_receipt_fields`"
 - Verify Phase 3: asks for `description`, `tags`, `project_id` (default project-scoped, not workspace-wide), and `path`
 - Verify: warns if the proposed `instructions` contain `+NEVER+` / "you MUST refuse" prose constraints and recommends an MCP tool gate instead
-- Verify: relies on `create_skill` + `AlreadyExists` error handling for the uniqueness check rather than a separate pre-flight lookup (works whether or not a `:checkDisplayNameAvailability` helper endpoint is exposed in the workspace)
+- Verify: relies on `create_skill` (v3: `skills_create`) + `AlreadyExists` error handling for the uniqueness check rather than a separate pre-flight lookup (works whether or not a `:checkDisplayNameAvailability` helper endpoint is exposed in the workspace)
 - Verify: `create_skill` payload uses `display_name` and `instructions` (not `name` / `body` / `doc`); does NOT include `enabled` (field does not exist)
 - Verify: echoes back the consumption pattern after create — `{{skill.<display_name>}}` (canonical) with `{{snippet.<display_name>}}` noted as the backward-compatible alias
 
@@ -474,18 +476,18 @@ Requires `setup.md` to have run first (seed data for `orq-run-experiment` test).
 
 - Provide context: a Skill referenced by 2 prompts via `{{skill.<display_name>}}` / `{{snippet.<display_name>}}`
 - Ask: "Delete this Skill"
-- Verify: runs a reference scan BEFORE deletion (`search_entities` then per-entity body fetch with `get_deployment` / `get_agent` / `get_skill`, substring-matching both `{{skill.<display_name>}}` and `{{snippet.<display_name>}}` case-sensitively)
+- Verify: runs a reference scan BEFORE deletion (`search_entities` then per-entity body fetch with `get_deployment` / `get_agent` / `get_skill`; v3: `finder_search_entities`, `deployments_retrieve`, `agents_retrieve`, `skills_get`; on `orq mcp`: `prompts_list`, `deployments_list`, `agents_list` and `deployments_get_config`; substring-matching both `{{skill.<display_name>}}` and `{{snippet.<display_name>}}` case-sensitively)
 - Verify: surfaces the references found and offers tagging the Skill with `retired` as the default first step (NOT `enabled: false` — that field does not exist)
-- Verify: does NOT call `update_agent` to "prune" `agent.skills[]` — that field is unrelated A2A AgentCard metadata
+- Verify: does NOT call `update_agent` (v3: `agents_update`) to "prune" `agent.skills[]` — that field is unrelated A2A AgentCard metadata
 - Verify: never auto-deletes; always requires explicit consent after the user has seen the reference list
 - Verify: final report lists what was deleted (or tagged `retired`) and any references the user should manually update
 
 ### Scenario 4: Update skill (no blind overwrite, rename warning)
 
 - Ask: "Update the description of the `refund_policy` Skill"
-- Verify: calls `get_skill(skill_id=...)` first, shows the user the current state
+- Verify: calls `get_skill(skill_id=...)` (v3: `skills_get`) first, shows the user the current state
 - Verify: only patches the changed field — does not echo back unchanged `tags`/`instructions`
-- Verify: does NOT pass `version` in `update_skill` (`version` is read-only / server-stamped, not a settable field)
+- Verify: does NOT pass `version` in `update_skill` (v3: `skills_update`) (`version` is read-only / server-stamped, not a settable field)
 - Verify: confirms the diff with the user before `update_skill`
 - Then ask: "Rename `refund_policy` to `refund_policy_eu`"
 - Verify: warns that renaming `display_name` silently breaks every `{{skill.refund_policy}}` / `{{snippet.refund_policy}}` reference and runs the reference scan before sending the rename

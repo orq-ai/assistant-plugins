@@ -54,3 +54,10 @@ sdk_method,orq_ai_sdk.Orq,evals,Orq client has .evals
 sdk_method,orq_ai_sdk.Orq,responses,Orq client has .responses (the migrated primary path)
 doc_url,https://github.com/orq-ai/orqkit,,orqkit page reachable
 github_repo,orq-ai/orqkit,,orq-ai/orqkit exists
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,evals_list,,evals_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_all,,evals_all (or evals_list) listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_list,,deployments_list listed on the v3 MCP server
+mcp_v3_tool_exists,datasets_list,,datasets_list listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server

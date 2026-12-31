@@ -15,3 +15,28 @@ cli_subcommand,traces conversation,,orq traces conversation exists
 cli_flag,traces conversation,--tool-max-chars,orq traces conversation accepts --tool-max-chars
 cli_subcommand,pii detect,,orq pii detect exists
 cli_flag,pii detect,--from-file,orq pii detect accepts --from-file
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_search,from,traces_search accepts from
+mcp_v3_tool_param,traces_search,to,traces_search accepts to
+mcp_v3_tool_param,traces_search,filters,traces_search accepts filters
+mcp_v3_tool_exists,traces_aggregate,,traces_aggregate listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_aggregate,from,traces_aggregate accepts from
+mcp_v3_tool_param,traces_aggregate,to,traces_aggregate accepts to
+mcp_v3_tool_param,traces_aggregate,group_by,traces_aggregate accepts group_by
+mcp_v3_tool_param,traces_aggregate,compute,traces_aggregate accepts compute
+mcp_v3_tool_param,traces_aggregate,filters,traces_aggregate accepts filters
+mcp_v3_tool_exists,traces_list_fields,,traces_list_fields listed on the v3 orq MCP server
+mcp_v3_tool_exists,traces_list_facet_values,,traces_list_facet_values listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_list_facet_values,field,traces_list_facet_values accepts field
+mcp_v3_tool_exists,traces_list_spans,,traces_list_spans listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_list_spans,trace_id,traces_list_spans accepts trace_id
+mcp_v3_tool_param,traces_list_spans,page_token,traces_list_spans accepts page_token
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span accepts trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span accepts span_id
+mcp_v3_tool_exists,traces_get_conversation,,traces_get_conversation listed on the v3 orq MCP server
+mcp_v3_tool_param,traces_get_conversation,trace_id,traces_get_conversation accepts trace_id
+mcp_v3_tool_exists,analytics_query,,analytics_query listed on the v3 orq MCP server
+mcp_v3_tool_exists,pii_detect,,pii_detect listed on the v3 orq MCP server
+mcp_v3_tool_param,pii_detect,text,pii_detect accepts text
+mcp_v3_tool_param,pii_detect,include_entities,pii_detect accepts include_entities

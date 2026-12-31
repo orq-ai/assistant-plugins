@@ -15,6 +15,11 @@ Phase 1 test types (the mcp_* types need ORQ_API_KEY and skip without it):
   mcp_tool_args      The arguments the skill shows (assertion = JSON object, blank
                      for none) validate against the tool's input schema, and every
                      key is a declared parameter
+  mcp_v3_tool_exists The v3 orq MCP server lists the named tool. Checked against
+                     `orq mcp list` (free, no key) plus the hosted-only tools in
+                     V3_HOSTED_ONLY; skips when the orq CLI is missing or has no `orq mcp`
+  mcp_v3_tool_param  The v3 tool's schema in `orq mcp list` includes the named
+                     parameter. Skips for a hosted-only tool: its schema is not in the CLI
   sdk_import         Python import succeeds
   sdk_method         Python object has the named attribute
   sdk_signature      target is module.Class.method; the method's signature has the
@@ -45,6 +50,7 @@ current release rather than whatever the caller's environment holds):
 from __future__ import annotations
 
 import argparse
+import contextlib
 import csv
 import json
 import os
@@ -67,6 +73,8 @@ PHASE1_TYPES = frozenset(
         "mcp_tool_exists",
         "mcp_tool_param",
         "mcp_tool_args",
+        "mcp_v3_tool_exists",
+        "mcp_v3_tool_param",
         "sdk_import",
         "sdk_method",
         "sdk_signature",
@@ -86,10 +94,31 @@ PHASE1_TYPES = frozenset(
 NON_GATING_TYPES = frozenset({"doc_url"})
 # Types whose check reads the assertion; a blank one would pass vacuously.
 ASSERTION_TYPES = frozenset(
-    {"cli_exit_code", "cli_flag", "mcp_tool_param", "pypi_extra", "sdk_method", "sdk_signature"}
+    {"cli_exit_code", "cli_flag", "mcp_tool_param", "mcp_v3_tool_param", "pypi_extra", "sdk_method", "sdk_signature"}
+)
+# v3 tools only the hosted v3 server has: they are not API operations, so `orq mcp list`
+# does not print them and their schemas cannot be checked here.
+V3_HOSTED_ONLY = frozenset(
+    {
+        "finder_search_entities",
+        "finder_list_directories",
+        "finder_delete_entity",
+        "deployments_retrieve",
+        "deployments_create",
+        "models_list_by_type",
+        "analytics_query",
+        "search_docs",
+        "get_analytics_overview",
+    }
 )
 NETWORK_RETRIES = 2
 REQUIRED_COLUMNS = ("test_type", "target", "assertion", "description")
+
+
+# One v3 tool under two names. `orq mcp` lists the key from CLI 12.29 on; hosted v3 and
+# earlier CLI releases list the value. A row naming either passes when either is listed.
+V3_RENAMED = {"evals_list": "evals_all"}
+_V3_OTHER_NAME = V3_RENAMED | {v: k for k, v in V3_RENAMED.items()}
 
 
 class SkipCheck(Exception):
@@ -274,6 +303,8 @@ class FactualTestRunner:
         self._mcp: MCPClient | None = None
         self._mcp_err: str | None = None
         self._tool_cache: dict[str, str | None] = {}
+        self._v3: dict[str, dict] | None = None
+        self._v3_err: str | None = None
 
     @property
     def mcp(self) -> MCPClient | None:
@@ -389,6 +420,54 @@ class FactualTestRunner:
         if errors:
             return False, "; ".join(e.message for e in errors)[:300]
         return True, None
+
+    def v3_tools(self) -> dict[str, dict]:
+        """The v3 tool manifest from `orq mcp list`, read once.
+
+        Skips without a CLI that has it. A CLI that has it and fails is drift, so that raises
+        RuntimeError and the rows become errors.
+        """
+        if self._v3 is None and self._v3_err is None:
+            try:
+                result = self._run_orq(["mcp", "list"])
+            except (subprocess.TimeoutExpired, OSError) as exc:
+                self._v3_err = RuntimeError(f"`orq mcp list` did not run: {exc}")
+            else:
+                if isinstance(result, str):
+                    self._v3_err = SkipCheck(result)
+                elif result.returncode != 0 and re.search(r'unknown command "?mcp\b', result.stderr):
+                    self._v3_err = SkipCheck("this orq CLI has no `orq mcp`; update it")
+                else:
+                    try:
+                        if result.returncode != 0:
+                            raise ValueError
+                        self._v3 = {t["name"]: t for t in json.loads(result.stdout)}
+                    except (ValueError, KeyError, TypeError):
+                        self._v3_err = RuntimeError(
+                            f"`orq mcp list` printed no tool manifest (exit {result.returncode}): {result.stderr.strip()[:200]}"
+                        )
+        if self._v3 is None:
+            raise self._v3_err
+        return self._v3
+
+    def _check_mcp_v3_tool_exists(self, target: str, _assertion: str) -> tuple[bool, str | None]:
+        tools = self.v3_tools()
+        if target in V3_HOSTED_ONLY or target in tools or _V3_OTHER_NAME.get(target) in tools:
+            return True, None
+        return False, f"v3 tool '{target}' not in `orq mcp list` nor a hosted-only tool"
+
+    def _check_mcp_v3_tool_param(self, target: str, assertion: str) -> tuple[bool, str | None]:
+        tools = self.v3_tools()
+        if target not in tools and _V3_OTHER_NAME.get(target) in tools:
+            target = _V3_OTHER_NAME[target]
+        if target not in tools:
+            if target in V3_HOSTED_ONLY:
+                raise SkipCheck("hosted-only v3 tool: its schema is not in `orq mcp list`")
+            return False, f"v3 tool '{target}' not in `orq mcp list`"
+        props = (tools[target].get("inputSchema") or {}).get("properties", {})
+        if assertion in props:
+            return True, None
+        return False, f"param '{assertion}' not in {target} (have: {', '.join(sorted(props))})"
 
     def _check_sdk_import(self, target: str, _assertion: str) -> tuple[bool, str | None]:
         parts = target.rsplit(".", 1)
@@ -624,8 +703,11 @@ def main() -> None:
         tests = [t for t in tests if t.test_type == args.test_type]
     # Connect once before fanning out, so worker threads share one client
     # instead of racing to create it.
-    if any(t.test_type.startswith("mcp_") for t in tests):
+    if any(t.test_type.startswith("mcp_tool") for t in tests):
         _ = runner.mcp
+    if any(t.test_type.startswith("mcp_v3_") for t in tests):
+        with contextlib.suppress(SkipCheck, RuntimeError):
+            runner.v3_tools()
 
     results: list[TestResult] = []
     with ThreadPoolExecutor(max_workers=args.parallel) as pool:

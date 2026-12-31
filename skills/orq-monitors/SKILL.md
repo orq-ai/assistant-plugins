@@ -11,7 +11,7 @@ description: >
   decline with an alternative. Do NOT use to analyze individual traces (use
   orq-analyze-traces), to set up tracing (use orq-setup-observability), or for
   AI Gateway spend limits (`orq budgets`).
-allowed-tools: Bash(orq monitors list:*), Bash(orq monitors get:*), Bash(orq monitors list-presets:*), Bash(orq alerts list:*), Bash(orq alerts get:*), Bash(orq alerts list-triggers:*), Bash(orq alerts list-trigger-events:*), Bash(orq notifiers list:*), Bash(orq notifiers get:*), Bash(orq telemetry query:*), Bash(orq telemetry list-facet-values:*), Bash(orq telemetry list-capabilities:*), Bash(orq projects list:*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__list_monitors, mcp__orq-workspace__get_monitor, mcp__orq-workspace__create_monitor, mcp__orq-workspace__update_monitor, mcp__orq-workspace__delete_monitor, mcp__orq-workspace__list_monitor_presets
+allowed-tools: Bash(orq monitors list:*), Bash(orq monitors get:*), Bash(orq monitors list-presets:*), Bash(orq alerts list:*), Bash(orq alerts get:*), Bash(orq alerts list-triggers:*), Bash(orq alerts list-trigger-events:*), Bash(orq notifiers list:*), Bash(orq notifiers get:*), Bash(orq telemetry query:*), Bash(orq telemetry list-facet-values:*), Bash(orq telemetry list-capabilities:*), Bash(orq projects list:*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__list_monitors, mcp__orq-workspace__get_monitor, mcp__orq-workspace__create_monitor, mcp__orq-workspace__update_monitor, mcp__orq-workspace__delete_monitor, mcp__orq-workspace__list_monitor_presets, mcp__orq-workspace__monitors_list, mcp__orq-workspace__monitors_get, mcp__orq-workspace__monitors_create, mcp__orq-workspace__monitors_update, mcp__orq-workspace__monitors_delete, mcp__orq-workspace__monitors_list_presets
 ---
 
 # orq Monitors, Alerts and Notifiers
@@ -24,10 +24,12 @@ Probed against `orq` CLI 12.12.0-rc.19 (API 4.19.0-rc.57) on 2026-11-30. `orq <g
 
 | Object | Is | Command group | MCP tools |
 |---|---|---|---|
-| Monitor | A dashboard: up to 30 widgets, each charting one telemetry query | `orq monitors` | list, get, create, update, delete, list_monitor_presets |
-| Alert | A threshold on one scalar query, evaluated on a schedule | `orq alerts` | none, CLI only |
-| Notifier | An email, Slack or webhook destination an alert sends to | `orq notifiers` | none, CLI only |
-| Telemetry | The query engine behind both: capabilities, query, facet values | `orq telemetry` | none, CLI only |
+| Monitor | A dashboard: up to 30 widgets, each charting one telemetry query | `orq monitors` | `list_monitors`, `get_monitor`, `create_monitor`, `update_monitor`, `delete_monitor`, `list_monitor_presets` (v3: `monitors_list`, `monitors_get`, `monitors_create`, `monitors_update`, `monitors_delete`, `monitors_list_presets`) |
+| Alert | A threshold on one scalar query, evaluated on a schedule | `orq alerts` | Legacy: none, CLI only. v3: `alerts_list`, `alerts_get`, `alerts_create`, `alerts_update`, `alerts_delete`, `alerts_list_triggers`, `alerts_list_trigger_events` |
+| Notifier | An email, Slack or webhook destination an alert sends to | `orq notifiers` | Legacy: none, CLI only. v3: `notifiers_list`, `notifiers_get`, `notifiers_create`, `notifiers_update`, `notifiers_delete` |
+| Telemetry | The query engine behind both: capabilities, query, facet values | `orq telemetry` | Legacy: none, CLI only. v3: `telemetry_list_capabilities`, `telemetry_query`, `telemetry_list_facet_values` |
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md). A v3 tool is the CLI command under another name: it takes the fields of that command's `--from-file` JSON, so every CLI recipe below also runs through v3 with the same body. Legacy MCP takes its own widget JSON ("Wire format differences").
 
 Budgets (`orq budgets`) are AI Gateway spend limits, not alerts. Point there when the user wants to block spend rather than be told about it.
 
@@ -44,7 +46,7 @@ Budgets (`orq budgets`) are AI Gateway spend limits, not alerts. Point there whe
 | Alert per user, model, project or team | One alert each | `filters` on `identity`, `model`, `project` or `tag`; no `group_by` (Recipe 6). Team has no filter dimension: use `tag`, or one alert per project |
 | Slack, email or generic webhook notification | Yes | `orq notifiers create` |
 | Edit one widget | Indirect | get, edit JSON, send the full widget array (Recipe 3) |
-| Donut or breakdown widget through MCP | No | CLI only; MCP accepts timeseries, toplist, table, bignumber |
+| Donut or breakdown widget through MCP | Legacy no, v3 yes | Legacy MCP accepts timeseries, toplist, table, bignumber; use the CLI or v3 `monitors_create` |
 | Formula or math across metrics: cost per commit or per pull request, arbitrary ratios, scaling, unit conversion | No | Use a built-in ratio metric (`genai.error_rate`, `genai.cache_hit_rate`, `genai.blended_cost_per_mtok`) or two side-by-side widgets |
 | Two queries in one widget, overlaying two metrics | No | One query per widget. `breakdown` shows up to 5 extra columns side by side, no arithmetic |
 | Private "only me" monitor | No | Scope is project or workspace |
@@ -66,9 +68,9 @@ When you decline, say what is impossible, offer the "Do this" alternative in the
 
 ## MCP or CLI
 
-- Monitors: either. MCP is fine for one-off create or edit. Use the CLI inside scripts and for donut, breakdown, `additional_computes`, `update_mask`.
-- Alerts, notifiers, telemetry capabilities and queries: CLI only.
-- The two surfaces take different widget JSON. See "Wire format differences" before copying JSON from one to the other.
+- Monitors: either. MCP is fine for one-off create or edit. Use the CLI inside scripts and for donut, breakdown, `additional_computes`, `update_mask` (v3 `monitors_create` and `monitors_update` take these too, `update_mask` on `monitors_update` only; legacy MCP does not).
+- Alerts, notifiers, telemetry capabilities and queries: the CLI, or the v3 tools in "What exists". Legacy MCP has none.
+- The CLI and legacy MCP take different widget JSON; v3 MCP takes the CLI JSON. See "Wire format differences" before copying JSON from one to the other.
 
 ## Recipes
 
@@ -96,7 +98,7 @@ Done when the preview returns rows and the widget passes the server (HTTP 200 wi
 
 ### 2. Create a monitor
 
-Copy the closest preset instead of writing widgets by hand. Presets: `genai-overview`, `cost-analysis`, `latency`, `quality` (dashboards) and `widget-*` singles. List them with the MCP tool `list_monitor_presets`. On 12.12.0-rc.19 `orq monitors list-presets` returned 404 `monitor not found` (cause assumed: the route resolves `presets` as a monitor id), so use the MCP tool. Without MCP, copy widgets from an existing monitor (`orq monitors get <id> -o json -j 'monitor.widgets'`) or from the Recipe 2 JSON.
+Copy the closest preset instead of writing widgets by hand. Presets: `genai-overview`, `cost-analysis`, `latency`, `quality` (dashboards) and `widget-*` singles. List them with the MCP tool `list_monitor_presets` (v3: `monitors_list_presets`, the route the CLI command calls). On 12.12.0-rc.19 `orq monitors list-presets` returned 404 `monitor not found` (cause assumed: the route resolves `presets` as a monitor id), and `monitors_list_presets` can return the same, so use the legacy MCP tool. Without it, copy widgets from an existing monitor (`orq monitors get <id> -o json -j 'monitor.widgets'`) or from the Recipe 2 JSON.
 
 CLI create, project-scoped (copy as is, then edit):
 
@@ -148,7 +150,7 @@ echo "{\"widgets\": $(cat widgets.json)}" > update.json
 orq monitors update <monitor_id> --from-file update.json -o json
 ```
 
-To remove all widgets send `{"widgets": [], "update_mask": "widgets"}`. Without `update_mask`, an empty array is ignored and the widgets stay (probed). `update_mask` paths are camelCase: `displayName`, `description`, `widgets`, `defaultRange` (`default_range` is rejected); a masked path absent from the body clears it, except `displayName`, where an empty value is a 400. The JSON-body `update_mask` form was not exercised. Through MCP `default_range: ""` does not clear the range.
+To remove all widgets send `{"widgets": [], "update_mask": "widgets"}`. Without `update_mask`, an empty array is ignored and the widgets stay (probed). `update_mask` paths are camelCase: `displayName`, `description`, `widgets`, `defaultRange` (`default_range` is rejected); a masked path absent from the body clears it, except `displayName`, where an empty value is a 400. The JSON-body `update_mask` form was not exercised. Through legacy MCP `default_range: ""` does not clear the range; v3 `monitors_update` takes `update_mask` like the CLI body.
 
 Done when the response `widgets` has the new definition and the same count as before.
 
@@ -253,18 +255,19 @@ Done when every widget has a result for the requested window.
 
 ## Wire format differences
 
-| | CLI (`orq monitors`) | MCP (`create_monitor`) |
+| | CLI (`orq monitors`) and v3 MCP (`monitors_create`) | Legacy MCP (`create_monitor`) |
 |---|---|---|
 | Widget query key | `queries`: array of exactly one | `query`: one object |
 | `source` for `genai.*` | optional | optional |
 | `source` for anything else | always the full enum (a short `traces` is silently dropped and yields a misleading `explicit source and operation` error); use `MONITOR_TELEMETRY_SOURCE_METRICS` or `_TRACES`; lowercase `metrics` fails with `explicit source and operation` | lowercase `traces`, `metrics`, `logs` |
+| `widget_id` | v3 MCP: required on every widget. CLI: optional, assigned when missing | optional, assigned when missing |
 | Widget types | six, including `donut`, `breakdown` | four, no `donut`, `breakdown` |
 | Empty the widgets | `update_mask: "widgets"` | pass `[]` |
 | Omit `project_id` on create | workspace-wide | workspace-wide too, so pass it deliberately |
 | Clear `default_range` | `update_mask` with `defaultRange` | `""` fails; use the CLI mask |
 | `orq telemetry query` compute | `{"metric","op"}` | not available |
 
-Reading a monitor back through the CLI returns `queries` and enum sources; presets from MCP return `query` and lowercase sources. Translate when moving a preset into a CLI file. Precaution, unverified: do not round-trip a monitor that has `donut` or `breakdown` widgets through MCP get and update, because MCP does not model those types.
+Reading a monitor back through the CLI returns `queries` and enum sources; presets from legacy MCP return `query` and lowercase sources. Translate when moving a preset into a CLI file. Precaution, unverified: do not round-trip a monitor that has `donut` or `breakdown` widgets through legacy MCP `get_monitor` and `update_monitor`, because legacy MCP does not model those types.
 
 ## Other limits
 
@@ -275,9 +278,9 @@ Reading a monitor back through the CLI returns `queries` and enum sources; prese
 
 ## Constraints
 
-- MCP and CLI can point at different workspaces: an id from one may 404 in the other. Compare `orq whoami` with the MCP `list_monitors` result before mixing them.
+- MCP and CLI can point at different workspaces: an id from one may 404 in the other. Compare `orq whoami` with the MCP `list_monitors` (v3: `monitors_list`) result before mixing them.
 - Delete test objects at once: `orq monitors delete <id> --force`, `orq alerts delete <id> --force`.
 - Ask before creating a notifier or enabling an alert that sends to someone the user did not name.
 - Put JSON in files (`--from-file`), not inline shell strings.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

@@ -1,0 +1,73 @@
+test_type,target,assertion,description
+mcp_tool_exists,search_entities,,search_entities listed on MCP server
+mcp_tool_exists,get_agent,,get_agent listed on MCP server
+mcp_tool_exists,get_deployment,,get_deployment listed on MCP server
+mcp_tool_exists,get_span,,get_span listed on MCP server
+mcp_tool_exists,get_llm_eval,,get_llm_eval listed on MCP server
+mcp_tool_exists,get_python_eval,,get_python_eval listed on MCP server
+mcp_tool_exists,search_docs,,search_docs listed on MCP server
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_retrieve,,deployments_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed on the v3 MCP server
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
+cli_subcommand,evals create,,orq evals create exists
+cli_subcommand,evals update,,orq evals update exists
+cli_subcommand,agents update,,orq agents update exists
+cli_subcommand,evals invoke,,orq evals invoke exists
+cli_subcommand,traces list-fields,,orq traces list-fields exists
+cli_subcommand,deployments get-config,,orq deployments get-config exists
+cli_subcommand,mcp,,orq mcp exists
+cli_subcommand,search,,orq search exists
+cli_flag,search,--type,orq search accepts --type
+cli_flag,search,-o,orq search accepts -o
+cli_subcommand,agents retrieve,,orq agents retrieve exists
+cli_flag,agents retrieve,-o,orq agents retrieve accepts -o
+cli_subcommand,tools retrieve,,orq tools retrieve exists
+cli_subcommand,knowledge-bases retrieve,,orq knowledge-bases retrieve exists
+cli_subcommand,evals get,,orq evals get exists
+cli_flag,evals get,-o,orq evals get accepts -o
+cli_flag,evals get,-j,orq evals get accepts -j
+cli_subcommand,evals all,,orq evals all exists
+cli_flag,evals all,--limit,orq evals all accepts --limit
+cli_flag,evals all,-o,orq evals all accepts -o
+cli_flag,evals all,-j,orq evals all accepts -j
+cli_subcommand,traces conversation,,orq traces conversation exists
+cli_flag,evals create,--from-file,orq evals create accepts --from-file
+cli_subcommand,traces,,orq traces exists
+cli_flag,traces conversation,-o,orq traces conversation accepts -o
+cli_subcommand,models list,,orq models list exists
+cli_flag,models list,-o,orq models list accepts -o
+cli_flag,models list,-j,orq models list accepts -j
+cli_flag,models list,--raw,orq models list accepts --raw
+cli_flag,evals create,-o,orq evals create accepts -o
+cli_flag,evals create,-j,orq evals create accepts -j
+cli_flag,evals create,--raw,orq evals create accepts --raw
+cli_flag,evals update,--from-file,orq evals update accepts --from-file
+cli_subcommand,traces list-spans,,orq traces list-spans exists
+cli_flag,traces list-spans,-o,orq traces list-spans accepts -o
+cli_flag,traces list-spans,-j,orq traces list-spans accepts -j
+cli_subcommand,traces get-span,,orq traces get-span exists
+cli_flag,traces get-span,-o,orq traces get-span accepts -o
+cli_flag,traces get-span,-j,orq traces get-span accepts -j
+cli_flag,evals invoke,-o,orq evals invoke accepts -o
+cli_flag,evals invoke,--query,orq evals invoke accepts --query
+cli_flag,evals invoke,--output,orq evals invoke accepts --output
+cli_flag,evals invoke,-j,orq evals invoke accepts -j
+cli_flag,traces list-fields,-o,orq traces list-fields accepts -o
+cli_subcommand,traces search,,orq traces search exists
+cli_subcommand,agents get-response,,orq agents get-response exists
+cli_flag,traces,--help,orq traces accepts --help
+cli_flag,evals all,--project-id,orq evals all accepts --project-id
+cli_flag,evals invoke,--messages,orq evals invoke accepts --messages
+cli_flag,evals invoke,--from-file,orq evals invoke accepts --from-file
+cli_flag,evals invoke,--context,orq evals invoke accepts --context
+mcp_tool_param,search_entities,type,search_entities takes type
+mcp_tool_args,search_entities,"{""type"": ""agent""}",search_entities(type=agent) matches the schema
+mcp_tool_param,get_agent,key,get_agent takes key
+mcp_tool_param,get_span,mode,get_span takes mode
+mcp_tool_args,get_span,"{""span_id"": ""x"", ""mode"": ""full""}",get_span(mode=full) matches the schema
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span takes trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span takes span_id

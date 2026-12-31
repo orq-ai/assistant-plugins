@@ -11,7 +11,7 @@ How to author an orq.ai Skill so it's discoverable, scoped correctly, and render
 **Platform constraints (enforced):**
 - Regex: `^[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)*$` — must start with a letter, underscores only as word separators (no hyphens, no dots — names are used as template variables and dashes are not allowed)
 - Max 255 characters
-- Must be unique within the workspace — `create_skill` returns `AlreadyExists` on conflict
+- Must be unique within the workspace — `create_skill` (v3: `skills_create`) returns `AlreadyExists` on conflict
 
 **This repo's recommended convention** (a stricter subset that keeps lists scannable and placeholders readable):
 - **snake_case**, lowercase, ASCII only — e.g., `extract_receipt_fields`
@@ -56,11 +56,11 @@ These are recommendations, not enforced by the API. Diverge if a stronger conven
 
 ## `tags`
 
-Tags group Skills in the Studio and let callers narrow `list_skills` output **client-side** (`GET /v2/skills` does not accept a `tags` filter — paginate, then filter in memory). Good tagging makes a workspace navigable; bad tagging makes Skills invisible.
+Tags group Skills in the Studio and let callers narrow `list_skills` (v3: `skills_list`) output **client-side** (`GET /v2/skills` does not accept a `tags` filter — paginate, then filter in memory). Good tagging makes a workspace navigable; bad tagging makes Skills invisible.
 
 **Rules:**
 - **At least one tag.** Untagged Skills are easy to lose in long lists.
-- **Reuse existing tags.** Paginate `list_skills` and see which tags are already in use before inventing a new one. Tag sprawl is the silent killer of Skill discoverability.
+- **Reuse existing tags.** Paginate `list_skills` (v3: `skills_list`) and see which tags are already in use before inventing a new one. Tag sprawl is the silent killer of Skill discoverability.
 - **Two axes of tagging are usually enough:**
   - **Functional** — what the Skill *does*: `extraction`, `summarization`, `classification`, `formatting`, `tone`, `policy`
   - **Domain** — where it applies: `finance`, `cs` (customer support), `legal`, `internal`
@@ -93,7 +93,7 @@ Every Skill is either **project-scoped** (`project_id` set to a project's id) or
 2. After the Skill has been stable for ≥2 weeks and used by ≥2 consumers in the same project, ask: "would another project benefit from this?"
 3. If yes, **create a copy** with `project_id` omitted (workspace-wide). Don't move — existing references still point at the project-scoped `display_name`. Sunset the original after consumers are re-pointed.
 
-> **Resolving project keys → ids:** if the user gives you a project key/name, run `search_directories` to convert it to the `project_id` value the API expects.
+> **Resolving project keys → ids:** if the user gives you a project key/name, convert it to the `project_id` value the API expects with `search_entities` (v3: `projects_list`), legacy with `type: "project"`. `search_directories` (v3: `finder_list_directories`) needs that id already and only lists paths.
 
 ---
 
@@ -103,7 +103,7 @@ Every Skill is either **project-scoped** (`project_id` set to a project's id) or
 
 **Rules:**
 - **Default to the project's standard Skill folder** (often `Default/Skills`) unless the team has an explicit folder convention.
-- **Mirror existing folders.** Paginate `list_skills` and reuse paths already in the target project — divergent paths fragment the Studio.
+- **Mirror existing folders.** Paginate `list_skills` (v3: `skills_list`) and reuse paths already in the target project — divergent paths fragment the Studio.
 - **Use slashes, not backslashes**, and keep segment names short and descriptive.
 - **Group by purpose, not by owner.** Folder-by-team becomes wrong the moment a Skill moves teams; folder-by-purpose ages better.
 

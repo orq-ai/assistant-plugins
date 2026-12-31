@@ -10,18 +10,20 @@ MCP tools and HTTP API endpoints used by the orq-generate-synthetic-dataset skil
 
 ## MCP Tools
 
-Use the orq MCP server (`https://my.orq.ai/v2/mcp`) as the primary interface. For operations not yet available via MCP, use the HTTP API as fallback.
+Use the orq MCP server as the primary interface: legacy (`https://my.orq.ai/v2/mcp`) or v3 (hosted, or `orq mcp`). For operations not yet available via MCP, use the HTTP API as fallback.
 
-| Tool | Purpose |
-|------|---------|
-| `list_models` | List available models for choosing generation models |
-| `create_dataset` | Create a new evaluation dataset |
-| `create_datapoints` | Add datapoints to a dataset |
-| `list_datapoints` | List datapoints in a dataset |
-| `search_entities` | Find existing datasets (`type: "dataset"`) |
-| `update_datapoint` | Modify existing datapoints (curation) |
-| `delete_datapoints` | Remove datapoints from a dataset (curation) |
-| `get_llm_eval` / `get_python_eval` | Retrieve an evaluator by ID to understand dataset requirements |
+Which one is connected, argument differences and the fallback for the v3 tools `orq mcp` lacks: [mcp-versions.md](../../orq-shared/resources/mcp-versions.md).
+
+| Legacy tool | v3 tool | Purpose |
+|------|------|---------|
+| `list_models` | `models_list_by_type` (hosted v3 only; on `orq mcp` without legacy: `models_list`) | List available models for choosing generation models |
+| `create_dataset` | `datasets_create` | Create a new evaluation dataset |
+| `create_datapoints` | `datasets_create_datapoints` (`items`, not `datapoints`) | Add datapoints to a dataset |
+| `list_datapoints` | `datasets_list_datapoints` | List datapoints in a dataset |
+| `search_entities` | `finder_search_entities` (hosted v3 only; on `orq mcp` without legacy: `datasets_list` with `search`) | Find existing datasets (`type: "dataset"`) |
+| `update_datapoint` | `datasets_update_datapoint` | Modify existing datapoints (curation) |
+| `delete_datapoints` | `datasets_delete_datapoints` (`item_ids`, not `datapoint_ids`) | Remove datapoints from a dataset (curation) |
+| `get_llm_eval` / `get_python_eval` | `evals_get` (`id` only, no key) | Retrieve an evaluator by ID to understand dataset requirements |
 
 ## HTTP API
 

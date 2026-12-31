@@ -5,15 +5,15 @@ Everything `orq-build-evaluator` needs that the MCP server does not cover. Auth 
 
 ## HTTP Fallback for MCP Gaps
 
-MCP covers boolean and numeric LLM/Python evaluators. Everything below has no MCP tool and must go over HTTP (`Authorization: Bearer $ORQ_API_KEY`, `Content-Type: application/json`, base `https://api.orq.ai`) or the CLI.
+MCP covers boolean and numeric LLM/Python evaluators. Everything below has no legacy MCP tool; the v3 orq MCP server has a tool for the rows that name one (which version is connected: [`mcp-versions.md`](../../orq-shared/resources/mcp-versions.md)). The rest must go over HTTP (`Authorization: Bearer $ORQ_API_KEY`, `Content-Type: application/json`, base `https://api.orq.ai`) or the CLI.
 
 | Need | Call |
 |------|------|
-| Create a categorical evaluator | `POST /v2/evaluators` — see below; MCP cannot do this |
-| Categorical or string **Python** evaluator | `POST /v2/evaluators` with `type: "python_eval"` — MCP's `create_python_eval` allows only `boolean`/`number` |
-| Judge tuning after creation (`model_parameters`, `mode` + `jury`, `repetitions`) | `PATCH /v2/evaluators/{id}` |
-| List evaluators | `GET /v2/evaluators?limit=50` — paginate with `starting_after=<last _id>` while `has_more` is true. **Not** `after=` — that parameter is silently ignored and re-serves page 1 forever. |
-| Test-run one evaluator | `POST /v3/evaluators/{id}/invoke` — see below |
+| Create a categorical evaluator | `POST /v2/evaluators` — see below; MCP cannot do this on either version |
+| Categorical or string **Python** evaluator | `POST /v2/evaluators` with `type: "python_eval"` — MCP's `create_python_eval` (v3: `evals_create`) allows only `boolean`/`number` |
+| Judge tuning after creation (`model_parameters`, `mode` + `jury`, `repetitions`) | `PATCH /v2/evaluators/{id}`. v3 MCP: `evals_update` with `id` and `mode`, `jury` or `repetitions`; it has no `model_parameters` |
+| List evaluators | `GET /v2/evaluators?limit=50` — paginate with `starting_after=<last _id>` while `has_more` is true. **Not** `after=` — that parameter is silently ignored and re-serves page 1 forever. v3 MCP: `evals_list` (named `evals_all` on hosted v3 and older CLIs) with `limit`, `search`, `starting_after` |
+| Test-run one evaluator | `POST /v3/evaluators/{id}/invoke` — see below. v3 MCP: `evals_invoke` with `id` and `query`, `output`, `reference`, `retrievals`, `messages`, `variables`, or the same `context` object |
 
 **Evaluator CRUD is v2 and invoke is v3.** Not a typo to normalise — `/v3/evaluators` 404s and there is no v2 invoke route. Older snippets pointing at `/v2/…/invoke` predate the move.
 

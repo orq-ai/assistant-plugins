@@ -7,7 +7,7 @@ description: >
   how my agent handles adversarial inputs". Do NOT use when you only need to build
   evaluators (use orq-build-evaluator) or analyze existing trace failures (use
   orq-analyze-traces).
-allowed-tools: Bash(eq redteam *), Bash(eq dashboard *), Bash(eq --help*), Bash(uv run --package evaluatorq eq *), Bash(uv venv*), Bash(uv pip install 'evaluatorq[redteam]'*), Bash(uv tool install 'evaluatorq[redteam]'*), Bash(uv pip install 'evaluatorq[redteam,dashboard]'*), Bash(uv tool install 'evaluatorq[redteam,dashboard]'*), Bash(jq '{asr:*), Bash(jq -r '.results[]*), Bash(jq '.results | map*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent
+allowed-tools: Bash(eq redteam *), Bash(eq dashboard *), Bash(eq --help*), Bash(uv run --package evaluatorq eq *), Bash(uv venv*), Bash(uv pip install 'evaluatorq[redteam]'*), Bash(uv tool install 'evaluatorq[redteam]'*), Bash(uv pip install 'evaluatorq[redteam,dashboard]'*), Bash(uv tool install 'evaluatorq[redteam,dashboard]'*), Bash(jq '{asr:*), Bash(jq -r '.results[]*), Bash(jq '.results | map*), Read, Write, Edit, Grep, Glob, mcp__orq-workspace__search_entities, mcp__orq-workspace__get_agent, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__agents_retrieve, mcp__orq-workspace__agents_list, mcp__orq-workspace__deployments_list
 ---
 
 # Red Team
@@ -159,7 +159,7 @@ A wrong `--target agent:<key>` (or `deployment:<key>`) does **not** fail fast �
 - **Export** the resolved key so `eq` sees the same key the check used — `eq` does NOT auto-read `.env`.
 - Agent: `GET /v2/agents/<key>` — confirm `"status":"live"`. Deployment: `POST /v2/deployments/get_config` with `{"key":"<key>"}`.
 - On 404 (or 204 for deployments): ask the user for the right key or to publish the deployment. On no key at all: stop and ask.
-- MCP (`get_agent`, `search_entities`) is a **browse aid** only — its key is often in a different project. If REST and MCP disagree, see the `Agent not found` row in [Troubleshooting](#troubleshooting-common-failures).
+- MCP is a **browse aid** only — its key is often in a different project: `get_agent` (v3: `agents_retrieve`, where `key` becomes `agent_key`) and `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `agents_list` or `deployments_list`, paged to the end with `starting_after` while `has_more`). Go by the tool names offered: one ending in `agents_retrieve` means v3, in `get_agent` legacy; with both, use v3, and the legacy tool for whatever v3 lacks. v3 without `finder_search_entities` is `orq mcp`: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md). If REST and MCP disagree, see the `Agent not found` row in [Troubleshooting](#troubleshooting-common-failures).
 
 ## Plan the run — decide parameters with the user
 
@@ -489,4 +489,4 @@ The CLI covers the common case (red-teaming an orq `agent:`/`deployment:` target
 - `orq-run-experiment` — run controlled experiments using orq deployments
 - **orq-cli** — the same platform operations from a shell, for anything that must run again without an agent present (CI, cron, scripts, bulk): auth via `ORQ_API_KEY`, `-o json` output. See its "MCP tools or the CLI?" table before choosing.
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

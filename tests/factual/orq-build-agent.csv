@@ -35,3 +35,31 @@ mcp_tool_args,search_entities,"{""type"": ""agent""}",search_entities(type=agent
 sdk_import,orq_ai_sdk.Orq,,Orq importable from orq_ai_sdk
 sdk_method,orq_ai_sdk.Orq,responses,Orq client has .responses (the path this skill teaches for agents)
 sdk_signature,orq_ai_sdk.responses.Responses.create,memory,responses.create accepts a memory kwarg (memory.entity_id for per-user memory)
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,agents_create,,agents_create listed on the v3 MCP server
+mcp_v3_tool_exists,agents_update,,agents_update listed on the v3 MCP server
+mcp_v3_tool_exists,models_list_by_type,,models_list_by_type listed on the v3 MCP server
+mcp_v3_tool_exists,models_list,,models_list listed on the v3 MCP server
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,finder_list_directories,,finder_list_directories listed on the v3 MCP server
+mcp_v3_tool_exists,projects_list,,projects_list listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,knowledge_bases_list,,knowledge_bases_list listed on the v3 MCP server
+mcp_v3_tool_exists,memory_stores_list,,memory_stores_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_list,,evals_list listed on the v3 MCP server
+mcp_v3_tool_exists,evals_all,,evals_all (or evals_list) listed on the v3 MCP server
+mcp_v3_tool_exists,evals_create,,evals_create listed on the v3 MCP server
+mcp_v3_tool_exists,evals_get,,evals_get listed on the v3 MCP server
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_param,agents_create,role,agents_create takes role
+mcp_v3_tool_param,agents_create,settings,agents_create takes settings
+mcp_v3_tool_param,agents_update,agent_key,agents_update takes agent_key
+mcp_v3_tool_param,knowledge_bases_list,search,knowledge_bases_list takes search
+mcp_v3_tool_param,memory_stores_list,search,memory_stores_list takes search
+mcp_v3_tool_param,evals_create,body,evals_create takes body
+mcp_v3_tool_param,evals_get,id,evals_get takes id
+mcp_v3_tool_param,traces_search,from,traces_search takes from
+mcp_v3_tool_param,traces_search,to,traces_search takes to
+mcp_v3_tool_param,traces_search,filters,traces_search takes filters

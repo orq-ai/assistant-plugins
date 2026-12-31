@@ -23,7 +23,8 @@ from evaluatorq import llm_jury_pairwise
 from evaluatorq.pairwise_run import new_run
 
 CANDIDATES = ['openai/gpt-6-sol', 'anthropic/claude-sonnet-5-5', 'google/gemini-3.5-flash']
-# Verify every id with list_models (orq MCP) before running; do not invent ids.
+# Verify every id with list_models (v3: models_list_by_type; on `orq mcp` without legacy: models_list)
+# before running; do not invent ids.
 JUDGES = ['openai/gpt-6.1-terra', 'anthropic/claude-haiku-5-5', 'google/gemini-3.7-flash']
 if set(JUDGES) & set(CANDIDATES):  # raise, not assert: `python -O` strips an assert
     raise SystemExit(f'judges overlap candidates: {sorted(set(JUDGES) & set(CANDIDATES))}')

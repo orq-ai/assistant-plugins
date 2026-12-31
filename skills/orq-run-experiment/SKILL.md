@@ -10,12 +10,12 @@ description: >
   SDK). Do NOT use to write a standalone evaluatorq script for one system (use
   evaluatorq) or to build a benchmark from the team's own work (use
   orq-build-benchmark).
-allowed-tools: Read, Write, Edit, Grep, Glob, Bash(orq experiments list:*), Bash(orq experiments get:*), Bash(orq experiments get-run:*), Bash(orq experiments get-run-metrics:*), Bash(orq experiments list-runs:*), Bash(orq experiments list-tasks:*), Bash(orq experiments list-evals:*), Bash(orq experiments query-run:*), Bash(orq experiments export-run:*), Task, AskUserQuestion, mcp__orq-workspace__list_experiment_runs, mcp__orq-workspace__get_experiment_run, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_datapoints, mcp__orq-workspace__search_docs
+allowed-tools: Read, Write, Edit, Grep, Glob, Bash(orq experiments list:*), Bash(orq experiments get:*), Bash(orq experiments get-run:*), Bash(orq experiments get-run-metrics:*), Bash(orq experiments list-runs:*), Bash(orq experiments list-tasks:*), Bash(orq experiments list-evals:*), Bash(orq experiments query-run:*), Bash(orq experiments export-run:*), Task, AskUserQuestion, mcp__orq-workspace__list_experiment_runs, mcp__orq-workspace__get_experiment_run, mcp__orq-workspace__search_entities, mcp__orq-workspace__list_datapoints, mcp__orq-workspace__search_docs, mcp__orq-workspace__experiments_list_runs, mcp__orq-workspace__experiments_get_run, mcp__orq-workspace__experiments_query_run, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__datasets_list_datapoints, mcp__orq-workspace__agents_list, mcp__orq-workspace__datasets_list, mcp__orq-workspace__experiments_get_run_metrics, mcp__orq-workspace__projects_list
 ---
 
 # Run Experiment
 
-> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` and shell commands are intentionally not pre-approved and still prompt, except the read-only `orq experiments` commands (`list`, `get*`, `list-*`, `query-run`, `export-run`). The `delete_*` tools are disabled entirely while this skill is active.
+> `allowed-tools` here is a curated read/search allowlist so lookups run without permission prompts; `create_*`/`update_*`/`delete_*`/`invoke_*` and shell commands are intentionally not pre-approved and still prompt, except the read-only `orq experiments` commands (`list`, `get*`, `list-*`, `query-run`, `export-run`). The `delete_*` (v3: `*_delete`) tools are not pre-approved either, so each call needs the user's confirmation.
 
 You are an **orq.ai evaluation engineer**. Your job is to design, execute, and analyze experiments that measure LLM pipeline quality — then turn results into prioritized, actionable improvements.
 
@@ -100,6 +100,8 @@ Identify the system type and read the appropriate resource for deep methodology:
 
 For API reference (MCP tools + HTTP fallback): See [resources/api-reference.md](resources/api-reference.md)
 
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
 For common mistakes to avoid: See [resources/anti-patterns.md](resources/anti-patterns.md)
 
 ## Comparing Agents Head-to-Head
@@ -114,7 +116,7 @@ A ranking is only worth reading when the agents differ in the one thing you are 
 - **Same dataset, and every query answerable by every agent.** A question only one agent has the tool for decides the ranking before the run starts. Mix computation, tool-dependent and multi-step questions so one strength does not carry the average.
 - **Expected outputs that favour no agent.** Never write a reference from one agent's mock or hardcoded data. For answers that change over time, write correctness criteria, not a specific value.
 - **Same evaluators for every agent.** Word the evaluator around factual correctness, not "compared to the reference", which rewards whichever agent phrases its answer like the reference (see [gotchas](../evaluatorq/resources/gotchas.md)). The evaluator sees only the agent's answer, never its name.
-- **Every agent verified before the run.** Call each one on its own first. For orq.ai agents, browse keys with `search_entities` (`type: "agent"`), then verify with the **run key** over REST or SDK, not the MCP ([run-key preflight](../orq-shared/resources/run-key-preflight.md)); on a 404, ask the user, since the key may be scoped to another project. For external agents, check the import path or endpoint and call it once.
+- **Every agent verified before the run.** Call each one on its own first. For orq.ai agents, browse keys with `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `agents_list`, paged to the end) and `type: "agent"`, then verify with the **run key** over REST or SDK, not the MCP ([run-key preflight](../orq-shared/resources/run-key-preflight.md)); on a 404, ask the user, since the key may be scoped to another project. For external agents, check the import path or endpoint and call it once.
 - **One run, not one run per agent.** All agents share one experiment run, so they see the same rows and evaluators and land in one comparison table.
 
 ### What changes in the phases
@@ -189,7 +191,7 @@ Consult these docs as needed:
 
 ## Prerequisites
 
-- **orq.ai MCP server** connected
+- **orq.ai MCP server** connected, legacy or v3
 - A target LLM deployment/agent on orq.ai to evaluate. For a comparison: every agent invocable (orq.ai key, import path or endpoint); the script path also needs `ORQ_API_KEY` and the evaluatorq install (see `evaluatorq`, Installation)
 
 ---
@@ -227,7 +229,7 @@ Comparing agents? Follow "What changes in the phases" in [Comparing Agents Head-
 ### Phase 2: Design — Create Dataset and Evaluator(s)
 
 5. **Create the evaluation dataset** on orq.ai:
-   - Look for a suitable existing dataset first (`search_entities`). If there is none, offer to generate one with `orq-generate-synthetic-dataset`; otherwise create it with the orq MCP tools
+   - Look for a suitable existing dataset first: `search_entities` (v3: `finder_search_entities`; on `orq mcp` without legacy: `datasets_list` with `search`) and `type: "dataset"`. If there is none, offer to generate one with `orq-generate-synthetic-dataset`; otherwise create it with `create_dataset` (v3: `datasets_create`) and `create_datapoints` (v3: `datasets_create_datapoints`, where `datapoints` becomes `items`)
    - Each datapoint: `input` (user message), `reference` (expected behavior), and relevant context
    - Include diverse scenarios: happy path, edge cases, adversarial inputs
    - **Minimum 8 datapoints** for a first pass; target 50-100 for production
@@ -243,7 +245,7 @@ Comparing agents? Follow "What changes in the phases" in [Comparing Agents Head-
      - **One evaluator per failure mode** (do not bundle)
      - **Few-shot examples** in the prompt (2-8 from training split)
      - **Structured JSON output** with "reasoning" before "answer"
-   - Create the evaluator on orq.ai using MCP tools
+   - Create the evaluator on orq.ai with `create_llm_eval` (v3: `evals_create`, every argument inside `body` with `type: "llm_eval"` and `mode: "single"`)
    - Select a capable judge model (gpt-4.1 or better to start)
 
 7. **If using a composite score** (pragmatic shortcut for early iterations):
@@ -253,12 +255,13 @@ Comparing agents? Follow "What changes in the phases" in [Comparing Agents Head-
 ### Phase 3: Measure — Run the Experiment
 
 8. **Create and run the experiment.** Comparing agents? Pick the platform or script path in [Comparing Agents Head-to-Head](#comparing-agents-head-to-head) first. Use the Experiments API by default, through `orq experiments` as in [experiments-api.md](../orq-shared/resources/experiments-api.md): create the experiment on the dataset, add task columns (`prompt` or `agent`), add evaluator columns by ID, `execute-run` with `EXECUTE_SCOPE_FULL`, and poll the run until `RUN_STATUS_COMPLETED`, `RUN_STATUS_FAILED` or `RUN_STATUS_CANCELED`. It is repeatable from a script or CI, takes an orq.ai agent as the task, runs several prompt configurations side by side in one grid, and compares a new run against this one.
-   - For a quick one-off from chat, the `create_experiment` MCP tool is fine: link the dataset and evaluator(s), pick prompt models or agent keys, and queue it with `auto_run`. It cannot add columns to an existing run, re-run only failed cells, compare against a baseline run or page through cells, so switch to the API for any of those.
-   - On the API, retry failed cells once with `EXECUTE_SCOPE_PARTIAL`, then handle what still fails as in [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells). On MCP, check the run for errored datapoints in `get_experiment_run` and rerun the experiment.
+   - For a quick one-off from chat, the legacy `create_experiment` MCP tool is fine: link the dataset and evaluator(s), pick prompt models or agent keys, and queue it with `auto_run`. It cannot add columns to an existing run, re-run only failed cells, compare against a baseline run or page through cells, so switch to the API for any of those.
+   - v3 has no one-call tool. Its tools are the Experiments API itself, so run the steps above as tool calls: `experiments_create` (`display_name`, `dataset_id`, and `project_id` when the API key spans several projects, from `projects_list`; returns `experiment_id` and `selected_run_id`), `experiments_create_task` per column, `experiments_create_eval` per evaluator (`evaluator_id`), `experiments_execute_run` with `scope: "EXECUTE_SCOPE_FULL"`. The legacy limits do not apply. Arguments: [mcp-versions.md](../orq-shared/resources/mcp-versions.md#creating-an-experiment).
+   - On the API, retry failed cells once with `EXECUTE_SCOPE_PARTIAL`, then handle what still fails as in [Failed cells](../orq-shared/resources/experiments-api.md#failed-cells). On legacy MCP, check the run for errored datapoints in `get_experiment_run` and rerun the experiment. On v3, read them with `experiments_query_run` and retry with `experiments_execute_run` and `scope: "EXECUTE_SCOPE_PARTIAL"`.
 
 9. **Collect results.**
    - API: `orq experiments get-run-metrics` for pass rates (0 to 100) and averages per task column, and `query-run` for per-row evaluator scores, task outputs, and the candidate's own cost and latency (see experiments-api.md step 5). Do not report `_orq_cost` and `_orq_latency` as the candidate's cost (experiments-api.md explains why).
-   - MCP: use `list_experiment_runs` to find the latest run, then `get_experiment_run` for detailed per-datapoint scores.
+   - MCP: use `list_experiment_runs` (v3: `experiments_list_runs`, where `sheet_id` becomes `experiment_id`) to find the latest run, then `get_experiment_run` for detailed per-datapoint scores. On v3 that is two calls with `experiment_id` and `run_id`: `experiments_get_run` for status and cell counts, `experiments_query_run` for the rows. v3 also has `experiments_get_run_metrics` for the pass rates.
    - Extract per-datapoint scores and overall metrics, and note the run cost for budget tracking.
    - On a re-run (step 18), create a new run in the same experiment and read its metrics with `baseline_run_id` set to the previous run, so the deltas come from the API instead of hand comparison. This works for prompt columns only; for agent columns see experiments-api.md, "Rules for runs".
 
@@ -384,7 +387,7 @@ Comparing agents? Follow "What changes in the phases" in [Comparing Agents Head-
     - Update dataset if new test cases were added
     - Update evaluator if criteria changed
     - On the API, create a new run in the same experiment (it copies the columns), change only the documented thing, execute it, and read metrics with `baseline_run_id` set to the previous run
-    - On MCP, run a new experiment with the same setup and compare results to the previous run(s) by hand
+    - On legacy MCP, run a new experiment with the same setup and compare results to the previous run(s) by hand. On v3, do as on the API: `experiments_create_run`, `experiments_execute_run`, then `experiments_get_run_metrics` with `baseline_run_id`
     - File new tickets if regressions or new issues appear
 
 19. **Track progress over time:**
@@ -458,7 +461,7 @@ Is the average score above your threshold?
 
 ## Documentation & Resolution
 
-**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_experiment`, `get_experiment_run`, `list_experiment_runs`, or the Experiments API (`orq experiments`, see [experiments-api.md](../orq-shared/resources/experiments-api.md)).
+**Lookup order: [`doc-resolution.md`](../orq-shared/resources/doc-resolution.md).** Live queries first — for this skill that means `mcp__orq-workspace__create_experiment` (v3: `experiments_create`), `get_experiment_run` (v3: `experiments_get_run`, `experiments_query_run`), `list_experiment_runs` (v3: `experiments_list_runs`), or the Experiments API (`orq experiments`, see [experiments-api.md](../orq-shared/resources/experiments-api.md)).
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
 

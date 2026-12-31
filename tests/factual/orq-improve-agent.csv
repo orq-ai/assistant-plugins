@@ -29,3 +29,23 @@ cli_subcommand,agents update support-bot,,orq agents update support-bot exists
 cli_flag,agents update support-bot,--from-file,orq agents update support-bot accepts --from-file
 cli_subcommand,datasets create,,orq datasets create exists
 cli_subcommand,models list,,orq models list exists
+mcp_v3_tool_exists,finder_search_entities,,finder_search_entities listed on the v3 MCP server
+mcp_v3_tool_exists,agents_list,,agents_list listed on the v3 MCP server
+mcp_v3_tool_exists,agents_retrieve,,agents_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,traces_get_span,,traces_get_span listed on the v3 MCP server
+mcp_v3_tool_exists,traces_get_conversation,,traces_get_conversation listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_retrieve,,deployments_retrieve listed on the v3 MCP server
+mcp_v3_tool_exists,deployments_get_config,,deployments_get_config listed on the v3 MCP server
+mcp_v3_tool_exists,traces_search,,traces_search listed on the v3 MCP server
+mcp_v3_tool_exists,responses_create,,responses_create listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create,,experiments_create listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create_task,,experiments_create_task listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_create_eval,,experiments_create_eval listed on the v3 MCP server
+mcp_v3_tool_exists,experiments_execute_run,,experiments_execute_run listed on the v3 MCP server
+mcp_v3_tool_exists,feedback_submit,,feedback_submit listed on the v3 MCP server
+mcp_v3_tool_param,agents_retrieve,agent_key,agents_retrieve takes agent_key
+mcp_v3_tool_param,deployments_get_config,key,deployments_get_config takes key
+mcp_v3_tool_param,traces_get_span,trace_id,traces_get_span takes trace_id
+mcp_v3_tool_param,traces_get_span,span_id,traces_get_span takes span_id
+mcp_v3_tool_param,traces_get_conversation,trace_id,traces_get_conversation takes trace_id
+mcp_v3_tool_param,experiments_create_task,agent,experiments_create_task takes agent

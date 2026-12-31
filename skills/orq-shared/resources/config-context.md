@@ -18,7 +18,7 @@ All sweep signals go through `orq traces aggregate` with the target in `filters`
 
 2. **Declared config — what the app is set to.** Read it where it is declared:
    - Code that calls models directly (the orq router, the orq SDK, or an OpenAI-compatible client): read the request or client setup in the code the user points at, or ask the user (local mode). This is the path that always applies.
-   - A managed agent: `mcp__orq-workspace__get_agent` or `orq agents retrieve`. <!-- requires: managed_agents.agents -->
+   - A managed agent: `get_agent` (v3: `agents_retrieve`, with `agent_key` instead of `key`) or `orq agents retrieve`. <!-- requires: managed_agents.agents -->
    - A deployment: `orq deployments get-config`. <!-- requires: managed_agents.deployments -->
 
    What to read:

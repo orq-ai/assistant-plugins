@@ -53,6 +53,8 @@ Cursor reads MCP servers from `~/.cursor/mcp.json` (global) or `.cursor/mcp.json
 
 Restart Cursor, then enable `orq-workspace` under **Settings → Features → Model Context Protocol**.
 
+The v3 orq MCP server in the orq CLI (`orq mcp`, tools named like `agents_retrieve`) works with the skills too, alone or next to this server: see [`orq mcp` in MANUAL_INSTALL.md](../MANUAL_INSTALL.md#v3-server-from-the-orq-cli-orq-mcp). In Cursor, add `"orq-cli": { "command": "orq", "args": ["mcp"] }` under `mcpServers`.
+
 ## Verify
 
 - **Settings → Rules** lists the `orq` skills under *Agent Decides*.

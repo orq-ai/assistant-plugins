@@ -11,7 +11,7 @@ description: >
   "onboard me", or another orq skill fails because the MCP server is missing or
   the credentials are rejected. Do NOT use to drive the orq CLI (use orq-cli)
   or to instrument an application with tracing (use orq-setup-observability).
-allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, Bash(orq version:*), Bash(orq connect status:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*)
+allowed-tools: Read, AskUserQuestion, mcp__orq-workspace__search_entities, mcp__orq-workspace__finder_search_entities, mcp__orq-workspace__prompts_list, mcp__orq-workspace__agents_list, mcp__orq-workspace__deployments_list, mcp__orq-workspace__datasets_list, mcp__orq-workspace__experiments_list, Bash(orq version:*), Bash(orq connect status:*), Bash(orq connect --status:*), Bash(claude mcp list:*), Bash(codex mcp list:*)
 ---
 
 # orq.ai Quickstart
@@ -50,7 +50,9 @@ one, otherwise ask in plain text and wait for the answer.
 - **Do not assume the MCP server's name.** `orq connect`, the plugin and the
   install docs register it as `orq-workspace`, but users and other installers
   may name it differently. Look for the orq.ai server's tools (for example
-  `search_entities`) under whatever server name your harness shows.
+  `search_entities`, or on the v3 server `finder_search_entities` or
+  `prompts_list`) under whatever server name your harness shows.
+- **Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
 - **Do not wire `gateway` or `capture`.** `orq connect` also offers them, but
   they route your own model calls through orq and record your own coding
   sessions. They are about the coding agent, not the user's app. Add them only
@@ -62,7 +64,7 @@ one, otherwise ask in plain text and wait for the answer.
 Greet the user in one line: orq.ai skills cover building, evaluating and
 improving LLM agents and pipelines. Then check, without asking:
 
-- **The orq.ai MCP tools are available in this session** → step 4.
+- **The orq.ai MCP tools are available in this session**, legacy or v3 → step 4.
 - **They are not** → step 2.
 
 ## 2. Account
@@ -95,11 +97,15 @@ asks for the plugin goes to 3d.
    your own MCP list: `claude mcp list` (it includes plugin servers),
    `codex mcp list`, or your MCP config file (Cursor: `~/.cursor/mcp.json` and
    `.cursor/mcp.json`). An orq.ai server is one whose URL is
-   `https://my.orq.ai/v2/mcp`. If there is one:
+   `https://my.orq.ai/v2/mcp`, or whose command is `orq mcp` (v3, run by the
+   CLI over stdio). If there is one:
    - with no key in it (URL only, or a plugin server), skip to item 5 and end
      the turn there: the only thing left is the restart and the sign-in;
    - with a bearer header or a key variable, it is a key setup: check the key
-     as in 3e instead of running `orq connect`.
+     as in 3e instead of running `orq connect`;
+   - with the command `orq mcp`, it uses the CLI's own login and has no browser
+     sign-in: if its tools are not loaded, have the user run `orq auth login` in
+     a terminal and restart the agent, then end the turn.
 2. Check for the CLI with `orq version`. If it is missing, install it with
    `npm install -g @orq-ai/cli`. Without Node.js, use
    `curl -fsSL https://cli.orq.ai/install.sh | sh -s -- --no-modify-path --no-setup`
@@ -189,11 +195,12 @@ quickstart" again. Stop here until they come back.
 
 ## 4. Verify with a real read
 
-Call the orq.ai MCP tool `search_entities` with `type: "prompt"`. Prompts exist in every workspace, so this read proves the connection without depending on any one feature.
+Call the orq.ai MCP tool `search_entities` (v3: `finder_search_entities`) with `type: "prompt"`. On `orq mcp` without legacy, which has neither, call `prompts_list` with `limit: 5`. Prompts exist in every workspace, so this read proves the connection without depending on any one feature.
 
 - **Returns a list (even an empty one)** → connected. Go to step 5.
 - **Auth error (401/403)** → if the user signed in, have them sign in to the
-  server again (3a, item 5, or the connector in 3c). With a key, the key is
+  server again (3a, item 5, or the connector in 3c). On `orq mcp`, have them
+  run `orq auth login` in a terminal. With a key, the key is
   wrong, expired or project-scoped: send the user to
   [my.orq.ai](https://my.orq.ai) → **Settings → API Keys** for a new workspace
   key, then 3e.
@@ -202,14 +209,15 @@ Call the orq.ai MCP tool `search_entities` with `type: "prompt"`. Prompts exist 
 
 ## 5. Workspace snapshot
 
-Run `search_entities` for each type below, in parallel if your harness allows.
-Show one short table with up to five names per type.
+Run `search_entities` (v3: `finder_search_entities`) for each type below, in
+parallel if your harness allows. On `orq mcp` without legacy, call the list tool in brackets
+with `limit: 5` instead. Show one short table with up to five names per type.
 
-- `agent` <!-- requires: managed_agents.agents -->
-- `deployment` <!-- requires: managed_agents.deployments -->
-- `prompt`
-- `dataset`
-- `experiment` <!-- requires: experiments -->
+- `agent` (`agents_list`) <!-- requires: managed_agents.agents -->
+- `deployment` (`deployments_list`) <!-- requires: managed_agents.deployments -->
+- `prompt` (`prompts_list`)
+- `dataset` (`datasets_list`)
+- `experiment` (`experiments_list`) <!-- requires: experiments -->
 
 Each call returns one page. When a response has `has_more: true`, write "first
 page shown, more exist" for that type. Never present a page size as a total.
@@ -239,8 +247,10 @@ remember their names.
 Calls fail until the workspace has a model provider enabled. If the user plans
 to call models and is new, point them to [my.orq.ai](https://my.orq.ai) →
 **Model Garden → Providers**: add a provider key, then toggle the models on.
-The MCP model list shows the catalogue, not what this workspace has enabled, so
-do not tell the user models are enabled based on it.
+The MCP model list (`list_models`, v3: `models_list_by_type`) shows the
+catalogue, not what this workspace has enabled, so do not tell the user models
+are enabled based on it. Only v3 `models_list` (hosted v3 and `orq mcp`) carries
+`enabled` per row.
 
 ## 8. First task
 
@@ -265,4 +275,4 @@ the same one as the MCP sign-in with `orq workspace use <key>`.
 
 Close with the docs link: [docs.orq.ai](https://docs.orq.ai/docs/quick-start).
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

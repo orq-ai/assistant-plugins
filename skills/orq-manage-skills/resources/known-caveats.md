@@ -2,6 +2,8 @@
 
 Active platform behaviors and authoring anti-patterns to handle while working with Skills.
 
+MCP tools are written legacy first: `delete_skill` (v3: `skills_delete`). Which version is connected: [mcp-versions.md](../../orq-shared/resources/mcp-versions.md).
+
 ---
 
 ## Verify new Skills render before promoting to production
@@ -10,7 +12,7 @@ Active platform behaviors and authoring anti-patterns to handle while working wi
 
 ### Symptom
 
-The `/v2/skills` REST surface and `*_skill` MCP tools are still rolling out. If they are unavailable in a workspace, the legacy `/v2/prompts/snippets` controller is still mounted and provides full CRUD.
+The `/v2/skills` REST surface and `*_skill` MCP tools (v3: `skills_*`) are still rolling out. If they are unavailable in a workspace, the legacy `/v2/prompts/snippets` controller is still mounted and provides full CRUD.
 
 Both `{{skill.<display_name>}}` (canonical) and `{{snippet.<display_name>}}` (backward-compatible alias) resolve in the renderer once the skills service is deployed in the workspace. If a newly created Skill's placeholder renders to empty or passes through unchanged, the Skills service may not yet be active for that workspace — treat the Skill as a draft entity until confirmed.
 
@@ -36,22 +38,28 @@ When the Skills service is fully deployed to all workspaces, the preflight step 
 
 ### Symptom
 
-`delete_skill` removes the Skill entity from the workspace. It does **not** rewrite or null out `{{snippet.<display_name>}}` placeholders that were referencing the deleted Skill from elsewhere — other Skills' `instructions`, deployment prompt templates, agent instructions, etc.
+`delete_skill` (v3: `skills_delete`) removes the Skill entity from the workspace. It does **not** rewrite or null out `{{snippet.<display_name>}}` placeholders that were referencing the deleted Skill from elsewhere — other Skills' `instructions`, deployment prompt templates, agent instructions, etc.
 
 After the delete, any leftover `{{snippet.<deleted-name>}}` placeholder will silently render to empty / pass-through (the exact behavior depends on the workspace's template engine and excluded-prefix configuration). The result is a prompt that looks correct but is missing a chunk of intended content. There is no error, no log, no UI banner — just a silently degraded prompt.
 
 ### Workaround
 
-**Always run a reference scan before `delete_skill`**, and prefer tagging the Skill with `retired` as a reversible first step:
+**Always run a reference scan before `delete_skill` (v3: `skills_delete`)**, and prefer tagging the Skill with `retired` as a reversible first step:
 
 ```text
 # 1. Enumerate candidate consumers
+#    With legacy next to `orq mcp`, run the whole scan with the legacy tools: the
+#    `orq mcp` reads see only the CLI key's project. Prompt bodies have no legacy
+#    tool: if prompts_retrieve cannot read one, the scan is partial.
 #    search_entities matches metadata only (display_name, key, description),
 #    never body text, so fetch every body in step 2.
 #    type is required: page each type to completion (default limit is 50).
 #    The cursor is the item's `_id` (read from a live search_entities(type="agent")
 #    response, 2026-09-30). The factual tester checks the request schema only,
 #    not response fields, so re-check this by hand if paging breaks.
+#    v3: finder_search_entities, same `type`; read its schema for the paging
+#    arguments before the first call. On `orq mcp` without legacy, which lacks it, page
+#    prompts_list, deployments_list and agents_list (limit, starting_after) instead.
 prompt_like_candidates = []
 for entity_type in ("prompt", "deployment", "agent"):
     cursor = None
@@ -70,6 +78,10 @@ candidates = prompt_like_candidates + sibling_skills
 references = []
 for entity in candidates:
     body = fetch_full_body(entity)  # get_deployment / get_agent / get_skill / orq prompts retrieve
+    # v3: deployments_retrieve / agents_retrieve(agent_key) / skills_get / prompts_retrieve(id)
+    # `orq mcp` has no deployments_retrieve: deployments_get_config(key), which
+    # returns one resolved variant, and only for the CLI key's project. A scan
+    # run that way is partial: say what was not scanned and tag `retired`, do not delete.
     if (f"{{{{skill.{skill.display_name}}}}}" in body      # canonical form
             or f"{{{{snippet.{skill.display_name}}}}}" in body):  # backward-compat alias
         references.append(entity)
@@ -79,8 +91,8 @@ for entity in candidates:
 
 Key points:
 - **Match `display_name` exactly.** The placeholder is case-sensitive; substring-matching `display_name` casually can produce false positives if names overlap.
-- **`search_entities` is not exhaustive.** It surfaces what the orq workspace indexes; downstream consumers (external apps that pull prompts via the API and inline them themselves) are invisible to it. If the team has a synced repo of prompts, grep there too.
-- **Tag as `retired` first.** Adding a `retired` tag is reversible; `delete_skill` is not. The Skill remains resolvable while tagged, so a missed reference can be diagnosed without any data loss.
+- **`search_entities` (v3: `finder_search_entities`) is not exhaustive.** It surfaces what the orq workspace indexes; downstream consumers (external apps that pull prompts via the API and inline them themselves) are invisible to it. If the team has a synced repo of prompts, grep there too.
+- **Tag as `retired` first.** Adding a `retired` tag is reversible; `delete_skill` (v3: `skills_delete`) is not. The Skill remains resolvable while tagged, so a missed reference can be diagnosed without any data loss.
 
 ### When this gets fixed
 
@@ -94,7 +106,7 @@ When the platform either (a) returns a list of identified references on `delete_
 
 ### Symptom
 
-`update_skill` accepts a new `display_name`. The Skill is renamed in place. Every prompt or agent instruction that referenced the old name via `{{skill.<old-name>}}` or `{{snippet.<old-name>}}` continues to render, but now resolves to nothing — the same silent-empty failure mode as a deleted Skill.
+`update_skill` (v3: `skills_update`) accepts a new `display_name`. The Skill is renamed in place. Every prompt or agent instruction that referenced the old name via `{{skill.<old-name>}}` or `{{snippet.<old-name>}}` continues to render, but now resolves to nothing — the same silent-empty failure mode as a deleted Skill.
 
 ### Workaround
 
@@ -114,7 +126,7 @@ Treat a rename as if it were a delete + create:
 
 ### Symptom
 
-When inspecting an agent via `get_agent`, the response includes a `skills[]` array. This is **not** a list of platform Skill ids. It's the AI-generated A2A `AgentCardSkill[]` array — capability descriptors generated from the agent's role/description/instructions for the A2A AgentCard.
+When inspecting an agent via `get_agent` (v3: `agents_retrieve`), the response includes a `skills[]` array. This is **not** a list of platform Skill ids. It's the AI-generated A2A `AgentCardSkill[]` array — capability descriptors generated from the agent's role/description/instructions for the A2A AgentCard.
 
 ### Why it matters
 

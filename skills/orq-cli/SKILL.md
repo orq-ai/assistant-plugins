@@ -9,7 +9,7 @@ description: >
   resolved. Do NOT use for writing application code that calls orq.ai (use
   orq-invoke-deployment) or for guided evaluation workflows (use
   orq-run-experiment).
-allowed-tools: Bash(orq version:*), Bash(orq --help:*), Bash(orq auth whoami:*), Bash(orq auth profile list:*), Bash(orq workspace list:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities, Bash(orq search:*)
+allowed-tools: Bash(orq version:*), Bash(orq --help:*), Bash(orq auth whoami:*), Bash(orq auth profile list:*), Bash(orq workspace list:*), Bash(npm install -g @orq-ai/cli:*), Bash(npm i @orq-ai/cli@:*), Bash(curl -fsSL https://raw.githubusercontent.com/orq-ai/orq-cli/main/openapi.yaml:*), Read, Write, Edit, Grep, Glob, WebFetch, AskUserQuestion, mcp__orq-workspace__search_docs, mcp__orq-workspace__search_entities, mcp__orq-workspace__finder_search_entities, Bash(orq search:*)
 ---
 
 # orq CLI
@@ -84,7 +84,11 @@ This uses `POST /v3/router/responses`. Keep the configured host/profile/project 
 
 ## MCP tools or the CLI?
 
-This suite ships an MCP server, so you will often have both. They are not interchangeable. Pick by job, not by habit:
+This suite ships an MCP server, so you will often have both. They are not interchangeable. Pick by job, not by habit.
+
+Two versions of that server exist: legacy (53 hand-written tools such as `get_agent`) and v3 (one tool per API operation, named after the CLI command: `orq agents retrieve` is `agents_retrieve`). Tools are written `get_agent` (v3: `agents_retrieve`). Go by the tool names the session offers, not the server name: one ending in `agents_retrieve` means v3, in `get_agent` legacy. With both, use v3, and the legacy tool for whatever v3 lacks. v3 without `finder_search_entities` is `orq mcp`: an "on `orq mcp`" fallback applies only when legacy is not connected too. Mapping and argument differences: [`mcp-versions.md`](../orq-shared/resources/mcp-versions.md).
+
+`orq mcp` is the CLI serving v3 itself, over stdio, with the active profile's credentials. `orq mcp list` prints its tool manifest as JSON. `--read-only`, `--tools` and `--groups` narrow what it offers.
 
 | Job | Use | Why |
 |---|---|---|
@@ -96,10 +100,10 @@ This suite ships an MCP server, so you will often have both. They are not interc
 | Checking why auth or routing is broken | **CLI** | `orq doctor` has no MCP equivalent |
 | Acting as a specific profile or a self-hosted host | **CLI** | `--profile` and `--server` are CLI-only |
 | Running experiments (create/run/compare/export) | **CLI (`orq experiments`)** | the group covers the whole `/v3/experiments` API: columns, partial re-runs, baseline deltas, cells and export; see [experiments-api.md](../orq-shared/resources/experiments-api.md) |
-| Finding an entity by name | **CLI or MCP** | `orq search "<one word>" --type <type>` (CLI 12.23.0 and later), or MCP `search_entities` |
-| Browsing docs | **MCP** | `search_docs` has no CLI equivalent |
-| Schedules, identities, projects, API keys, webhooks, KBs, memory stores, files | **CLI** | no MCP tools exist for these areas |
-| Alerts, notifiers, budgets, annotation queues, smart routers, MCP gateways, workspace security/settings, reporting | **CLI** | likewise — and several have no UI equivalent either |
+| Finding an entity by name | **CLI or MCP** | `orq search "<one word>" --type <type>` (CLI 12.23.0 and later), or MCP `search_entities` (v3: `finder_search_entities`, hosted only; `orq mcp` has neither) |
+| Browsing docs | **MCP** | `search_docs` (same name on legacy and hosted v3; not in `orq mcp`) has no CLI equivalent |
+| Schedules, identities, projects, API keys, webhooks, KBs, memory stores, files | **CLI** | legacy has no MCP tools for these areas. v3 has them (`projects_list`, `identities_list`, `knowledge_bases_list`), so with v3 connected either works. `schedules_*` is not in every v3 server and CLI version: check the offered tools |
+| Alerts, notifiers, budgets, annotation queues, smart routers, MCP gateways, workspace security/settings, reporting | **CLI** | likewise (v3: `alerts_list`, `budgets_list`, `reporting_query`) — and several have no UI equivalent either |
 | Wiring a coding agent to orq, or launching one through the AI Router | **CLI** | `connect` / `setup` / `launch` write local config; there is no remote equivalent |
 
 The deciding question is usually **does this need to run again without an agent present?** If yes, it has to be the CLI.
@@ -214,4 +218,4 @@ The upstream CHANGELOG is the authority on behaviour changes between releases �
 
 **Shorthand syntax:** [bartolo shorthand](https://github.com/orq-ai/bartolo/tree/main/shorthand#readme)
 
-**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).
+**orq tool broken, confusing or missing something?** After the task, offer to report it with the `submit_feedback` (v3: `feedback_submit`) MCP tool: [`report-a-problem.md`](../orq-shared/resources/report-a-problem.md).

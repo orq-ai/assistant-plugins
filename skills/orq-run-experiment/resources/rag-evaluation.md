@@ -97,7 +97,7 @@ Question failed. Why?
 ## End-to-End RAG Evaluation
 
 Run a full experiment combining retrieval + generation:
-- Use `create_experiment` with the test dataset
+- Use `create_experiment` (v3: `experiments_create`, then the task, eval and execute calls in [mcp-versions.md](../../orq-shared/resources/mcp-versions.md#creating-an-experiment)) with the test dataset
 - Attach both retrieval metrics and generation evaluators
 - Compare against baseline
 

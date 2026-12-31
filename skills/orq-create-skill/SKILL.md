@@ -20,7 +20,7 @@ You are a **skill author**. You take a capability **surface** (an API, a CLI, or
 1. **A written SKILL.md is not a registered skill.** In a repo with a contribution contract (this one has five surfaces, see Phase 6), a skill that exists only as `skills/<name>/SKILL.md` fails CI. Phase 6 is not optional there.
 2. **The probe environment lies as readily as the docs.** A stray `ORQ_API_KEY` in the shell silently redirected every `orq models list` read to another workspace and returned `HTTP 401`, while `orq auth whoami` kept reporting the session's workspace. Before recording a failure as a surface gotcha, check whether your own environment caused it.
 3. **`$?` after a pipeline is the last command's status.** `orq models list 2>&1 | head -5; echo $?` printed 0 for a command that exits 1. Measure exit codes with the command alone, redirecting to a file if you need the output — a piped measurement produced a wrong gotcha on the first run of this skill.
-4. **An empty result is the most common disguised error.** `list_skills` with `starting_after: skill_doesnotexist` returns `{"data":[],"has_more":false}` — no error, no hint the cursor was garbage. Every list operation needs one deliberate bad-input call before you can claim it validates anything.
+4. **An empty result is the most common disguised error.** The legacy orq MCP tool `list_skills` (v3: `skills_list`) with `starting_after: skill_doesnotexist` returns `{"data":[],"has_more":false}` — no error, no hint the cursor was garbage. Every list operation needs one deliberate bad-input call before you can claim it validates anything.
 5. **The scratchpad holds the only evidence** until the gotchas land in the skill. Delete it in Phase 7, after the skill is written and registered — not before.
 
 ## When NOT to use
@@ -74,6 +74,8 @@ Read the source material and extract a structured inventory.
 **For a CLI:** commands and subcommands (`<tool> --help`, `<tool> <cmd> --help`), flags (required, defaults, valid values), input/output formats, exit codes, environment variables.
 
 **For MCP:** use `ToolSearch` (`select:<tool>,<tool>` for exact names) to pull tool schemas. `ToolSearch` returns the **input** schema only — descriptions are often one terse line and there is no declared return shape, so the return shape has to come from an actual call. For each tool: name, description, required/optional params, observed return shape; resource types if exposed; which tools are read-only vs. write/mutate.
+
+**When the surface is the orq MCP server:** two versions exist with different tool names. A tool ending in `agents_retrieve` means v3; `get_agent` means legacy. Record which one you probed. In the output skill, write every tool as `get_agent` (v3: `agents_retrieve`) and put both names in `allowed-tools`. Mapping and argument differences: [mcp-versions.md](../orq-shared/resources/mcp-versions.md).
 
 **For all types:**
 - Group related operations (CRUD sets, query variants, lifecycle commands)

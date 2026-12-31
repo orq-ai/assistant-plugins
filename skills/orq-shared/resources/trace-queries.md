@@ -15,17 +15,19 @@ The CLI and MCP overlap on most read operations but differ in two critical ways:
 | | CLI (`orq`) | MCP (`mcp__orq-workspace__*`) |
 |---|---|---|
 | **Scope** | Project-scoped. Returns 404 / empty for entities in other projects. | Workspace-scoped. Finds entities across all projects the API key can reach. |
-| **Projection** | `-j` (JMESPath) projects 115 KB spans down to ~7 lines. Essential for keeping trace data out of context. | `get_span mode=compact` (metadata + string-serialized I/O) vs `mode=full` (structured messages, all turns, tool calls, system instructions). `list_spans` always returns full attributes. |
+| **Projection** | `-j` (JMESPath) projects 115 KB spans down to ~7 lines. Essential for keeping trace data out of context. | `get_span mode=compact` (metadata + string-serialized I/O) vs `mode=full` (structured messages, all turns, tool calls, system instructions). `list_spans` always returns full attributes. v3: `traces_get_span` has no `mode` and returns `{span: {summary, attributes}}` whole; `traces_list_spans` returns summaries only. |
+
+**Legacy or v3 MCP?** `get_agent` (v3: `agents_retrieve`): call the name the session offers, whatever the server is called; with both, v3 first, legacy for what v3 lacks. `orq mcp` is v3 without `finder_search_entities`. Detection and arguments: [`mcp-versions.md`](mcp-versions.md). The v3 trace tools are the CLI commands of this file under another name (`orq traces search` is `traces_search`) and take the same body fields as arguments, so §2's rules apply to them unchanged. "Workspace-scoped" above describes the hosted server: `orq mcp` runs with the CLI's credentials and has the CLI's scope.
 
 **Default rule: MCP for discovery and content, CLI for projection and aggregation.**
 
-- **Agent discovery:** `mcp__orq-workspace__search_entities type=agent query="..."` — fuzzy-matches name, key, and description across the workspace. Then `mcp__orq-workspace__get_agent key=...` for the full config (model, instructions, tools, KBs, memory stores, settings, URL). <!-- requires: managed_agents.agents -->
-- **Trace aggregates and search:** CLI `orq traces aggregate` / `search` with `--from-file` — the only path that supports `group_by`, `compute`, and arbitrary filters.
+- **Agent discovery:** `search_entities type=agent query="..."` (v3: `finder_search_entities`, same arguments; on `orq mcp` without legacy: `agents_list`, or `orq search`) — fuzzy-matches name, key, and description across the workspace. Then `get_agent key=...` (v3: `agents_retrieve agent_key=...`) for the full config (model, instructions, tools, KBs, memory stores, settings, URL). <!-- requires: managed_agents.agents -->
+- **Trace aggregates and search:** CLI `orq traces aggregate` / `search` with `--from-file` — the only path that supports `group_by`, `compute`, and arbitrary filters on legacy. v3 has both as `traces_aggregate` and `traces_search`, without the `-j` projection. To count traces, pass `traces_aggregate` `compute: [{"metric": "trace_id", "op": "count"}]`, and `group_by` only a field `traces_list_fields` marks `groupable`.
 - **Span tree (compact):** CLI `orq traces list-spans -j "data[].{...}"` — the projection keeps 83-span traces under 10 KB.
 - **Span detail (projected):** CLI `orq traces get-span -j 'span.summary'` for metadata, `span.attributes.*` for config knobs.
-- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `mcp__orq-workspace__get_span span_id=... mode=full`. `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`).
+- **Full conversation content:** CLI `orq traces conversation <trace-id> [<span-id>]` (**7.4.0+**; short alias `conv`; spelled `traces thread` before 11.4.0, deprecated from then) or `get_span span_id=... mode=full` (v3: `traces_get_conversation trace_id=... span_id=...`, the same call as the CLI command). `conversation` normalizes Chat Completions, OpenAI Responses and OpenTelemetry GenAI payloads into one message list and renders it far more compactly than the raw span — never reconstruct a conversation out of `get-span` attributes. Its `-o` is its own (`xml` default, plus `markdown`, `json`, `yaml`, `toon`).
   See `orq-cli/resources/traces.md`, "Reading a conversation", for span selection, the filter flags and their fixed order. <!-- requires: orq-cli -->
-  **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full`.
+  **The `xml` and `markdown` renders cut every block at 4,000 characters** by default and mark it `[truncated: N more characters]`, which hides most of a long system prompt or pasted log; pass `--max-chars 0`, or use `-o json` (uncut unless capped), when the full text matters (a 124 KB conversation rendered as 6.7 KB by default, 2026-10-14). `conversation` does not carry `finish_reason`. Per turn, read it from the `span.chat_completion` span with `get-span -j 'span.attributes.gen_ai.response.finish_reasons'` (§4) or MCP `mode=full` (v3: `traces_get_span`, same attribute path).
   For the run as a whole, read `agents get-response` (§3.5). <!-- requires: managed_agents.agents -->
 - **Related entities:** CLI `orq tools retrieve`, `orq knowledge-bases retrieve`, `orq memory-stores retrieve`, `orq evals get` — resolve the IDs from the agent config into full definitions. **`orq tools retrieve` only resolves custom tools.** A built-in tool in `settings.tools[]` (one carrying `action_type`, e.g. `current_date`) returns `HTTP 404 Tool collection not found` for its `id` (CLI 11.4.1, 2026-10-14). Its schema is on any chat-completion span instead: `get-span … -j 'span.attributes.gen_ai.tool.definitions'` (§4). <!-- requires: managed_agents.agents -->
 
@@ -277,7 +279,7 @@ A catalogue API over analytics rollups. It carries three signals the trace regis
 
 - **18 metrics:** `genai.requests` · `genai.tokens` · `genai.cost` · `genai.errors` · `genai.error_rate` · `genai.latency.p50|p95|p99` · **`genai.ttft.avg|p50|p95`** · **`genai.evaluator.runs|pass_rate|score.avg`** · `genai.guardrail.runs|block_rate|triggered` · `genai.usage`. Enumerate at runtime by passing an invalid `--metric` and reading the 400.
 - **`group_by` for `genai.requests`:** `model`, `provider`, `agent`, `deployment`, `evaluator`, `project`, `tool`. **Rejected:** `status`, `finish_reason`, `agent_name`, `entity`, `error_type` — which is exactly why it cannot do the terminal-state sweep. Dimensions are per-metric; probe rather than assume.
-- **Use `mode: "scalar"`.** It returns one flat row per group — `{dimensions:{…}, metrics:{…}, timestamp:null}` — instead of the time buckets `query_analytics` forces. Add `include_totals` for a window-wide total under `.totals.metrics`.
+- **Use `mode: "scalar"`.** It returns one flat row per group — `{dimensions:{…}, metrics:{…}, timestamp:null}` — instead of the time buckets `query_analytics` (v3: `analytics_query`) forces. Add `include_totals` for a window-wide total under `.totals.metrics`.
 - **Target scoping:** `filters: [{"field":"agent","op":"eq","values":["<agent _id>"]}]`. `values` is a **list and must be non-empty**; a scalar `value` is a 400. **The `agent` dimension holds the agent's ULID `_id`, not its key** (`group_by: ["agent"]` returns `{"agent":"01M4X7…"}`). Filtering on the key **matches nothing without erroring**: an empty `data` array when grouped, a scalar `0` when not (CLI 11.4.1, 2026-10-14). Take the `_id` from `agents retrieve`. <!-- requires: managed_agents.agents -->
 - **Cross-check before relaying any reporting number.** On 2026-10-14 an agent with 57 traces in the window, filtered by its correct `_id`, reported `genai.requests 0`, `genai.cost 0` and `genai.latency.p50 0`, still 0 about 70 minutes after its first run. Agent invocations not being counted in the rollup is the likelier cause than lag; unresolved. **If the scoped `genai.requests` does not match the trace count from the sweep, record every reporting-sourced item as `unobservable` with that mismatch as the reason.** A zero here is not "free" or "no evaluator runs".
 - **Some metrics refuse agent scoping.** `genai.ttft.*` with an `agent` filter returns HTTP 400 `does not support entity dimensions`, and `genai.evaluator.*` returns HTTP 400 `filter field not allowed for metric: "agent"`. Per-agent TTFT is then `unobservable: [ttft]`; per-agent evaluator rates come from the trace fields `eval_passed` / `eval_score` instead. <!-- requires: managed_agents.agents -->
@@ -386,7 +388,7 @@ Live-probed 2026-10-08 with CLI 11.5.0-rc.6 against production API 4.16: the sev
 | Primitive | Status |
 |---|---|
 | `orq traces query-oql` | **Grammar is a stub.** `fetch traces \| limit N` works; `stats`, `summarize`, `aggregate`, and `filter <field> = "<v>"` are all rejected 400. Nothing here needs it. |
-| MCP `query_analytics` / `get_analytics_overview` as the sweep | **Does not cover it.** `group_by` is a closed five-value enum (`provider`, `model`, `project_id`, `http_status_code`, `agent_name`) — **no `finish_reason`, no span `status`**, so the terminal-state distribution is unreachable. It also demands a single `project_id` on a workspace-scoped key and returns time-bucketed rollups. Keep it for cost / latency / error *volume* per `agent_name` as a supplement. |
+| MCP `query_analytics` (v3: `analytics_query`) / `get_analytics_overview` as the sweep | **Does not cover it.** `group_by` is a closed five-value enum (`provider`, `model`, `project_id`, `http_status_code`, `agent_name`) — **no `finish_reason`, no span `status`**, so the terminal-state distribution is unreachable. It also demands a single `project_id` on a workspace-scoped key and returns time-bucketed rollups. Keep it for cost / latency / error *volume* per `agent_name` as a supplement. |
 | `orq deployments update` / `create` | **Does not exist.** `orq deployments` exposes only `get-config`, `invoke`, `list`, `stream`. Deployment prompt writes go through `POST /v2/prompts/<id>/versions`; non-prompt deployment config is read-only — recommend in prose. | <!-- requires: managed_agents.deployments -->
 
 ---
@@ -426,23 +428,23 @@ orq agents update     <key> --from-file patch.json --version-increment patch --v
 
 ## 8. Without the CLI — MCP and HTTP equivalents
 
-The HTTP routes take `Authorization: Bearer $ORQ_API_KEY` against `$ORQ_API_BASE_URL` (default `https://api.orq.ai`). The §2 rules carry over to the HTTP bodies unchanged: an RFC3339 `from` / `to`, the one legal sort, string-typed filter `values`. The MCP parameter lists are from the server's `tools/list`; the HTTP shapes are from live calls against the same API on a gateway deployment *(2026-11-17)*.
+The HTTP routes take `Authorization: Bearer $ORQ_API_KEY` against `$ORQ_API_BASE_URL` (default `https://api.orq.ai`). The §2 rules carry over to the HTTP bodies unchanged: an RFC3339 `from` / `to`, the one legal sort, string-typed filter `values`. The legacy MCP parameter lists are from the server's `tools/list`, the v3 ones from `orq mcp list`; the HTTP shapes are from live calls against the same API on a gateway deployment *(2026-11-17)*.
 
-| CLI | MCP (`mcp__orq-workspace__*`) | HTTP |
-|---|---|---|
-| `orq traces list-fields` | — | `GET /v3/traces/fields`: each field's `name`, `operators` and `sortable` |
-| `orq traces search --from-file body.json` | `list_traces`: named parameters only (`model`, `type`, `project_id`, `trace_id`, `thread_id`, `identity_id`, `search`, `start_time_after` / `start_time_before`, `evaluator_key`, `eval_passed`). **No status filter and no arbitrary field filter**; with no time bounds it searches the last 24 hours. Items carry no `status`. | `POST /v3/traces/search` with the same body file. Page by copying `next_page_token` into the body as `page_token` until `has_more` is false. |
-| `orq traces aggregate --from-file body.json` | — | No plain route tested. Page `v3/traces/search` and count distinct `trace_id`s on the client, or group trace metrics with `POST /v3/telemetry/query`. |
-| `orq traces list-spans <trace>` | `list_spans trace_id=…`: full attributes for every span and no projection, so one trace at a time | — |
-| `orq traces get-span <trace> <span>` | `get_span span_id=… mode=compact` for metadata and config knobs, `mode=full` for the content | — |
-| `orq traces conversation <trace> [<span>]` | `get_span span_id=… mode=full` on the model-call span | `GET /v3/traces/{trace_id}/conversation`, optionally `?span_id=…`: `{trace_id, span_id, items[]}`, ordered Responses-style items. No `finish_reason`, as with the CLI. |
-| `orq reporting query` / `orq telemetry query` | `get_analytics_overview period=7d`; `query_analytics metric=cost time_range={"start":"7d"} group_by=["model"]` | `POST /v3/telemetry/query` after reading `GET /v3/telemetry/capabilities`. `POST /v2/reporting` is deprecated but still served. |
-| `orq agents retrieve <key>` | `get_agent key=…` | — | <!-- requires: managed_agents.agents -->
+| CLI | Legacy MCP | v3 MCP | HTTP |
+|---|---|---|---|
+| `orq traces list-fields` | — | `traces_list_fields` | `GET /v3/traces/fields`: each field's `name`, `operators` and `sortable` |
+| `orq traces search --from-file body.json` | `list_traces`: named parameters only (`model`, `type`, `project_id`, `trace_id`, `thread_id`, `identity_id`, `search`, `start_time_after` / `start_time_before`, `evaluator_key`, `eval_passed`). **No status filter and no arbitrary field filter**; with no time bounds it searches the last 24 hours. Items carry no `status`. | `traces_search`: the body file's fields as arguments. `from` and `to` required, `filters` as `[{field, op, values}]`, `page_token` to page. Rows are in `data`. | `POST /v3/traces/search` with the same body file. Page by copying `next_page_token` into the body as `page_token` until `has_more` is false. |
+| `orq traces aggregate --from-file body.json` | — | `traces_aggregate`: the body file's fields as arguments (`compute`, e.g. `[{"metric": "trace_id", "op": "count"}]`; `group_by`, only fields `traces_list_fields` marks `groupable`; `filters`, `from`, `to`) | No plain route tested. Page `v3/traces/search` and count distinct `trace_id`s on the client, or group trace metrics with `POST /v3/telemetry/query`. |
+| `orq traces list-spans <trace>` | `list_spans trace_id=…`: full attributes for every span and no projection, so one trace at a time | `traces_list_spans trace_id=…`: span summaries, no attributes. Page with `page_token`. | — |
+| `orq traces get-span <trace> <span>` | `get_span span_id=… mode=compact` for metadata and config knobs, `mode=full` for the content | `traces_get_span trace_id=… span_id=…`: both IDs required, no `mode` | — |
+| `orq traces conversation <trace> [<span>]` | `get_span span_id=… mode=full` on the model-call span | `traces_get_conversation trace_id=…`, optionally `span_id=…` | `GET /v3/traces/{trace_id}/conversation`, optionally `?span_id=…`: `{trace_id, span_id, items[]}`, ordered Responses-style items. No `finish_reason`, as with the CLI. |
+| `orq reporting query` / `orq telemetry query` | `get_analytics_overview period=7d`; `query_analytics metric=cost time_range={"start":"7d"} group_by=["model"]` | `reporting_query` (`metric`, `from`, `to`, `group_by`, `mode`); `telemetry_query`. Hosted v3 only: `get_analytics_overview`, `analytics_query` with the legacy arguments. | `POST /v3/telemetry/query` after reading `GET /v3/telemetry/capabilities`. `POST /v2/reporting` is deprecated but still served. |
+| `orq agents retrieve <key>` | `get_agent key=…` | `agents_retrieve agent_key=…` | — | <!-- requires: managed_agents.agents -->
 
 Two things the CLI hid from you:
 
 - **Search rows repeat a trace once per matching span.** Dedupe on `trace_id` before counting, and **use `trace_id`, never `id`**: on a search row `id` is a span id.
-- **The MCP server is rate-limited** (20 requests a minute on the key tested). Do discovery over MCP and paged sweeps over HTTP.
+- **The hosted MCP server is rate-limited** (20 requests a minute on the key tested, legacy). Do discovery over MCP and paged sweeps over HTTP.
 
 ```bash
 set -o pipefail
@@ -488,7 +490,7 @@ settings: { max_cost, max_execution_time (2–600), max_iterations (1–100),
             tool_approval_required, tools[], evaluators[], guardrails[] }   # evaluators/guardrails carry sample_rate
 ```
 
-**Clamp every recommendation to these bounds** rather than proposing a value the API rejects. The schema is served **live** by the MCP server, so treat the bounds as current-as-of-probe: re-read it if a write is rejected.
+**Clamp every recommendation to these bounds** rather than proposing a value the API rejects. The schema is served **live** by the MCP server (`update_agent`, v3: `agents_update`), so treat the bounds as current-as-of-probe: re-read it if a write is rejected.
 
 ### Read-modify-write every nested object you touch, whole
 
@@ -498,7 +500,7 @@ If it replaces, `{"settings":{"max_iterations":20}}` destroys `tools[]`, `max_co
 
 **Retrieve the current object, change one key, send it back whole.** Correct under either merge behaviour, costs one extra `retrieve`, and means the semantics never have to be resolved.
 
-**`settings.tools[]` does not round-trip. Read shape is not write shape.** A retrieve returns each tool as `{id, action_type, display_name, conditions, requires_approval}`; the update schema requires a **`type`** discriminator and rejects the read-side fields. Sending back exactly what you read fails with a `ZodError` 400 on `settings.tools[N]`. **Load the live write schema from the MCP `update_agent` tool before building any `settings` patch**, then translate:
+**`settings.tools[]` does not round-trip. Read shape is not write shape.** A retrieve returns each tool as `{id, action_type, display_name, conditions, requires_approval}`; the update schema requires a **`type`** discriminator and rejects the read-side fields. Sending back exactly what you read fails with a `ZodError` 400 on `settings.tools[N]`. **Load the live write schema from the MCP `update_agent` tool (v3: `agents_update`, which takes `agent_key` and the changed fields at the top level instead of `key` and `updates`; legacy `updates` must also carry `versionIncrement` and `versionDescription`, v3 `version_increment` and `version_description` are optional) before building any `settings` patch**, then translate:
 
 | Read (`agents retrieve`) | Write (`agents update`) |
 |---|---|
